@@ -83,7 +83,7 @@ try {
   check('oversized-instance-keeps-redline',await page.evaluate(()=>getResourceReductionRedlines(latestDesignData).some(s=>s.includes('CN')&&(s.includes('适配')||s.includes('落位')||s.includes('缺口')))));
   await page.locator('[data-mode=business][data-key=cnMemoryGb]').fill('513');
   check('custom-memory-updates-preset',await page.locator('[data-key=cnPreset]').inputValue()==='custom');
-  await page.locator('[data-workload-options=batch] summary').click();
+  await page.locator('[data-workload-options=batch] > summary').click();
   await page.locator('[data-key=batchPreset]').selectOption('64');
   check('batch-preset-linked',await page.evaluate(()=>latestDesignData.tenantPlans[0].cnWorkloads[1].cores===64&&Number(businessTenantSpecs[0].batchMemoryGb)===256));
   await setup();

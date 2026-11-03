@@ -1,6 +1,9 @@
 /* Read-only production-review contract. Imported claims never grant deployment approval. */
 (function(root){
 'use strict';
+const cnEnvelope=root.GoldenDBCnEnvelope||(typeof module==='object'&&module.exports?require('./cn-execution-envelope.js'):null);
+const dnMatching=root.GoldenDBDnMatching||(typeof module==='object'&&module.exports?require('./dn-capacity-matching.js'):null);
+const profiles=root.GoldenDBCapacityProfiles||(typeof module==='object'&&module.exports?require('./capacity-profiles.js'):null);
 const infrastructure=root.GoldenDBInfrastructure||(typeof module==='object'&&module.exports?require('./infrastructure-contract.js'):null);
 const capabilities=root.GoldenDBVersionCapabilities||(typeof module==='object'&&module.exports?require('./version-capabilities.js'):null);
 const connectivity=root.GoldenDBComponentNetwork||(typeof module==='object'&&module.exports?require('./component-network.js'):null);
@@ -27,7 +30,7 @@ function template(context){
  const infra=infrastructure?infrastructure.template(context):null;
  const topology={clusters:[],dcs:[],azs:[],racks:[],hosts:context.hostIds.map(id=>({id,physicalId:null,clusterId:null,azId:null,rackId:null}))};
  const connections=connectivity?connectivity.template(context):null;
- return {schema:SCHEMA,infrastructure:infra,connectivity:connections,capabilities:capabilities?capabilities.template(context,infra,topology,connections):null,design:{id:null,revision:null,targetVersion:null,environmentId:null,entry:context.entry,snapshot:clone(context.snapshot)},
+ return {schema:SCHEMA,capacityProfiles:null,dnMatching:null,cnEnvelope:null,infrastructure:infra,connectivity:connections,capabilities:capabilities?capabilities.template(context,infra,topology,connections):null,design:{id:null,revision:null,targetVersion:null,productId:null,environmentId:null,entry:context.entry,snapshot:clone(context.snapshot)},
   topology,
   evidence:Object.keys(CATEGORIES).map(category=>({id:category,category,designId:null,revision:null,targetVersion:null,environmentId:null,source:null,sourceVersion:null,sha256:null,collectedAt:null,validUntil:null,owner:null,result:'unknown',limitations:null}))};
 }
@@ -38,7 +41,7 @@ function evaluate(input,context,now=new Date().toISOString()){
  const error=(code,path,message)=>add('error',code,path,message);
  const finish=()=>{const blocked=issues.some(x=>x.severity==='error');return {schema:SCHEMA,checkedAt:now,designId:id(input?.design?.id)?input.design.id:null,revision:id(input?.design?.revision)?input.design.revision:null,
   status:blocked?'阻断':materialsComplete?'待独立核验':'未评估',productionStatus:blocked?'未通过':'未评估',canDeploy:false,materialsComplete,
-  rows,issues,errorCount:issues.filter(x=>x.severity==='error').length,unknownCount:issues.filter(x=>x.severity==='unknown').length,
+  rows:blocked?rows.map(r=>['cn-envelope','dn-capacity-match'].includes(r.category)&&r.safeRate!=null?{...r,status:'未评估（上层已阻断）',safeRate:null,relativeThroughput:null,detail:'上层结构、证据或资源存在阻断，先修正后再评估；不提供可用候选能力。'}:r):rows,issues,errorCount:issues.filter(x=>x.severity==='error').length,unknownCount:issues.filter(x=>x.severity==='unknown').length,
   limitation:'仅检查材料结构、设计绑定和适用性；未读取或认证证据正文/签名，填写通过不等于生产核验。'};};
  const fields=(o,allowed,path)=>{if(!object(o)){error('type',path,'应为对象');return false;}for(const k of Object.keys(o))if(!allowed.includes(k))error('unknown-field',path+'.'+k,'未知字段，不能作为核验或批准依据');return true;};
  const required=(o,keys,path)=>{for(const k of keys)if(!id(o[k]))missing(path+'.'+k,'请填写明确值，不能以空值代替核验');};
@@ -51,12 +54,16 @@ function evaluate(input,context,now=new Date().toISOString()){
  if(!Array.isArray(context.hostZones)||context.hostZones.length!==context.hostIds.length||new Set(context.hostZones.map(h=>h?.id)).size!==context.hostIds.length||context.hostZones.some(h=>!h||!context.hostIds.includes(h.id)||!id(h.zone))){error('context','$context.hostZones','规划主机的逻辑可用区映射不完整');return finish();}
  if(context.structuralStatus==='blocked')error('plan-blocked','$context','当前规划已有身份、落位或资源红线，不能送作可实施方案');
  if(context.structuralStatus==='unknown')missing('$context','当前规划结构尚未验证');
+ for(const tenant of Array.isArray(context.snapshot?.tenantPlans)?context.snapshot.tenantPlans:[])if(tenant?.dnLocalWorkload){missing('$.dnLocalWorkload','DN本地工作量尚未匹配可信规格/正常及故障能力，旧TPS声明不能替代');rows.push({category:'dn-local-workload',label:'DN本地工作量 / '+(typeof tenant.tenantId==='string'?tenant.tenantId:'租户'),status:'未评估',detail:'本地工作量已进入当前快照；规格/分片推荐与故障性能未验证，不能使用旧TPS标定补齐'});}
  if(input==null){missing('$','尚未导入与当前规划绑定的生产评审材料');return finish();}
  try{if(new TextEncoder().encode(canonical(input)).length>LIMIT){error('size','$','材料超过4MiB检查上限');return finish();}}catch{error('json','$','材料须为有限、非稀疏的JSON数据');return finish();}
- if(!fields(input,['schema','design','topology','evidence','infrastructure','capabilities','connectivity'],'$'))return finish();
+ if(!fields(input,['schema','design','topology','evidence','infrastructure','capabilities','connectivity','capacityProfiles','dnMatching','cnEnvelope'],'$'))return finish();
  if(input.schema!==SCHEMA)error('schema','$.schema','不支持此材料版本');
- if(!fields(input.design,['id','revision','targetVersion','environmentId','entry','snapshot'],'$.design'))return finish();
- const d=input.design;required(d,['id','revision','targetVersion','environmentId'],'$.design');
+ if(!fields(input.design,['id','revision','targetVersion','environmentId','entry','snapshot','productId'],'$.design'))return finish();
+ const d=input.design;
+ if(d.productId!=null&&(typeof d.productId!=='string'||!profiles||!Object.hasOwn(profiles.PRODUCTS,d.productId)))error('product','$.design.productId','产品身份未支持，不能由单分片或版本号猜测');
+ if(d.productId!=null&&profiles)for(const issue of profiles.productVersionIssues(d.productId,d.targetVersion))add(issue.severity,issue.code,'$.design.'+issue.path,issue.message);
+ required(d,['id','revision','targetVersion','environmentId'],'$.design');
  if(d.entry!==context.entry)error('entry','$.design.entry','材料所属设计入口与当前规划不符');
  if(d.snapshot==null)missing('$.design.snapshot','缺少绑定的规划快照');
  else if(canonical(d.snapshot)!==canonical(context.snapshot))error('snapshot','$.design.snapshot','规划参数或落位已改变，请更新设计版本及证据后重新评审');
@@ -111,12 +118,19 @@ function evaluate(input,context,now=new Date().toISOString()){
  if(risk){const extra=risk.auditAssets(input.topology,input.connectivity,context,d.targetVersion,input.evidence);for(const issue of extra.issues)add(issue.severity,issue.code,'$.assets.'+issue.path,issue.message);rows.push(...extra.rows);}else missing('$.assets','跨目录物理资产检查模块未加载');
  if(!infrastructure)missing('$.infrastructure','库存网络检查模块未加载');
  else {const extra=infrastructure.evaluate(input.infrastructure,context,d.targetVersion);for(const issue of extra.issues)add(issue.severity,issue.code,'$.infrastructure.'+issue.path,issue.message);rows.push({category:'infrastructure',label:'库存与双栈网络结构',status:extra.status,source:null});for(const row of extra.capacityRows||[])rows.push({category:'inventory-capacity',label:'实际库存容量 / '+row.hostId,status:row.status,detail:row.detail,source:null});}
+ let supportReport=null;
  if(!capabilities)missing('$.capabilities','版本能力检查模块未加载');
- else{const extra=capabilities.evaluate(input.capabilities,context,input.infrastructure,d.targetVersion,input.evidence,input.topology,input.connectivity);for(const issue of extra.issues)add(issue.severity,issue.code,'$.capabilities.'+issue.path,issue.message);rows.push(...extra.rows);}
+ else{const extra=capabilities.evaluate(input.capabilities,context,input.infrastructure,d.targetVersion,input.evidence,input.topology,input.connectivity,d.productId);supportReport=extra;for(const issue of extra.issues)add(issue.severity,issue.code,'$.capabilities.'+issue.path,issue.message);rows.push(...extra.rows);}
  if(!connectivity)missing('$.connectivity','组件连接检查模块未加载');
  else{const extra=connectivity.evaluate(input.connectivity,context,input.infrastructure,d.targetVersion,input.evidence);for(const issue of extra.issues)add(issue.severity,issue.code,'$.connectivity.'+issue.path,issue.message);rows.push(...extra.rows);}
+ if(profiles){const extra=profiles.evaluate(input.capacityProfiles,context,input,supportReport);for(const issue of extra.issues)add(issue.severity,issue.code,'$.capacityProfiles.'+issue.path,issue.message);rows.push(...extra.rows);}else missing('$.capacityProfiles','能力档案检查模块未加载');
+ if(cnEnvelope){const extra=cnEnvelope.evaluate(input.cnEnvelope,context,input,supportReport,now);for(const issue of extra.issues)add(issue.severity,issue.code,'$.cnEnvelope.'+issue.path,issue.message);const blocked=issues.some(i=>i.severity==='error');rows.push(...extra.rows.map(r=>blocked&&r.safeRate!=null?{...r,status:'未评估（上层已阻断）',safeRate:null,relativeThroughput:null,detail:'上层结构、证据或资源存在阻断，先修正后再评估；不提供可用CN能力。'}:r));}else if(input.cnEnvelope!=null)missing('$.cnEnvelope','CN数量/窗口模块未加载');
+ if(dnMatching){const extra=dnMatching.evaluate(input.dnMatching,context,input,supportReport);for(const issue of extra.issues)add(issue.severity,issue.code,'$.dnMatching.'+issue.path,issue.message);const blocked=issues.some(i=>i.severity==='error');rows.push(...extra.rows.map(r=>blocked&&r.safeRate!=null?{...r,status:'未评估（上层已阻断）',safeRate:null,detail:'上层结构、证据或资源存在阻断，先修正后再评估；不提供可用候选条件。'}:r));}else if(input.dnMatching!=null)missing('$.dnMatching','DN候选匹配模块未加载');
  return finish();
 }
+function cnEnvelopeTemplate(context,material){if(!cnEnvelope)throw Error('CN数量/窗口模块未加载');if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前材料不是有效评审对象，请先清除或修正');const base=material==null?template(context):clone(material);base.cnEnvelope=cnEnvelope.template(context,base);return base;}
+function capacityTemplate(context,material){if(!profiles)throw Error('能力档案模块未加载，请重新打开完整工具');if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前导入材料不是有效的评审对象，请先清除或修正后再下载能力档案模板');const base=material==null?template(context):clone(material);base.capacityProfiles=profiles.template(context,base);return base;}
+function dnMatchingTemplate(context,material){if(!dnMatching)throw Error('DN候选匹配模块未加载');if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前材料不是有效评审对象，请先清除或修正');const base=material==null?template(context):clone(material);base.dnMatching=dnMatching.template(context,base);return base;}
 function summary(r){return `生产设计门禁：${r.status}；设计 ${r.designId||'待登记'} / ${r.revision||'待登记'}；阻断${r.errorCount}项、缺失${r.unknownCount}项；生产准入${r.productionStatus}。${r.limitation}`;}
-const api={SCHEMA,CATEGORIES,LIMIT,canonical,template,evaluate,summary};root.GoldenDBProductionContract=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={SCHEMA,CATEGORIES,LIMIT,canonical,template,capacityTemplate,dnMatchingTemplate,cnEnvelopeTemplate,evaluate,summary};root.GoldenDBProductionContract=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

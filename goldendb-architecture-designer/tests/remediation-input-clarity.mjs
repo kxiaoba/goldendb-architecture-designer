@@ -38,7 +38,7 @@ try{
  });
  const before=await page.evaluate(()=>JSON.stringify(latestDesignData));
  check('advanced-initially-closed',await page.locator('[data-workload-options=online], [data-workload-options=batch]').evaluateAll(els=>els.length===2&&els.every(e=>!e.open)));
- await page.locator('[data-workload-options=batch] summary').click();
+ await page.locator('[data-workload-options=batch] > summary').click();
  check('expand-no-model-change',await page.evaluate(before=>JSON.stringify(latestDesignData)===before,before));
  await page.locator('[data-key=batchSizingMode]').selectOption('auto');
  check('expanded-state-retained',await page.locator('[data-workload-options=batch]').evaluate(e=>e.open));

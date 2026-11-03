@@ -2528,3 +2528,10 @@ a {
 .baseline-contract-panel summary { cursor:pointer; font-weight:700; }
 .baseline-contract-panel input { max-width:100%; min-width:0; }
 .baseline-contract-result { max-height:360px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
+
+/* V2 calculation feedback */
+.calculation-feedback{margin:12px 0;padding:14px;border:1px solid #c78b3b;border-radius:10px;background:var(--card-bg,#122b37);overflow-wrap:anywhere}.calculation-feedback p{margin:8px 0}.calculation-feedback li{margin:8px 0}.planning-field-error{display:block;color:#e47e88;overflow-wrap:anywhere}[data-planning-invalid]{outline:2px solid #df6778;outline-offset:2px}#planningInputStatus button{display:block;margin-top:8px}
+
+.planning-field-guide{grid-column:1/-1;font-size:.78rem;overflow-wrap:anywhere;line-height:1.55}.planning-field-guide summary{cursor:pointer;opacity:.8}.planning-field-guide p{margin:5px 0}#planningInputStatus button{white-space:normal;overflow-wrap:anywhere;text-align:left}.planning-field-error{grid-column:1/-1}#planningInputStatus small{display:block;margin-top:8px}
+
+.tenant-auto-btn:disabled{opacity:.45;cursor:not-allowed}

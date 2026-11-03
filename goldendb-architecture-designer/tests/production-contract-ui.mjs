@@ -1,3 +1,5 @@
+import {isDeepStrictEqual} from 'node:util';
+import {createRequire as capacityRequire} from 'node:module';const {attach:attachCapacity}=capacityRequire(import.meta.url)('./capacity-profile-fixture.cjs');
 import {createRequire as identityRequire} from 'node:module';const {fillIdentities,aliasHostToSwitch}=identityRequire(import.meta.url)('./identity-fixture.cjs');
 import {createRequire as selectionRequire} from 'node:module';const {addAlternative}=selectionRequire(import.meta.url)('./selection-fixture.cjs');
 import {createRequire as mtuRequire} from 'node:module';const {breakFlowMtu}=mtuRequire(import.meta.url)('./mtu-fixture.cjs');
@@ -19,6 +21,18 @@ try{
  const ready=complete(structuredClone(template));await load(ready);
  check('self-claims-not-approved',await page.evaluate(()=>{const r=GoldenDBFixedView.getCurrent().productionReview;return r.status==='未评估'&&!r.materialsComplete&&r.issues.some(i=>i.code==='capacity-demand-unknown')&&r.canDeploy===false;}));
 
+ for(const bad of [7,[],{}]){await load(bad);await page.locator('[data-capacity-template]').click();check('invalid-template-material-'+JSON.stringify(bad),await page.locator('.production-summary').textContent().then(s=>s.includes('阻断'))&&await page.locator('[data-result]').textContent().then(s=>s.includes('清除或修正')));}
+ await load(ready);
+ const profileContext=JSON.parse(await download('[data-report]','capacity-context.json')).context;
+ const profileReady=attachCapacity(ready,profileContext);await load(profileReady);
+ check('fixed-profile-safe-rate-not-approved',await page.evaluate(()=>{const r=GoldenDBFixedView.getCurrent().productionReview;return !r.canDeploy&&r.rows.some(x=>x.category==='capacity-profile'&&x.safeRate===7000)&&!r.issues.some(x=>x.code.startsWith('profile-'));}));
+ const profileJson=JSON.parse(await download('#downloadJson','capacity-profile.json')),profileHtml=await download('#downloadReport','capacity-profile.html');await download('#downloadNetwork','capacity-profile.svg');
+ check('profile-fixed-JSON-HTML',profileJson.productionReview.rows.some(x=>x.safeRate===7000)&&profileHtml.includes('压测档案 / CAPACITY-1')&&profileHtml.includes('不自动用于求解'));
+ const profileTemplate=JSON.parse(await download('[data-capacity-template]','capacity-profile-template.json'));
+ check('current-capacity-template-bound',isDeepStrictEqual(profileTemplate.capacityProfiles.configuration.snapshot,profileContext.snapshot)&&profileTemplate.capacityProfiles.productId==='goldendb-v7');
+ const failedProfile=structuredClone(profileReady);failedProfile.capacityProfiles.records[0].rate.basis='safe';await load(failedProfile);
+ check('fixed-double-margin-blocked',await page.evaluate(()=>{const r=GoldenDBFixedView.getCurrent().productionReview;return r.status==='阻断'&&r.issues.some(x=>x.code==='profile-double-margin');}));
+ await load(ready);
  check('fixed-capability-facts-60-hosts',ready.capabilities.claims.find(c=>c.id==='deployment').configuration.design.hostCount===60);
  check('fixed-capability-management-six',ready.capabilities.claims.find(c=>c.id==='management').configuration.count===6);
  check('fixed-capability-dn-24-3-1-six-replicas',ready.capabilities.claims.find(c=>c.id==='dn').configuration.tenants.map(t=>t.shards).join(',')==='24,3,1'&&ready.capabilities.claims.find(c=>c.id==='dn').configuration.placements.length===168);
@@ -148,5 +162,5 @@ try{
  // Inspect the PNG staging element used by the actual exporter before serialization.
  const png=await page.evaluate(async()=>{const fn=HTMLCanvasElement.prototype.toBlob;let seen=false;const observer=new MutationObserver(()=>{for(const n of document.querySelectorAll('body>div'))if(n.style.left==='-100000px'&&n.textContent.includes(getProductionSummary(latestDesignData)))seen=true;});observer.observe(document.body,{childList:true,subtree:true});try{const blob=await renderElementToPng($('topology'));return {seen,bytes:[...new Uint8Array(await blob.arrayBuffer())]};}finally{observer.disconnect();HTMLCanvasElement.prototype.toBlob=fn;}});fs.writeFileSync(path.join(out,'main-gate.png'),Buffer.from(png.bytes));check('png-carries-gate',png.seen&&png.bytes.length>1000);
  check('no-page-errors',errors.length===0);
-}finally{await browser.close();const files=['tests/identity-fixture.cjs','tests/production-contract-ui.mjs','network-shared-risk.js','tests/selection-fixture.cjs','network-mtu.js','tests/mtu-fixture.cjs','network-physical.js','tests/physical-fixture.cjs','network-forwarding.js','tests/forwarding-fixture.cjs','network-fabric.js','network-routing.js','service-listeners.js','component-network.js','infrastructure-contract.js','production-contract.js','production-contract-ui.js','production-contract.css','app.js','index.html','fixed-constraints-ui.js','fixed-constraints.html'];fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results,errors,sourceHashes:Object.fromEntries(files.map(n=>[n,crypto.createHash('sha256').update(fs.readFileSync(path.resolve('goldendb-architecture-designer',n))).digest('hex')]))},null,2));}
+}finally{await browser.close();const files=['capacity-profiles.js','version-capabilities.js','tests/capacity-profile-fixture.cjs','tests/identity-fixture.cjs','tests/production-contract-ui.mjs','network-shared-risk.js','tests/selection-fixture.cjs','network-mtu.js','tests/mtu-fixture.cjs','network-physical.js','tests/physical-fixture.cjs','network-forwarding.js','tests/forwarding-fixture.cjs','network-fabric.js','network-routing.js','service-listeners.js','component-network.js','infrastructure-contract.js','production-contract.js','production-contract-ui.js','production-contract.css','app.js','index.html','fixed-constraints-ui.js','fixed-constraints.html'];fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results,errors,sourceHashes:Object.fromEntries(files.map(n=>[n,crypto.createHash('sha256').update(fs.readFileSync(path.resolve('goldendb-architecture-designer',n))).digest('hex')]))},null,2));}
 console.log(JSON.stringify({total:results.length,passed:results.filter(r=>r.pass).length,failed:results.filter(r=>!r.pass),errors}));if(errors.length||results.some(r=>!r.pass))process.exitCode=1;
