@@ -18,7 +18,7 @@ const setup = async (extra={}) => page.evaluate(extra => {
     batchCount:0,batchSizingMode:'manual',batchCores:16,batchMemoryGb:64,jointDnTps:1600,...extra}); render();
 },extra);
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   await setup();
   check('legacy-count-preserved',await page.evaluate(()=>latestDesignData.tenantPlans[0].cnWorkloads.every(w=>w.count===2)));
   await page.locator('[data-key=cnFailurePolicy]').selectOption('required');

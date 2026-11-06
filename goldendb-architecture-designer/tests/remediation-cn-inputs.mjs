@@ -8,7 +8,7 @@ const page=await browser.newPage({viewport:{width:1600,height:1100}}), results=[
 page.on('pageerror',e=>errors.push(e.message));
 const check=(name,pass)=>results.push({name,pass});
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  const setup=async(extra={})=>page.evaluate(extra=>{
   resetForm();$('forceEven').checked=false;
   const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);

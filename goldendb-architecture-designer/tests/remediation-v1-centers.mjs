@@ -4,7 +4,7 @@ import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtim
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/goldendb-v1-20260929/centers');fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage(),results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const r=[],c=(name,pass)=>r.push({name,pass});
   const host=(id,az,pool='shared',cores=16)=>({id,azIndex:az,tenantPool:pool,componentKeys:['cn','dn'],roles:[],cnCount:0,spec:{cores,memoryGb:128,diskTb:10}});

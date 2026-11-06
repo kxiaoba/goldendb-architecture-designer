@@ -239,7 +239,8 @@
               </label>
             </div>
 
-            <div class="control-plane-settings">
+            <details class="global-planning-options" data-global-options="control">
+<summary>管理与GTM数量（展开核对）</summary><div class="control-plane-settings">
               <div class="section-label">管理面与事务控制（可修改）</div>
               <div class="grid-two">
                 <label class="field">
@@ -252,11 +253,11 @@
                   <small>输入 0 使用当前环境推荐值；正整数按手工值计算。</small>
                 </label>
               </div>
-            </div>
+            </div></details>
 
             <div class="divider"></div>
 
-            <div class="section-label">资源缩减与组件融合</div>
+            <details class="global-planning-options" data-global-options="reduction"><summary>隔离与混布策略（展开核对）</summary><div class="section-label">资源缩减与组件融合</div>
             <div class="resource-reduction-panel">
               <div class="grid-two">
                 <label class="field">
@@ -345,6 +346,7 @@
               </div>
             </div>
 
+            </details>
             <div id="customerServerConfig" class="customer-server-config hidden">
               <div class="component-config-intro">
                 <strong>客户机型按组件录入</strong>
@@ -429,7 +431,8 @@
               </label>
             </div>
 
-            <div class="control-plane-settings">
+            <details class="global-planning-options" data-global-options="control">
+<summary>管理与GTM数量（展开核对）</summary><div class="control-plane-settings">
               <div class="section-label">管理面与事务控制（可修改）</div>
               <div class="grid-two">
                 <label class="field">
@@ -442,7 +445,7 @@
                   <small>输入 0 使用当前环境推荐值；正整数按手工值计算。</small>
                 </label>
               </div>
-            </div>
+            </div></details>
 
             <label class="field">
               <span>GTM 绑定模式</span>
@@ -580,7 +583,7 @@
               <span class="excel-file-mark">XLSX</span>
               <div>
                 <h2>组网规划 Excel</h2>
-                <p id="excelExportSubtitle">按中心、机柜、服务器和组件实例生成可编辑规划表。</p>
+                <p id="excelExportSubtitle">按中心、机柜和主机排列，组件逐行显示；地址台账待采集填写，填写后仍需独立核验。</p>
               </div>
             </div>
             <div id="excelExportStats" class="excel-export-stats"></div>
@@ -596,8 +599,9 @@
           </div>
 
           <div class="formula-card">
-            <h3>计算过程</h3>
-            <pre id="formulaOutput"></pre>
+            <h3>必要计算</h3>
+            <pre id="essentialFormulaOutput"></pre>
+            <details id="fullFormulaDetails"><summary>完整计算与校验依据</summary><pre id="formulaOutput"></pre></details>
           </div>
           <section aria-labelledby="placementDetailsTitle">
             <h3 id="placementDetailsTitle">节点落位与主分布</h3>
@@ -693,9 +697,9 @@
     <script src="./leader-balance.js"></script>
     <script src="./expansion-baseline.js"></script>
     <script src="./incremental-constraints.js"></script>
-    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./capacity-profiles.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./production-contract.js"></script>
+    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./capacity-profiles.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-resource-observations.js"></script><script src="./cn-failover-routing.js"></script><script src="./production-contract.js"></script>
     <script src="./production-contract-ui.js"></script>
-    <script src="./planning-fields.js"></script>
+    <script src="./joint-structural-planner.js"></script><script src="./cn-measured-candidates.js"></script><script src="./current-candidate-review.js"></script><script src="./current-candidate-adapter.js"></script><script src="./planning-result-view.js"></script><script src="./tenant-input-view.js"></script><script src="./planned-host-bom.js"></script><script src="./planning-fields.js"></script>
     <script src="./planning-contract.js"></script>
     <script src="./app.js"></script>
   </body>

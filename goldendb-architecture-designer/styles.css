@@ -2535,3 +2535,37 @@ a {
 .planning-field-guide{grid-column:1/-1;font-size:.78rem;overflow-wrap:anywhere;line-height:1.55}.planning-field-guide summary{cursor:pointer;opacity:.8}.planning-field-guide p{margin:5px 0}#planningInputStatus button{white-space:normal;overflow-wrap:anywhere;text-align:left}.planning-field-error{grid-column:1/-1}#planningInputStatus small{display:block;margin-top:8px}
 
 .tenant-auto-btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Planned host summary keeps detail available without duplicate purchasing totals. */
+.planned-bom .bom-scroll{overflow-x:auto}.planned-bom table{width:100%;table-layout:fixed}.planned-bom td,.planned-bom th{overflow-wrap:anywhere}.planned-bom th:last-child{width:48px}
+@media(max-width:640px){.planned-bom thead{display:none}.planned-bom table,.planned-bom tbody{display:block}.planned-bom tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px 0;border-bottom:1px solid #31544a}.planned-bom td{display:block;border:0;padding:3px}.planned-bom td:nth-child(3){grid-column:1 / -1;grid-row:2}.planned-bom td:last-child::before{content:"台数："}.planned-bom td:last-child{grid-column:1 / -1}}
+
+/* Basic tenant view is presentation only: all values and hard checks stay active. */
+.basic-tenant-view [data-extra-input],.basic-tenant-view [data-extra-group]{display:none!important}
+.basic-tenant-view .workload-settings>h5,.basic-tenant-view .workload-settings>.workload-help{display:none}
+.common-assumptions,.common-collection{padding:10px;border-left:3px solid #76bfa6;overflow-wrap:anywhere}.priority-actions{padding-left:22px}.priority-actions li{margin:8px 0;overflow-wrap:anywhere}
+
+.global-planning-options{margin:14px 0;padding:10px;border:1px solid var(--line,#295348)}
+.global-planning-options>summary{cursor:pointer;line-height:1.6;overflow-wrap:anywhere}
+.placement-actions{padding:12px;border:1px solid var(--line,#295348);margin-bottom:12px}
+.placement-actions li{margin:12px 0;overflow-wrap:anywhere}
+.placement-actions details{margin-top:6px}.placement-actions .action-advice{margin:4px 0}
+#essentialFormulaOutput{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.reverse-current-conclusion{padding:12px;border-left:3px solid #d8d967;overflow-wrap:anywhere}
+
+.candidate-review{margin-top:14px;padding:12px;border:1px solid #315349}.candidate-review summary{cursor:pointer;overflow-wrap:anywhere}.candidate-scroll{overflow-x:auto}.candidate-scroll table{border-collapse:collapse;min-width:520px;width:100%}.candidate-scroll th,.candidate-scroll td{padding:8px;border:1px solid #315349;text-align:left;overflow-wrap:anywhere}.candidate-review p{overflow-wrap:anywhere}
+@media(max-width:650px){
+ .candidate-scroll table{min-width:0}.candidate-scroll thead{display:none}
+ .candidate-scroll tbody,.candidate-scroll tr{display:block}
+ .candidate-scroll tr{border:1px solid #315349;margin:10px 0}
+ .candidate-scroll td{display:block;width:100%!important;box-sizing:border-box;border:0;border-bottom:1px solid #233d33}
+ .candidate-scroll td::before{display:block;color:#a6c8ba;font-size:12px;margin-bottom:4px}
+ .candidate-scroll td:nth-child(1)::before{content:'组合'}
+ .candidate-scroll td:nth-child(2)::before{content:'结构与上层门禁'}
+ .candidate-scroll td:nth-child(3)::before{content:'主分布计数'}
+ .candidate-scroll td:nth-child(4)::before{content:'材料适用性'}
+}
+
+.measured-cn{margin-top:14px;padding:12px;border:1px solid #315349}.measured-cn summary{cursor:pointer;overflow-wrap:anywhere}.measured-cn p{overflow-wrap:anywhere}.measured-cn>details{margin:10px 0}
+
+.failover-review{margin-top:14px;padding:12px;border:1px solid #315349}.failover-review summary{cursor:pointer;overflow-wrap:anywhere}.failover-review p{overflow-wrap:anywhere}.failover-review>details{margin:10px 0}

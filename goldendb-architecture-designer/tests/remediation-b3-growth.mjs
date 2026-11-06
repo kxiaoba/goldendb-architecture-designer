@@ -8,7 +8,7 @@ const page = await browser.newPage();
 const results = [], errors = [];
 page.on('pageerror', e => errors.push(e.message));
 try {
-  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   for (const dataGrowth of [1, 1.5]) for (const txnGrowth of [1, 1.2, 2]) for (const years of [0, 2]) {
     results.push(await page.evaluate(({ dataGrowth, txnGrowth, years }) => {
       $('growthFactor').value = dataGrowth;

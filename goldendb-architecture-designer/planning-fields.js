@@ -2,6 +2,8 @@
 (function(root){'use strict';
 const definitions=Object.create(null);
 function add(keys,meaning,unit,collect,example){for(const key of keys.split(' '))definitions[key]={meaning,unit,collect,example};}
+add('onlineEvidenceState batchEvidenceState','是否已经掌握当前业务的匹配能力数值；已有不等于认证','资料状态','没有匹配SQL、规格、数据、并发的压测资料时选待采集；保留数值但暂停规格计算与导出，补齐后切回已有。','不能把业务TPS当作CN处理能力');
+add('tenantInputView','常用视图按当前场景展示；全部参数可调整完整配置','视图','已有手工规格/数量、热点、明细与窗口约束会在常用视图保留；其余值仍参与原计算，切换不会清空。','参数错误定位会展开完整视图');
 add('qps','同一统计范围内每秒实际执行的SQL次数，不是模板数或业务请求数','SQL QPS','从数据库高峰监控取同一采样窗口的SQL执行总次数÷秒数；保留采样周期与读写模型。','10000 表示每秒执行1万次SQL');
 add('sqlPerTxn onlineSqlPerTxn batchSqlPerTxn','一个数据库事务平均执行的SQL次数','SQL次/数据库事务','同一业务、同一时段SQL执行总次数÷数据库事务总数；联机与跑批分别统计。不要套用业务请求TPS。','20仅为口径示例，不是推荐默认');
 add('dataTb currentDataTb plannedDataTb','一个逻辑副本的数据量；先明确当前/目标期、是否含索引和压缩','TB（与容量模板一致）','从现库占用统计及容量规划采集；副本空间、日志和备份另按声明口径处理，目标期数据不重复乘增长。','3 表示3TB单份数据，不是所有副本合计');

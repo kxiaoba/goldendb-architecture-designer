@@ -9,7 +9,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true}),page=await
 const results=[],errors=[],check=(name,pass)=>results.push({name,pass});
 page.on('pageerror',e=>errors.push(e.message));
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   results.push(...await page.evaluate(()=>{
     const r=[],c=(name,pass)=>r.push({name,pass}),near=(a,b)=>Math.abs(a-b)<1e-9;
     const base={...defaultReverseTenants[0],storageDemandMode:'explicit',plannedDataTb:6,shardCount:4,replicaCount:2};
@@ -53,7 +53,7 @@ try {
   const oldPage=await browser.newPage();
   const oldSource=execFileSync('git',['show','a65fb95:goldendb-architecture-designer/app.js'],{encoding:'utf8'});
   await oldPage.route('**/app.js',route=>route.fulfill({contentType:'application/javascript',body:oldSource}));
-  await oldPage.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await oldPage.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   await oldPage.selectOption('#designModule','reverse');await oldPage.locator('#reverseServerCount').fill('60');
   check('baseline-really-uses-old-source',await oldPage.evaluate(()=>!('storageDemandKnown' in latestDesignData.tenantPlans[0])));
   check('old-commit-default-numeric-and-placement-compatible',baseline===await oldPage.evaluate(()=>JSON.stringify({required:latestDesignData.requiredServerCount,roles:latestDesignData.serverPlan.map(s=>[s.az,s.roles]),dn:latestDesignData.dnInstances})));

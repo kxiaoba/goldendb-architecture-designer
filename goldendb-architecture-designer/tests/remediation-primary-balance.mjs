@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const results = [], errors = [];
 page.on('pageerror', e => errors.push(e.message));
 try {
-  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   results.push(...await page.evaluate(() => {
     const key = 'TID-unit';
     const role = (g, r) => `${key}-DN-G${g}-${r}`;
@@ -112,7 +112,7 @@ try {
       &&!$('serverTopology').textContent.includes(item.text)&&sheet.rows.some(row=>row.includes(item.text)))};
   }));
   for(const width of [390,875,1600]) {
-    await page.setViewportSize({width,height:1000});
+    await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1000});
     results.push(await page.evaluate(width=>({name:`balance-text-${width}`,pass:[...document.querySelectorAll('.dn-primary-distribution')]
       .every(n=>n.scrollWidth<=n.clientWidth+2)}),width));
   }

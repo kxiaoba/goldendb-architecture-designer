@@ -35,12 +35,12 @@ function windowAudit(w,reference,point,rateUnit,safeRate,unit){
  return finish({availableSeconds:available,effectiveWork:work,processingSeconds:processing,withinWindow:within});
 }
 function evaluate(input,context,material,support,now=new Date().toISOString()){
- const issues=[],rows=[],usable=[],states=[],add=(severity,code,path,message)=>issues.push({severity,code,path,message}),finish=()=>({schema:SCHEMA,status:issues.some(i=>i.severity==='error')?'阻断':'未评估',issues,rows,usable:issues.some(i=>i.severity==='error')?[]:usable,authenticated:false,appliedToSizing:false,canDeploy:false});
+ const issues=[],rows=[],usable=[],routedUsable=[],pointCatalog=[],states=[],add=(severity,code,path,message)=>issues.push({severity,code,path,message}),finish=()=>({schema:SCHEMA,status:issues.some(i=>i.severity==='error')?'阻断':'未评估',issues,rows,usable:issues.some(i=>i.severity==='error')?[]:usable,routedUsable:issues.some(i=>i.severity==='error')?[]:routedUsable,pointCatalog:issues.some(i=>i.severity==='error')?[]:pointCatalog,authenticated:false,appliedToSizing:false,canDeploy:false});
  if(input==null)return finish();
  if(!profiles||!inventory||!jsonApi){add('unknown','cn-module','$','依赖模块未加载');return finish();}
  const fields=(x,keys,p)=>{if(x==null){add('unknown','cn-missing',p,'缺少对象');return false;}if(!object(x)){add('error','cn-type',p,'须为对象');return false;}for(const k of Object.keys(x))if(!keys.includes(k))add('error','cn-field',p+'.'+k,'未知字段，不接受手填已验证/推荐或效率乘子');return true;},need=(v,p)=>{if(v==null||v==='')add('unknown','cn-missing',p,'缺少明确值');else if(!text(v))add('error','cn-text',p,'文本类型或长度无效');},list=(v,p,max)=>{if(!dense(v)||v.length>max){add('error','cn-list',p,'清单不完整、类型无效或超过交互预算');return false;}return true;},numeric=(v,p,positive=false,integer=false,max=Number.MAX_VALUE)=>{if(v==null){add('unknown','cn-number',p,'缺少数值');return false;}if(!num(v)||(positive&&v<=0)||(integer&&!Number.isSafeInteger(v))||v>max){add('error','cn-number',p,'数值类型或范围无效');return false;}return true;};
  try{if(new TextEncoder().encode(jsonApi.canonical(input)).length>4*1024*1024)throw Error('size');jsonApi.canonical(binding(context,material));}catch{add('error','cn-json','$','须为不超过4MiB的完整有限JSON，当前绑定也须有效');return finish();}
- if(!fields(input,['schema','binding','points','requests'],'$'))return finish();if(input.schema!==SCHEMA)add('error','cn-schema','$','格式版本不支持');
+ if(!fields(input,['schema','binding','points','requests','environmentRuns','failover'],'$'))return finish();if(input.schema!==SCHEMA)add('error','cn-schema','$','格式版本不支持');
  if(input.binding==null)add('unknown','cn-binding','binding','缺少当前设计绑定');else if(!same(input.binding,binding(context,material)))add('error','cn-binding','binding','设计/产品/版本/环境/CN池/工作量/实例资源已改变');
  const headerBad=issues.length>0;
  if(!list(input.points,'points',100)||!list(input.requests,'requests',500))return finish();
@@ -70,10 +70,13 @@ function evaluate(input,context,material,support,now=new Date().toISOString()){
    if(record.scope!=='whole-design'&&!(record.scope==='single-instance'&&active?.length===1&&record.measurement?.instanceId===active[0]))add('error','cn-scope',p,'单CN记录不能当多CN数量点，不乘N外推');
    if(!['normal','host-loss','site-loss'].includes(record.scenario))add('error','cn-scenario',p,'当前数量点只适配正常/单机/中心场景');
    const lost=record.measurement?.unavailableHostIds;if(!dense(lost)||!lost.every(token))add('error','cn-loss',p,'压测失效清单无效');else if(dense(active)&&active.some(id=>lost.includes(one(components,'id',id)?.hostId)))add('error','cn-active-lost',p,'活动CN位于失效主机');
+   if(record.measurement?.run!=null&&!same(record.measurement.run,point.run))add('error','cn-run-record-binding',p,'能力档案显式运行与CN数量点运行不一致，不能改点借用其他测量');
    if(Number.isFinite(startAt)&&Number.isFinite(endAt)&&!near((endAt-startAt)/1000,record.workload?.durationSeconds))add('error','cn-run-duration',p,'测量起止与记录时长不一致');
   }
   if(!rates.has(point.profileId))add('unknown','cn-profile',p,'压测档案整体未齐备或本记录不适用');
   pointMap.set(point.id,{point,pool,record:rates.has(point.profileId)?record:null,rate:rates.get(point.profileId),ready:issues.length===start,startAt,endAt});
+  const ready=!headerBad&&issues.length===start&&rates.has(point.profileId);
+  pointCatalog.push({pointId:point.id,profileId:point.profileId,poolId:point.poolId,activeCnIds:Array.isArray(active)?[...active]:[],count:Array.isArray(active)?active.length:null,status:ready?'声明数量点完整，未认证':'未评估',safeRate:ready?rates.get(point.profileId).safeRate:null,unit:ready?rates.get(point.profileId).unit:null,specs:ready?active.map(id=>{const r=resource(id);return {instanceId:id,cpuPhysicalCores:r.cpuPhysicalCores,memoryGb:r.memoryGb}}):[],authenticated:false,appliedToSizing:false});
  }
  function relative(point,baseline,q){
   const a=point,b=baseline;if(!b?.ready||!a?.ready||!a.record||!b.record||b.point.activeCnIds.length!==1)return {value:null,reason:'缺少同条件单CN基点'};
@@ -87,8 +90,10 @@ function evaluate(input,context,material,support,now=new Date().toISOString()){
  }
  const requestIds=new Set();
  for(const request of input.requests){const local=[],push=(severity,code,message)=>{const i={severity,code,path:'request '+(token(request?.id)?request.id:'?'),message};issues.push(i);local.push(i);},start=issues.length;
-  if(request==null){add('error','cn-type','requests','请求不能为null');continue;}if(!fields(request,['id','poolId','pointId','baselinePointId','caseId','unavailableHostIds','constraints','schedule','window'],'request'))continue;
+  if(request==null){add('error','cn-type','requests','请求不能为null');continue;}if(!fields(request,['id','poolId','pointId','baselinePointId','caseId','unavailableHostIds','constraints','schedule','window','targetScope'],'request'))continue;
   if(!token(request.id)||requestIds.has(request.id))push('error','cn-request-id','请求ID无效或重复');requestIds.add(request.id);
+  const routed=request.targetScope==='routed';if(request.targetScope!=null&&!['pool','routed'].includes(request.targetScope))push('error','cn-target-scope','目标范围只接受pool或routed');
+  if(routed){const owners=Array.isArray(input.failover?.cases)?input.failover.cases.filter(c=>Array.isArray(c?.requestIds)&&c.requestIds.includes(request.id)):[];if(owners.length!==1||owners[0].id!==request.caseId)push('unknown','cn-route-owner','路由范围请求须被唯一同情景路由明确引用');}
   const pool=one(pools,'id',request.poolId),selected=pointMap.get(request.pointId),point=selected?.point,record=selected?.record;
   if(!pool)push('error','cn-pool','当前CN池不存在/不唯一');else if(pool.complete!==true)push('unknown','cn-pool-incomplete','当前池的身份/数量未齐，不能拿部分实例当完整池');
   if(request.pointId==null)push('unknown','cn-selection','未选择明确实测数量点，不插值、不外推');else if(!selected)push('error','cn-selection','数量点不存在');else if(!selected.ready)push('unknown','cn-point','所选数量点缺项或已有错误');
@@ -106,12 +111,13 @@ function evaluate(input,context,material,support,now=new Date().toISOString()){
   let window=null,safeRate=selected?.rate?.safeRate??null;
   if(report.status!=='声明档案完整待核验'||safeRate==null)push('unknown','cn-profile','压测档案或版本支持声明未齐备，不使用局部通过值');
   if(pool&&record&&selected){
-   if(pool.window){if(request.window==null)push('unknown','cn-window','批量任务缺少总/净窗口及重试口径');else if(safeRate!=null){window=windowAudit(request.window,pool.window,point,record.rate.unit,safeRate,pool.unit);for(const i of window.issues)push(i.severity,i.code,i.message);if(!near(q?.expectedRetryRatio,pool.window.retryRatio))push('error','cn-retry-model','目标重试比例不等于当前批任务模型');}}
+   if(routed){if(record.scenario==='normal')push('error','cn-route-scenario','路由范围仅适配明确故障测量，不能免除正常池目标');if(request.window!=null)push('error','cn-route-window','路由范围窗口由接收份额推导，请将请求window设为null，不重复填写完整池工作量');if(pool.window&&!near(q?.expectedRetryRatio,pool.window.retryRatio))push('error','cn-retry-model','路由重试模型仍须匹配当前业务');if(!pool.window&&(record.rate.unit!==pool.unit||point.retryAccounting!=='success-rate'))push('error','cn-unit','联机路由须为同单位成功工作速率，不能使用尝试速率');}
+   else if(pool.window){if(request.window==null)push('unknown','cn-window','批量任务缺少总/净窗口及重试口径');else if(safeRate!=null){window=windowAudit(request.window,pool.window,point,record.rate.unit,safeRate,pool.unit);for(const i of window.issues)push(i.severity,i.code,i.message);if(!near(q?.expectedRetryRatio,pool.window.retryRatio))push('error','cn-retry-model','目标重试比例不等于当前批任务模型');}}
    else {if(request.window!=null)push('error','cn-window-scope','当前仅速率目标，不用任意工作量代替');if(record.rate.unit!==pool.unit||point.retryAccounting!=='success-rate')push('error','cn-unit','速率目标须用同单位成功工作吞吐，不用尝试速率冒充');if(safeRate!=null&&num(pool.targetRate)&&safeRate<pool.targetRate)push('error','cn-rate-shortfall','当前实测池吞吐不足，不乘CN数或效率再放大');}
   }
   // fields/numeric helpers also emit issues; retain them for this request's gate.
   const allLocal=issues.slice(start);const ratio=constraintsReady&&selected?relative(selected,pointMap.get(request.baselinePointId),q):{value:null,reason:'未指定同条件单CN基点/目标'};
-  states.push({request,pool,selected,expected,schedule,window,safeRate,ratio,local:allLocal,headerBad});
+  states.push({request,routed,pool,selected,expected,schedule,window,safeRate,ratio,local:allLocal,headerBad});
  }
  let comparisons=0;
  for(let i=0;i<states.length;i++)for(let j=i+1;j<states.length;j++){
@@ -126,8 +132,8 @@ function evaluate(input,context,material,support,now=new Date().toISOString()){
  }
  const covered=new Set();
  for(const s of states){const good=!s.headerBad&&!s.local.length;
-  if(good){usable.push({requestId:s.request.id,poolId:s.pool.id,pointId:s.request.pointId,count:s.expected.length,safeRate:s.safeRate,relativeThroughput:s.ratio.value,window:s.window,authenticated:false,appliedToSizing:false});if(s.selected.record.scenario==='normal')covered.add(s.pool.id);}
-  rows.push({category:'cn-envelope',label:'CN数量/窗口 / '+(token(s.request.id)?s.request.id:'?'),status:s.local.some(i=>i.severity==='error')?'必要条件不足/不适用':good?'声明必要条件满足，未认证':'未评估',detail:`${s.pool?.id??'CN池待核'}；幸存 ${s.expected.length} CN；${good?'实测池安全吞吐 '+s.safeRate+' '+s.selected.record.rate.unit:'不提供可用吞吐结论'}；e(N) ${s.ratio.value??'未评估'}（${s.ratio.reason}）；${s.window?.processingSeconds!=null?'处理 '+s.window.processingSeconds+' / 可用 '+s.window.availableSeconds+' 秒；':''}不插值、不外推、不将e(N)再乘实测池能力；重叠/故障/证据真实性仍待独立核验`,safeRate:good?s.safeRate:null,relativeThroughput:good?s.ratio.value:null,authenticated:false,appliedToSizing:false});
+  if(good){(s.routed?routedUsable:usable).push({requestId:s.request.id,poolId:s.pool.id,pointId:s.request.pointId,count:s.expected.length,safeRate:s.safeRate,relativeThroughput:s.ratio.value,window:s.window,authenticated:false,appliedToSizing:false});if(!s.routed&&s.selected.record.scenario==='normal')covered.add(s.pool.id);}
+  rows.push({category:'cn-envelope',label:'CN数量/窗口 / '+(token(s.request.id)?s.request.id:'?'),status:s.local.some(i=>i.severity==='error')?'必要条件不足/不适用':good?s.routed?'测量条件待路由目标核对':'声明必要条件满足，未认证':'未评估',detail:`${s.pool?.id??'CN池待核'}；幸存 ${s.expected.length} CN；${good&&!s.routed?'实测池安全吞吐 '+s.safeRate+' '+s.selected.record.rate.unit:'不提供可用吞吐结论'}；e(N) ${s.ratio.value??'未评估'}（${s.ratio.reason}）；${s.window?.processingSeconds!=null?'处理 '+s.window.processingSeconds+' / 可用 '+s.window.availableSeconds+' 秒；':''}不插值、不外推、不将e(N)再乘实测池能力；重叠/故障/证据真实性仍待独立核验`,safeRate:good&&!s.routed?s.safeRate:null,relativeThroughput:good&&!s.routed?s.ratio.value:null,authenticated:false,appliedToSizing:false});
  }
  for(const p of pools.filter(p=>p.required))if(!covered.has(p.id))add('unknown','cn-coverage',p.id,'缺少该生产CN池正常场景的明确有效选择');
  add('unknown','cn-production-boundary','$','仅当前设计声明审计；完整故障覆盖、联合瓶颈、证据真实性和生产准入未验证');

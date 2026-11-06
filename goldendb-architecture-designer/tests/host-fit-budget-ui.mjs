@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import{chromium}from'/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const out=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({channel:'chrome',headless:true}),page=await b.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const ck=(name,pass)=>results.push({name,pass:!!pass});
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const rows=[],ck=(name,pass)=>rows.push({name,pass}),base=structuredClone(latestDesignData),make=()=>{const d=structuredClone(base),t=d.tenantPlans[0];t.cnRoleSpecs=undefined;t.cnCores=8;t.cnMemoryGb=32;d.serverSizing.reserveRatio=.25;return d;},hosts=d=>getPlanServers(d).filter(h=>h.componentKeys.includes('cn')&&h.azIndex===0&&h.tenantPool===getTenantResourcePoolKey(d.tenantPlans[0])),assessment=d=>getInstanceFitAssessments(d).find(x=>x.component==='cn'&&x.azIndex===0);
   let d=make();hosts(d).forEach(h=>Object.assign(h.spec,{cores:8,memoryGb:32}));let r=assessment(d),c=r.candidates[0];ck('reserve-budget-exact',c.usable.cpu===6&&c.usable.memory===24);ck('reserve-deficit-exact',c.deficits.cpu===2&&c.deficits.memory===8);ck('blocked',r.status==='blocked');

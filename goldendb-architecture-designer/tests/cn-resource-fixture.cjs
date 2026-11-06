@@ -1,0 +1,6 @@
+/* Synthetic interval extrema only, never customer/GoldenDB measurements. */
+const api=require('../cn-resource-observations.js'),{makeJoint,run}=require('./cn-joint-fixture.cjs');
+const values={cpuNonIdlePct:[60,80],memoryAvailableGiB:[32,16],ioTotalIOPS:[500,1000],ioTotalMiBps:[50,100],ioP99Ms:[2,5],networkTxGbps:[2,5],networkRxGbps:[3,6],replicationLagSeconds:[1,2],lockWaitP99Ms:[2,5]};
+function attachResources(context,material){const m=structuredClone(material);for(const c of m.cnEnvelope.failover.cases){const duration=(Date.parse(c.jointServices.run.end)-Date.parse(c.jointServices.run.start))/1000;c.resourceObservations={binding:api.binding(context,m,c),run:{...c.jointServices.run},evidenceIds:[...c.jointServices.evidenceIds],maxSampleGapSeconds:duration/2,metrics:api.targets(context,c).map(t=>({...t,limit:values[t.metric][1],policyEvidenceIds:[c.jointServices.evidenceIds.find(id=>m.evidence.find(e=>e.id===id)?.category==='capacity')],samples:[0,1].map(i=>({startSeconds:i*duration/2,endSeconds:(i+1)*duration/2,value:values[t.metric][0]}))}))};}return m;}
+function makeResources(){const m=makeJoint();m.context.hostIds=m.material.topology.hosts.map(h=>h.id);m.material=attachResources(m.context,m.material);m.input=m.material.cnEnvelope.failover;return m;}
+module.exports={makeResources,attachResources,run};

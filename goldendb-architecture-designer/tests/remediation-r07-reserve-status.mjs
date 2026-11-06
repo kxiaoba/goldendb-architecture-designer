@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/r07');fs.mkdirSync(out,{recursive:true});
 const b=await chromium.launch({channel:'chrome',headless:true}),p=await b.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];p.on('pageerror',e=>errors.push(e.message));
-try {await p.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+try {await p.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
 results.push(...await p.evaluate(()=>{const checks=[],c=(name,pass)=>checks.push({name,pass:Boolean(pass)});resetForm();const business=structuredClone(latestDesignData);$('designModule').value='reverse';$('reverseDeploymentMode').value='local2az';$('reverseServerCount').value=120;$('reverseCpuCores').value=128;$('reverseMemoryGb').value=1024;render();const reverse=structuredClone(latestDesignData);
 for(const [module,base] of [['business',business],['reverse',reverse]]){const occupied=getPlanServers(base).find(h=>h.roles.length),spec=structuredClone(occupied.spec),audit={used:{cpu:0,memory:0,disk:0},cpuPercent:0,memoryPercent:0,diskPercent:0,issues:[],withinWatermark:true,diskDemandUnknown:false};
 for(const mode of ['unconfigured','unaudited','idle','nonzero','usedNonzero','bad','incomplete','diskUnknown','missingSpec','missingAudit','exceeded','partial','occupiedIncomplete','escaped']){

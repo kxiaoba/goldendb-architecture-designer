@@ -8,7 +8,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true}),page=await
 const results=[],errors=[],check=(name,pass)=>results.push({name,pass});
 page.on('pageerror',e=>errors.push(e.message));
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   await page.selectOption('#designModule','reverse');
   await page.locator('#reverseStorageEditor').evaluate(e=>e.open=true);
   const legacy=await page.evaluate(()=>JSON.stringify({n:latestDesignData.requiredServerCount,dn:latestDesignData.dnInstances,roles:latestDesignData.serverPlan.map(s=>[s.az,s.roles])}));

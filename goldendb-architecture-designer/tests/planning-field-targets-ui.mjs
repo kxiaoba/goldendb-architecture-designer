@@ -1,7 +1,7 @@
 import fs from'node:fs';import path from'node:path';import crypto from'node:crypto';import{chromium}from'/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const out=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const ck=(name,pass)=>results.push({name,pass:!!pass}),f=(key,index=0)=>page.locator(`.tenant-input[data-mode="business"][data-index="${index}"][data-key="${key}"]`);
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  ck('default-guide-present',await f('qps').locator('..').textContent().then(t=>t.includes('每秒实际执行的SQL次数')));
  ck('guide-collapsed',await f('qps').locator('..').locator('[data-planning-guide]').evaluate(e=>!e.open));
  await page.locator('#addBusinessTenantBtn').click();await f('cnSizingMode',1).selectOption('manual');await f('cnCores',1).fill('0');

@@ -6,7 +6,7 @@ fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage();
 const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const d=structuredClone(latestDesignData),before=JSON.stringify(d),checks=[];
   const check=(name,pass)=>checks.push({name,pass});
@@ -49,7 +49,7 @@ try {
  fs.writeFileSync(path.join(out,'sheets.json'),JSON.stringify(await page.evaluate(()=>buildExcelSheets(latestDesignData))));
  const wait=page.waitForEvent('download');await page.locator('#downloadExcelBtn').click();await (await wait).saveAs(path.join(out,'workloads.xlsx'));
  for(const width of [390,875,1600]){
-  await page.setViewportSize({width,height:1000});await page.locator('#placementDetails').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1000});await page.locator('#placementDetails').scrollIntoViewIfNeeded();
   results.push({name:'layout-'+width,pass:await page.locator('#placementDetails').evaluate(e=>e.scrollWidth<=e.clientWidth+1)});
   await page.screenshot({path:path.join(out,`audit-${width}.png`)});
  }

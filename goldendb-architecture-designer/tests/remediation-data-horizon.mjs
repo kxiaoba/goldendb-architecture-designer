@@ -8,7 +8,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true}),page=await
 const results=[],errors=[],check=(name,pass)=>results.push({name,pass});
 page.on('pageerror',e=>errors.push(e.message));
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   results.push(...await page.evaluate(()=>{
     const r=[],c=(name,pass)=>r.push({name,pass});
     const base={...defaultReverseTenants[0],storageDemandMode:'explicit',dataTimeBasis:'current',currentDataTb:3,dataGrowthFactor:2,dataYears:1,shardCount:2,currentDnGroupDataInput:'[1,2]'};

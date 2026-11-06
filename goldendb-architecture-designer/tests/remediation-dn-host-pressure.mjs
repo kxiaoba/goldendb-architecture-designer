@@ -5,7 +5,7 @@ const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/goldendb-sp
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage();
 const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const base=structuredClone(latestDesignData),d=structuredClone(base),checks=[];
   const check=(name,pass)=>checks.push({name,pass});

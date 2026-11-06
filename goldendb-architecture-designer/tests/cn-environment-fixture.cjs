@@ -1,0 +1,5 @@
+/* Synthetic declarations only: production templates never infer idle state or absence of load. */
+const api=require('../cn-measurement-environment.js');
+function attachEnvironment(material,context){const m=structuredClone(material),points=m.cnEnvelope.points,groups=new Map();for(const p of points){const k=JSON.stringify(p.run);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);}
+ m.cnEnvelope.environmentRuns=[...groups.values()].map(ps=>{const active=ps.flatMap(p=>p.activeCnIds),lost=m.capacityProfiles.records.find(r=>r.id===ps[0].profileId).measurement.unavailableHostIds;return {run:{...ps[0].run},configuration:JSON.parse(JSON.stringify(api.configuration(context,m))),keptInstanceIds:context.components.map(c=>c.id),activePointIds:ps.map(p=>p.id),idleCnIds:context.components.filter(c=>c.type==='CN'&&!active.includes(c.id)&&!lost.includes(c.hostId)).map(c=>c.id),unavailableHostIds:[...lost],backgroundLoads:[],evidenceIds:m.evidence.filter(e=>['capacity','inventory'].includes(e.category)).map(e=>e.id)};});return m;}
+module.exports={attachEnvironment};

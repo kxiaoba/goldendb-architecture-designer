@@ -7,7 +7,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true});
 const page=await browser.newPage({viewport:{width:1600,height:1000}});
 const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  for(const role of ['cn','dn'])results.push(await page.evaluate(role=>{
   const tenant={...defaultReverseTenants[0],tenantId:createTenantIdentity(),name:'均衡租户',deploymentStrategy:'shared',
    cnByAz:[6],cnPerAz:6,shardCount:6,replicasPerShard:1,futureDataTb:3};

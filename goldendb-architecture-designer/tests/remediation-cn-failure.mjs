@@ -7,7 +7,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true});
 const page=await browser.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  await page.evaluate(()=>{
   resetForm();$('forceEven').checked=false;
   const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);
@@ -65,7 +65,7 @@ try {
   const wait=page.waitForEvent('download');await page.locator('#'+id).click();const file=await wait;await file.saveAs(path.join(out,name));results.push({name,pass:fs.statSync(path.join(out,name)).size>1000});
  }
  for(const width of [390,875,1600]) {
-  await page.setViewportSize({width,height:1000});await page.locator('.cn-placement-summary').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1000});await page.locator('.cn-placement-summary').scrollIntoViewIfNeeded();
   results.push({name:'audit-layout-'+width,pass:await page.locator('.cn-placement-summary').evaluate(e=>e.scrollWidth<=e.clientWidth+1)});
   await page.screenshot({path:path.join(out,`audit-${width}.png`)});
  }

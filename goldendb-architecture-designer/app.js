@@ -292,6 +292,14 @@ function numericInputError(raw, label, { min = 1, max = Number.MAX_SAFE_INTEGER,
   return null;
 }
 
+function capacityInputStateIssues(spec) {const found=[],split=spec.workloadMode==='split';
+  for(const prefix of (split?["online","batch"]:["online"])){
+    const state=spec[prefix+"EvidenceState"];
+    if(state!=null&&!['provided','unknown'].includes(state))found.push(new PlanningInputError('能力资料状态无效',[tenantFieldTarget(spec,prefix+'EvidenceState')]));
+    if(state==='unknown')found.push(new PlanningInputError((prefix==='batch'?'跑批':'在线')+'能力标定待采集：请提供同版本、规格、SQL模型、数据和并发条件的吞吐及安全余量口径。现有输入已保留；资料补齐前不生成规格或导出组网。',[tenantFieldTarget(spec,prefix+'EvidenceState')]));
+  }
+return found;}
+
 function getPlanningInputIssues(module = $("designModule").value) {
   const issues = [], details=[];
   Object.defineProperty(issues,'details',{value:details});
@@ -320,6 +328,7 @@ function getPlanningInputIssues(module = $("designModule").value) {
     const textError = xmlTextError(tenant.name, `租户 ${index + 1} 名称`);
     if (textError) add(textError,[tenantFieldTarget(tenant,'name',module)]);
     if (module === "business") {
+      for(const issue of capacityInputStateIssues(tenant))add(issue.message,issue.fieldTargets);
       const error = numericInputError(tenant.dnHotspotFactor ?? 1, `租户 ${index + 1} DN 热点压力倍数`, {min:1});
       if (error && tenant.dnLoadMode!=='local') add(error,[tenantFieldTarget(tenant,'dnHotspotFactor',module)]);
       if(!['transaction-share','local'].includes(tenant.dnLoadMode??'transaction-share')) add('DN负载口径无效',[tenantFieldTarget(tenant,'dnLoadMode',module)]);
@@ -385,7 +394,7 @@ function invalidatePlanningResult(messages, details = messages.details || []) {
   const message = `参数未通过，当前方案已失效。${messages.join("；")}`;
   $("planningInputStatus").hidden = false;
   $("planningInputStatus").textContent = message;
-  ["topology", "serverTopology", "relationGraph", "formulaOutput", "placementDetails", "businessServerPlan", "reversePlan", "reductionPlan", "haGuide"].forEach((id) => { $(id).textContent = "参数未通过，暂无有效方案。"; });
+  ["topology", "serverTopology", "relationGraph", "formulaOutput", "essentialFormulaOutput", "placementDetails", "businessServerPlan", "reversePlan", "reductionPlan", "haGuide"].forEach((id) => { $(id).textContent = "参数未通过，暂无有效方案。"; });
   $("nodePlan").replaceChildren();
   const risk = document.createElement("li");
   risk.className = "risk-high";
@@ -4086,6 +4095,7 @@ function assessBatchWindow(batch, spec) {
 
 function applyWorkloadSettings(plan, spec, data) {
   const split = spec.workloadMode === "split";
+  const capacityIssues=capacityInputStateIssues(spec);if(capacityIssues.length)throw capacityIssues[0];
   const failurePolicy = spec.cnFailurePolicy ?? "audit";
   if (!["audit", "required", "normal"].includes(failurePolicy)) throw new PlanningInputError("CN故障规划策略无效");
   const issues = [];
@@ -4410,7 +4420,7 @@ function getLayoutFeasibilityAudits(data) {
     if(layout!==current && (roles>600 || estimated[layout]>600 || (data.reverse&&data.serverCount>600))) return {...row,reason:"比较规模上限：超过600个实例或600台候选服务器，仅保留数量估算；当前方案仍独立校验。"};
     try {
       const candidate=layout===current?data:buildLayoutCandidate(data,layout);
-      return {...row,...assessLayoutPlacement(candidate),rebuild:getDnRebuildSummary(candidate)};
+      return {...row,...assessLayoutPlacement(candidate),rebuild:getDnRebuildSummary(candidate),joint:GoldenDBCurrentCandidateAdapter.structural(candidate)};
     } catch(error) {
       if (!(error instanceof PlanningInputError)) throw error;
       return {...row,reason:`候选计算未完成：${error.message}`};
@@ -4483,7 +4493,7 @@ function getProductionContext(data) {
       || getGtmExpansionAudit(data).enabled
       || (data.reverse && getResourceReductionRedlines(data).length>0);
     productionContexts.set(data,{serialized,context:{entry:data.reverse?"reverse":"business",structuralStatus:blocked?"blocked":"passed",
-      cnPools:getProductionCnPools(data,servers),performanceInstances:servers.flatMap(h=>h.roles.map(role=>{const r=getRoleResourceDemand(role,data.tenantPlans,data);return {instanceId:JSON.stringify([h.id,role]),cpuPhysicalCores:r.cpu,memoryGb:r.memory,diskTb:r.disk,diskKnown:r.diskUnknown!==true,known:r.unknown!==true};})),
+      cnFailoverStructureStatus:GoldenDBCurrentCandidateAdapter.structural(data).structureStatus,cnPools:getProductionCnPools(data,servers),performanceInstances:servers.flatMap(h=>h.roles.map(role=>{const r=getRoleResourceDemand(role,data.tenantPlans,data);return {instanceId:JSON.stringify([h.id,role]),cpuPhysicalCores:r.cpu,memoryGb:r.memory,diskTb:r.disk,diskKnown:r.diskUnknown!==true,known:r.unknown!==true};})),
       components:getProductionComponents(data,servers),capabilityFacts:getProductionCapabilityFacts(data,servers),hostIds:servers.map(h=>h.id),demands:servers.map(h=>({id:h.id,complete:h.resourceAudit?.issues?.length===0,cpuPhysicalCores:h.resourceAudit?.used?.cpu??null,memoryValue:h.resourceAudit?.used?.memory??null,diskValue:h.resourceAudit?.used?.disk??null,diskKnown:h.resourceAudit?.diskDemandUnknown===false})),hostZones:servers.map(h=>({id:h.id,zone:String(h.azIndex)})),snapshot:JSON.parse(serialized)}});
   }
   return productionContexts.get(data).context;
@@ -4513,6 +4523,8 @@ function render(options = {}) {
       if (spec) body.innerHTML = renderCnPerformanceRows(spec, body.dataset.cnPerformance);
     });
   }
+  GoldenDBTenantInputView.update(businessTenantSpecs);
+  syncGlobalPlanningOptions();
   decoratePlanningFields();
   if (issues.length) {
     invalidatePlanningResult(issues,issueDetails);
@@ -4554,6 +4566,9 @@ function render(options = {}) {
   const identitySummary = getPlanRoleIdentitySummary(data);
   $("placementDetails").innerHTML = `<div class="${identitySummary.complete ? "cn-placement-ok" : "cn-placement-error"}">${escapeAttr(identitySummary.text)}</div>` + renderCnPlacementSummary(data) + renderDnRebuildAudit(data) + renderReserveHostSummary(data) + renderTenantPlanningAudits(data) + renderGtmExpansionAudit(data)
     + `<div class="dn-failure-summary">${[...getDnFailureCoverage(data),...getDnTakeoverCapacity(data),...getDnHostPressure(data),...getPerformanceEvidence(data)].map(item=>`<div class="${item.error?"cn-placement-error":""}">${escapeAttr(item.text)}</div>`).join("")}</div>`;
+  const fullPlacementHtml=$("placementDetails").innerHTML;
+  $("placementDetails").innerHTML=GoldenDBPlanningResultView.actions(getPlacementActionItems(data))+`<details id="fullPlacementDetails"><summary>完整身份、落位与恢复依据</summary>${fullPlacementHtml}</details>` + renderJointCandidateReviews(data) + renderMeasuredCnCandidates(data) + renderFailoverReview(data);
+  $("essentialFormulaOutput").textContent=GoldenDBPlanningResultView.formula(data,getPlanServers(data).length)+'\n'+getProductionSummary(data);
   renderExcelExportSummary(data);
   renderRelationGraph(data);
   $("formulaOutput").textContent += "\n"+getProductionSummary(data);
@@ -4845,6 +4860,9 @@ function renderWorkloadEditor(t, index) {
     <label class="field"><span>${label}标定来源 / 机型 / SQL 模型</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="${key}BenchmarkSource" value="${escapeAttr(t[`${key}BenchmarkSource`] ?? "")}"></label>`;
   return `<div class="workload-settings">
     ${select("workloadMode","CN 业务场景",[["single","单场景（兼容原方案）"],["split","在线 + 跑批（同租户独立CN）"]])}
+    ${select("onlineEvidenceState","在线能力资料",[["provided","已有输入数值（仍需核验依据）"],["unknown","标定待采集，暂停规格计算"]])}
+    ${t.workloadMode==="split"?select("batchEvidenceState","跑批能力资料",[["provided","已有输入数值（仍需核验依据）"],["unknown","标定待采集，暂停规格计算"]]):""}
+    ${t.onlineEvidenceState==='unknown'||(t.workloadMode==='split'&&t.batchEvidenceState==='unknown')?'<p class="common-collection">待采集：准确版本/机型、实例核数与内存、SQL/事务模型、数据量、并发、持续时间、P99、错误率、吞吐及是否已含安全余量。可从压测报告和监控获取；业务量不能替代能力标定。已填参数保留，补齐后选择已有数值继续。</p>':''}
     ${select("cnFailurePolicy","生产 CN 故障规划",[["audit","原方案（故障红线校验）"],["required","N+1（故障后完整承载）"],["normal","正常峰值（故障仅提示）"]])}
     <div class="grid-two">${select("cnSizingMode",t.workloadMode==="split"?"在线单CN规格":"单CN规格",modeOptions)}
       ${select("dnSizingMode","单DN实例规格（非整机）",modeOptions)}
@@ -5540,13 +5558,13 @@ function renderReversePlan(data) {
     ["DN 中心分布", `${data.dnCenterDistribution.centers.map((item) => `${item.az} ${item.instances}实例/${item.hosts}机`).join("；")}。${data.dnCenterDistribution.explanation}`],
     ["启发式参考分", getReverseScoreSummary(data).text]
   ];
-  $("reversePlan").innerHTML = `
+  $("reversePlan").innerHTML = `${renderPlannedHostBom(data)}<p class="reverse-current-conclusion">${escapeAttr(conclusion)}</p><details id="reversePlanDetails"><summary>完整反推依据与逐台配置</summary>
     <div class="reverse-card-grid">
       ${cards.map(([key, value]) => `<div class="reverse-card"><span>${escapeAttr(key)}</span><strong>${escapeAttr(value)}</strong></div>`).join("")}
     </div>
     <div class="server-plan-list">
       ${data.serverPlan.map(renderServerPlanRow).join("")}
-    </div>
+    </div></details>
   `;
 }
 
@@ -5734,6 +5752,21 @@ function getResourceReductionRedlines(data) {
   return redlines;
 }
 
+function getPlannedHostBom(data) {
+ return GoldenDBPlannedHostBom.evaluate(getPlanServers(data).map(h=>({id:h.id,zone:h.az,
+  types:h.roles.map(r=>isCnRole(r)?"CN":isDnRole(r)?"DN":isGtmRole(r)?"GTM":r==="管理节点"?"管理":"未知组件"),
+  spec:h.spec?JSON.parse(JSON.stringify(h.spec)):null})));
+}
+function plannedBomRows(data) {
+ const b=getPlannedHostBom(data);
+ if(b.issues.length)return b.issues.map(i=>["清单异常",i,"",""]);
+ return b.rows.map(r=>[r.zone,r.kind,r.spec?`${r.spec.model} / ${r.spec.cpuModel} / ${r.spec.cores}物理核 / ${r.spec.memoryGb}GB / ${r.spec.diskTb}TB / ${r.spec.network} / ${r.spec.archLabel} / ${r.spec.osLabel}`:"规格待配置",r.count]);
+}
+function renderPlannedHostBom(data) {
+ const b=getPlannedHostBom(data);
+ return `<div class="planned-bom"><h4>当前规划服务器清单</h4><p>${b.total==null?"主机身份异常，暂不提供台数合计":`合计 ${b.total} 台；每个规划主机仅计一次，混布主机按组合归类。`}规划编号尚未核对实物资产；空闲主机不自动视为可用备机，采购前须核实型号、硬件、网络与库存。</p><div class="bom-scroll"><table><thead><tr><th>中心/AZ</th><th>承载类型</th><th>物理服务器配置</th><th>台数</th></tr></thead><tbody>${plannedBomRows(data).map(r=>`<tr>${r.map(v=>`<td>${escapeAttr(String(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+}
+
 function renderBusinessServerPlan(data) {
   const sizing = data.serverSizing;
   const azNames = getAzNames(data.mode, data.azCount);
@@ -5764,7 +5797,7 @@ function renderBusinessServerPlan(data) {
     ["副本落盘容量", `${round(sizing.storedDataTb)}TB，DN 容量口径需 ${sizing.dnServersByCapacity} 台`]
   ];
 
-  $("businessServerPlan").innerHTML = `
+  $("businessServerPlan").innerHTML = `${renderPlannedHostBom(data)}<details><summary>展开估算依据与逐台配置（独立部署口径不相加）</summary>
     <div class="reverse-card-grid">
       ${cards.map(([key, value]) => `<div class="reverse-card"><span>${escapeAttr(key)}</span><strong>${escapeAttr(value)}</strong></div>`).join("")}
     </div>
@@ -5800,7 +5833,7 @@ function renderBusinessServerPlan(data) {
         <span>按机房、主机组和组件实例逐台展开</span>
       </div>
       <div class="server-plan-list">${sizing.serverPlan.map(renderBusinessPhysicalServerRow).join("")}</div>
-    </div>
+    </div></details>
   `;
 }
 
@@ -5865,6 +5898,7 @@ function renderTopology(data) {
 }
 
 function renderExcelExportSummary(data) {
+  $("excelExportSubtitle").textContent="按中心、机柜和主机排列，组件逐行显示；地址台账待采集填写，填写后仍需独立核验。";
   const servers = getPlanServers(data);
   const dedicatedServers = servers.filter((server) => server.tenantPool && server.tenantPool !== "shared").length;
   $("excelExportStats").innerHTML = [
@@ -7109,34 +7143,35 @@ function buildNetworkPlanningSheet(data, servers, azNames) {
         mergeColumns(rackRow, start, end);
       });
 
-      const dataRow = addRow([""], excelStyles.body, 58);
-      let maxRoleCount = 1;
-      azNames.forEach((_, azIndex) => {
-        const start = siteStartColumn(azIndex);
-        const end = start + siteWidth - 1;
-        const entry = siteLayerEntries[azIndex][layer.key][entryIndex];
-        if (!entry) {
-          setCell(dataRow, start, "本中心无该层规划", excelStyles.reserve);
-          for (let column = start; column <= end; column += 1) styles[dataRow - 1][column] = excelStyles.reserve;
-          mergeColumns(dataRow, start, end);
-          return;
-        }
-        for (let slot = 0; slot < 3; slot += 1) {
-          const server = entry.servers[slot];
-          const serverColumn = start + slot * 2;
-          const roleColumn = serverColumn + 1;
-          if (server) {
-            const poolLabel = server.tenantPoolLabel || "现有集群共享服务器";
-            setCell(dataRow, serverColumn, `${server.id}\nIP：待规划\n${poolLabel}`, server.tenantPool && server.tenantPool !== "shared" ? excelStyles.dedicatedServer : excelStyles.sharedServer);
-            setCell(dataRow, roleColumn, server.roles.length ? server.roles.map((role) => formatExcelRole(role, data.tenantPlans)).join("\n") : "SLOTH / 扩容预留", getExcelComponentStyle(server));
-            maxRoleCount = Math.max(maxRoleCount, server.roles.length);
-          } else {
-            setCell(dataRow, serverColumn, "扩容预留", excelStyles.reserve);
-            setCell(dataRow, roleColumn, "SLOTH", excelStyles.reserve);
+      // One component per cell/row: no capped multiline role list that can clip.
+      const entries=azNames.map((_,azIndex)=>siteLayerEntries[azIndex][layer.key][entryIndex]);
+      const count=Math.max(3,...entries.flatMap(entry=>(entry?.servers||[]).map(h=>h.roles.length)));
+      const firstRow=rows.length+1;
+      for(let roleIndex=0;roleIndex<count;roleIndex++){
+        const dataRow=addRow([""],excelStyles.body,24);
+        azNames.forEach((_,azIndex)=>{
+          const entry=entries[azIndex],start=siteStartColumn(azIndex);
+          for(let slot=0;slot<3;slot++){
+            const server=entry?.servers[slot],serverColumn=start+slot*2,roleColumn=serverColumn+1;
+            if(roleIndex===0){
+              const label=server?`${server.id}\nIP：待规划\n${server.spec?`${server.spec.cores}C / ${server.spec.memoryGb}GB`:"规格待配置"}`:"无规划主机";
+              setCell(dataRow,serverColumn,label,server?excelStyles.sharedServer:excelStyles.note);
+            }
+            const role=server?.roles[roleIndex];
+            const fullLabel=role?formatExcelRole(role,data.tenantPlans):"";
+            const visualUnits=value=>Array.from(String(value)).reduce((n,c)=>n+(c.codePointAt(0)>255?2:1),0);
+            const value=role?(visualUnits(fullLabel)>600?`${role}（长别名见组件实例）`:fullLabel):roleIndex===0&&server&&!server.roles.length?"空闲规划主机（非已确认备机）":"";
+            const style=role?(parseDnPlacementRole(role)?.role==="M"?excelStyles.pass:isDnRole(role)?excelStyles.dnComponent:isCnRole(role)?excelStyles.cnComponent:isGtmRole(role)?excelStyles.gtmComponent:excelStyles.managementComponent):excelStyles.body;
+            setCell(dataRow,roleColumn,value,style);
+            if(value)rowHeights[dataRow]=Math.min(409,Math.max(rowHeights[dataRow],Math.ceil(visualUnits(value)/24)*15+12));
           }
-        }
-      });
-      rowHeights[dataRow] = Math.min(122, Math.max(58, 34 + maxRoleCount * 14));
+        });
+      }
+      // One host header is merged beside all of its component rows; unused slots are not inventory.
+      const lastRow=rows.length;
+      azNames.forEach((_,azIndex)=>{for(let slot=0;slot<3;slot++){
+        const c=excelColumnName(siteStartColumn(azIndex)+slot*2);merges.push(`${c}${firstRow}:${c}${lastRow}`);
+      }});
     }
     const layerEnd = rows.length;
     setCell(layerStart, 0, layer.label, layer.style);
@@ -7144,7 +7179,7 @@ function buildNetworkPlanningSheet(data, servers, azNames) {
     if (layerEnd > layerStart) merges.push(`A${layerStart}:A${layerEnd}`);
   });
 
-  row = addRow(["部署说明", "各中心横向并排，同一层级、机柜批次和服务器槽位纵向对齐；新增租户服务器仍归入对应组件层，IP 为可编辑待规划字段。"], excelStyles.note, 32);
+  row = addRow(["部署说明", "各中心横向并排，同一层级、机柜批次和服务器槽位纵向对齐；组件逐行列出，DN主副本-M用绿色；无规划主机只是版式空位，不计库存。IP未读取现网，请在部署地址台账补填并另行核验；超长别名完整值见组件实例。"], excelStyles.note, 32);
   merges.push(`B${row}:${excelColumnName(width - 1)}${row}`);
 
   return {
@@ -7154,7 +7189,7 @@ function buildNetworkPlanningSheet(data, servers, azNames) {
     merges,
     widths: [12, ...azNames.flatMap(() => [18, 28, 18, 28, 18, 28])],
     rowHeights,
-    freezeRows: 5,
+    freezeRows: 6,
     freezeColumns: 1,
     landscape: true
   };
@@ -7436,6 +7471,19 @@ function buildExcelSheets(data) {
   return [
     buildNetworkPlanningSheet(data, servers, azNames),
     summarySheet,
+    buildExcelTableSheet({name:"追赶与服务角色",title:"恒定流体必要条件及服务角色声明（实际追赶/联合容量/RPO/RTO未验证）",headers:["情景/类别/池或组","成功工作积压B","到达速率λ","故障服务速率μ","余量μ−λ","最短清空秒","清空预算秒T","必要速率λ+B/T","模型/服务状态","服务实例/角色","DN目标/安全能力/单位","依据/待补充"],dataRows:recoveryReviewRows(data),widths:[52,22,20,22,20,20,20,24,50,60,50,100]}),
+    ...(getFailoverReview(data).cases.length ? [buildExcelTableSheet({name:"物理网卡区间观测",title:"同次64位计数算区间平均（非瞬时峰值/共享链路/生产认证）",headers:["情景","宿主机/网卡","物理口","区间数","TX最大区间平均Gbps","RX最大区间平均Gbps","声明状态","公式/问题/依据"],dataRows:networkObservationRows(data),widths:[40,50,55,18,30,30,65,110]}),buildExcelTableSheet({name:"DN副本采集核对",title:"全部幸存非服务DN区间与组max核对（原始采集/状态未认证）",headers:["情景","DN组","参考服务DN","幸存副本/主机","区间数","最大延迟秒","声明状态","问题/依据"],dataRows:replicaObservationRows(data),widths:[40,45,45,60,20,24,65,110]}),buildExcelTableSheet({name:"联合资源观测",title:"同次分区间资源极值声明（设备/链路完整性与原始数据未认证）",headers:["情景","主机/服务DN","指标","阈值方向","阈值","观测极值","单位/状态","依据/修正建议"],dataRows:resourceObservationRows(data),widths:[40,50,45,20,20,20,65,110]}),buildExcelTableSheet({name:"故障覆盖矩阵",title:"显式物理主机/整DC场景声明（不等于资源/一致性或生产认证）",headers:["故障类型","物理资产/机房","完整失效主机集合","已列用例","声明状态","容量条件","恢复观测","边界/待办"],dataRows:failureCoverageRows(data),widths:[20,40,80,45,55,25,25,110]}),buildExcelTableSheet({name:"跑批全窗口观测",title:"去重任务全窗口截止账本（非平均速率或短测外推）",headers:["情景/业务池","原始接收任务数","总窗口秒","截止成功","截止剩余","观测状态","问题/边界"],dataRows:batchObservationRows(data),widths:[55,26,24,24,24,55,110]})] : []),
+    ...(jointServiceRows(data).length ? [buildExcelTableSheet({name:"联合服务负载",title:"同次窗口的显式混合工作映射（未认证，不是完整故障联合容量）",headers:["情景/类型/组","服务实例/角色","混合档案","复合工作目标","声明安全能力","单位","目标/能力比","状态","问题/边界"],dataRows:jointServiceRows(data),widths:[50,65,32,24,24,24,22,50,110]}),buildExcelTableSheet({name:"未决事务核对",title:"固定GTID集合计数声明（不认证逐事务/DN/app/外部副作用一致性）",headers:["情景/组","固定集合ID","初始未决","已提交","已回滚","剩余未决","重复提交","缺失提交","状态","边界"],dataRows:jointTransactionRows(data),widths:[50,35,20,20,20,20,20,20,50,100]})] : []),
+    ...(recoveryObservationRows(data).length ? [
+    buildExcelTableSheet({name:"恢复观测",title:"同次业务账本与采样清空核对（声明未认证，不代表RPO/RTO）",headers:["情景/业务池","观测状态","采样清空上界秒","零积压采样保持秒","样本数","问题/边界"],dataRows:recoveryObservationRows(data),widths:[55,50,24,26,16,110]}),
+    buildExcelTableSheet({name:"追赶曲线",title:"去重业务累计计数：B+新增=成功+未完成+丢弃；原始观测声明未认证",headers:["情景/业务池","切流后秒","累计新业务","累计成功","未完成业务","累计丢弃/失败","端到端P99毫秒","观测状态"],dataRows:recoveryCurveRows(data),widths:[55,20,24,24,24,24,26,55]})
+    ] : []),
+    buildExcelTableSheet({name:"故障负载转移",title:"单份业务守恒及故障CN声明核对（接管/积压恢复/RPO/RTO未评估）",headers:["情景/池","接收原业务份额","目标成功速率","目标原始工作量","测量点","声明安全能力","单位","处理秒/可用秒","CN条件","DN/GTM必要幸存配置","依据/待办"],dataRows:failoverReviewRows(data),widths:[50,20,22,24,30,22,24,26,40,80,100]}),
+    buildExcelTableSheet({name:"CN测量环境",title:"测量环境及同次运行声明（未认证，不代表故障接管或生产批准）",headers:["运行ID / 区间","环境条件","保留实例","活动CN","空闲CN","失效主机","后台任务数","同次必需CN池覆盖","问题/待补充"],dataRows:measuredCnEnvironmentRows(data),widths:[60,30,14,14,14,40,16,36,100]}),
+    buildExcelTableSheet({name:"实测CN活动池候选",title:"已测活动CN选择（当前环境保持，不是减节点/采购或生产方案）",headers:["请求/CN池","测量点/记录","活动CN数","已测实例规格组合","本池条件","声明安全速率","速率单位","处理秒/可用秒","保留结构 / 同次CN覆盖","边界/补充资料"],dataRows:measuredCnCandidateRows(data),widths:[34,32,16,42,28,20,22,24,28,100]}),
+    buildExcelTableSheet({name:"候选联合核对",title:"现有部署组合只读核对（固定规格/数量/落位；未自动应用，未生产批准）",headers:["部署组合","是否当前","规划主机数","结构与上层门禁","逻辑落位见证主机数","主分布计数","实物身份材料","版本/能力材料","生产准入","问题与边界"],dataRows:getJointCandidateReviews(data).map(r=>[r.label,r.selected?"当前":"备选组合",r.testedServers??"未评估",r.structureStatus,r.logicalHostCount??"未评估",r.primaryStatus,r.physicalStatus,r.capacityStatus,r.productionStatus,r.detail]),widths:[24,16,16,22,22,22,30,30,18,100]}),
+    buildExcelTableSheet({name:"部署地址台账",title:"规划主机地址台账（空白待采集；不代表地址已配置或通过校验）",headers:["中心/AZ","规划机柜","规划主机ID","实物资产ID（待核对）","业务IP（待采集）","复制IP（待采集）","管理IP（待采集）","备份IP（待采集）","规划资源池ID","组件实例索引"],dataRows:servers.map(h=>[h.az,h.rack,h.id,"","","","","",h.tenantPool||"shared",`${h.roles.length} 个；逐实例见组件实例表`]),widths:[18,18,18,24,22,22,22,22,30,36]}),
+    buildExcelTableSheet({name:"规划主机清单",title:"当前规划主机（规划编号去重，未核实实物资产；非采购批准）",headers:["中心/AZ","承载类型","物理服务器配置","台数"],dataRows:plannedBomRows(data),widths:[20,24,100,12]}),
     tenantSheet,
     serverSheet,
     instanceSheet,
@@ -7936,7 +7984,7 @@ function bindParameterEvents() {
     if (event.target.matches(".tenant-input")) {
       const update = updateTenantSpec(event.target);
       if (!update) return;
-      if (["type", "deploymentStrategy", "storageDemandMode", "dataTimeBasis", "workloadMode", "cnSizingMode", "dnSizingMode", "batchSizingMode", "batchRateMode", "batchInputBasis", "cnFailurePolicy", "cnPreset", "batchPreset", "onlineCalibrationMode", "batchCalibrationMode", "onlineBenchmarkMode", "batchBenchmarkMode", "batchWindowCheck", "dnLoadMode"].includes(update.key)) {
+      if (["type", "deploymentStrategy", "storageDemandMode", "dataTimeBasis", "workloadMode", "cnSizingMode", "dnSizingMode", "batchSizingMode", "batchRateMode", "batchInputBasis", "cnFailurePolicy", "cnPreset", "batchPreset", "onlineCalibrationMode", "batchCalibrationMode", "onlineBenchmarkMode", "batchBenchmarkMode", "batchWindowCheck", "dnLoadMode", "onlineEvidenceState", "batchEvidenceState"].includes(update.key)) {
         render();
         return;
       }
@@ -8263,6 +8311,7 @@ function resolvePlanningField(target){
  return [...document.querySelectorAll('.tenant-input')].find(e=>e.dataset.mode===target.mode&&Number(e.dataset.index)===matches[0].i&&e.dataset.key===target.key&&!e.disabled&&!e.closest('.hidden,[hidden]'))||null;
 }
 function revealPlanningField(field){
+ GoldenDBTenantInputView.reveal(field);
  for(let e=field.parentElement;e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;
  field.scrollIntoView({block:'center',behavior:'smooth'});field.focus();
 }
@@ -8333,3 +8382,97 @@ function renderRiskItems(risks){
  const fragment=active.map(([cls,text])=>`<li class="${escapeAttr(cls)}">${escapeAttr(text)}</li>`).join('');
  $('riskList').innerHTML=fragment+(passed.length?`<li class="risk-ok"><details data-normal-risks><summary>${passed.length}项正常说明（展开查看）</summary>${passed.map(([,text])=>`<p>${escapeAttr(text)}</p>`).join('')}</details></li>`:'');
 }
+
+// Read-only global disclosures: summaries expose active counts and cohosting choices.
+function syncGlobalPlanningOptions(){
+ const all=new URLSearchParams(location.search).get('inputs')==='all';
+ document.querySelectorAll('[data-global-options]').forEach(d=>{
+  if(all)d.open=true;
+  const reverse=Boolean(d.closest('#reverseParams')),prefix=reverse?'reverse':'business';
+  if(d.dataset.globalOptions==='control'){
+   const mgr=$(prefix+'ManagementNodes').value,gtm=$(prefix+'GtmReplicasPerGroup').value;
+   d.querySelector('summary').textContent=`管理 ${mgr} 节点；每GTM组 ${gtm==='0'?'跟随工具参考值':gtm+'副本'}（展开核对）`;
+  }else{
+   const text=id=>$(id).selectedOptions[0].textContent;
+   const mixes=[['businessAllowCnDnMixed','CN+DN'],['businessAllowGtmManagementMixed','GTM+管理'],['businessAllowAllMixed','全混布']].filter(([id])=>$(id).checked).map(([,label])=>label).join(' / ')||'组件分层';
+   d.querySelector('summary').textContent=`隔离与混布：CN ${text('businessCnTenantPlacement')}；DN ${text('businessDnTenantPlacement')}；${mixes}（展开核对）`;
+  }
+ });
+}
+
+function getPlacementActionItems(data){
+ const items=[],add=(source,status,text,advice)=>items.push({source,status,text,advice});
+ const identity=getPlanRoleIdentityAudit(data);
+ identity.issues.forEach(text=>add('实例身份','error',text,'核对唯一实例、宿主机、目标中心与资源池，补齐缺失并消除重复后重算。'));
+ if(identity.complete||!identity.issues.length)add('实例身份',identity.complete?'pass':'error',getPlanRoleIdentitySummary(data).text,'先修正实例身份与落位，数量相等不能代替身份完整。');
+ getDnPlacementIssues(data).forEach(text=>add('DN落位','error',text,'补齐目标中心与独立副本主机，复核同组反亲和及资源预算。'));
+ const label=r=>[r.tenant?displayTenantKey(r.tenant,data.tenantPlans):'',r.az,r.host,r.component,r.key?(r.key==='batch'?'跑批':r.key==='online'?'在线':r.key):''].filter(Boolean).join(' / ');
+ getActualCnCapacityAudits(data).forEach(r=>add(label(r)+' CN容量',r.error?'error':r.withinCapacity&&r.oneHostWithinCapacity?'pass':'unknown',r.text,'核对实际有效CN数、实例规格、每中心完整目标和单机故障余量；用同条件压测复核能力。'));
+ getActualBatchWindowAudits(data).forEach(r=>add(label(r)+' 跑批窗口',r.error?'error':r.withinWindow&&r.oneHostWithinWindow?'pass':'unknown',r.text,'核对工作量、净窗口、重试、不可用CN及实际单机损失；复核端到端跑批测试。'));
+ getTenantPlanningAudits(data).forEach(r=>add(label(r)+' '+r.kind,r.error?'error':r.status==='通过'?'pass':'unknown',r.text,'按当前产品版本与故障域核验副本和单分片边界；超限时调整规格、容量或架构。'));
+ getDnFailureCoverage(data).filter(r=>r.error).forEach(r=>add(label(r)+' '+r.scenario,'error',r.text,'补齐该失效场景的有效副本；存活副本仍需另验仲裁、复制追平和提升为主。'));
+ const rebuild=getDnRebuildSummary(data);
+ rebuild.rows.filter(r=>r.placementError).forEach(r=>add((r.host||'未指定主机')+' 重建目标','error',r.text,'增加幸存同中心/资源池可用主机或调整配额，满足反亲和和联合CPU、内存、磁盘预算。'));
+ add('DN恢复验证','unknown',rebuild.text,'确认恢复策略和幸存源可读性，演练整机失效后的补副本、业务接管及RPO/RTO。');
+ getDnTakeoverCapacity(data).forEach(r=>add(label(r)+' DN接管',r.error?'error':'unknown',r.text,r.error?'补足最热Group单副本的容量、性能和有效副本；不能累加从副本TPS。':'以热点/混合SQL、IO、复制和故障切换实测核验；容量算式满足仍不代表接管已验证。'));
+ getDnHostPressure(data).forEach(r=>add(label(r)+' DN宿主机压力',r.error?'error':r.evaluated?'pass':'unknown',r.text,'核对本机所有组件、热点及同时接管需求，用匹配条件压测验证共享宿主机。'));
+ getPerformanceEvidence(data).forEach(r=>add(r.component+' 性能证据',r.verified?'pass':'unknown',r.text,'补齐匹配版本、硬件、SQL/事务、并发、数据量、延迟与故障状态的实测记录。'));
+ const reserve=getReserveHostSummary(data);
+ if(reserve.count&&(reserve.counts['预留待配置']||reserve.counts['预留未评估']))add('预留主机','unknown',reserve.text,'补齐主机规格和资源审计，核验目标机房/资源池、反亲和与联合预算，再评估能否重建。');
+ return items;
+}
+
+function getJointCandidateReviews(data){
+ const context=getProductionContext(data),material=GoldenDBProductionView.material(context);
+ const report=getProductionReport(data);
+ let matches=false;
+ try{matches=material?.design?.entry===(data.reverse?'reverse':'business')&&GoldenDBProductionContract.canonical(material?.design?.snapshot)===GoldenDBProductionContract.canonical(context.snapshot);}catch{}
+ return getLayoutFeasibilityAudits(data).map(row=>{
+  const base=row.joint||{structureStatus:['生产策略不允许','机型不兼容'].includes(row.status)?'阻断':'未评估',logicalHostCount:null,issues:['生产策略不允许','机型不兼容'].includes(row.status)?[row.reason]:[],unknown:row.joint?[]:[row.reason],primaryStatus:'未评估',primaryDetails:[]};
+  return {layout:row.layout,label:row.label,selected:row.selected,testedServers:row.testedServers??null,estimatedServers:row.estimatedServers,...GoldenDBCurrentCandidateReview.combine(base,{selected:row.selected,bindingMatches:row.selected&&matches,hostIds:getPlanServers(data).map(h=>h.id),material:row.selected?material:null,report:row.selected?report:null})};
+ });
+}
+function renderJointCandidateReviews(data){
+ const rows=getJointCandidateReviews(data),current=rows.find(r=>r.selected);
+ return `<details class="candidate-review"><summary>现有组合只读核对：当前${escapeAttr(current?.structureStatus||'未评估')}；生产准入${escapeAttr(current?.productionStatus||'未评估')}</summary><p>固定各组合已有规格、数量与落位，不重选规格或实施迁移；备选组合须重新绑定版本/库存/能力材料。</p><div class="candidate-scroll"><table><thead><tr><th>组合</th><th>结构</th><th>主分布计数</th><th>材料适用性</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeAttr(r.label+(r.selected?'（当前）':''))}</td><td>${escapeAttr(r.structureStatus)}</td><td>${escapeAttr(r.primaryStatus)}</td><td>${escapeAttr('实物：'+r.physicalStatus+'；版本/能力：'+r.capacityStatus)}</td></tr>`).join('')}</tbody></table></div>${rows.map(r=>`<details><summary>${escapeAttr(r.label)}：问题与边界</summary><p>${escapeAttr(r.detail)}</p>${(r.primaryDetails||[]).map(s=>`<p>${escapeAttr(s)}</p>`).join('')}</details>`).join('')}</details>`;
+}
+
+function getMeasuredCnCandidates(data){
+ const context=getProductionContext(data),r=GoldenDBCnMeasuredCandidates.evaluate(context,GoldenDBProductionView.material(context),getProductionReport(data)),zones=getAzNames(data.mode,data.azCount);
+ const structural=GoldenDBCurrentCandidateAdapter.structural(data);
+ for(const row of r.rows){row.structureStatus=structural.structureStatus;if(row.structureStatus!=='结构算式满足'){row.matched=false;row.safeRate=null;row.unit=null;row.window=null;row.measurementCoverageStatus='未评估';row.status='结构条件不足/未评估';row.detail='当前保留配置的结构核对：'+row.structureStatus+'；'+[...structural.issues,...structural.unknown].join('；')+'。'+row.detail;}const pool=context.cnPools.find(p=>p.id===row.poolId),tenant=data.tenantPlans.find(t=>getTenantKey(t)===pool?.tenantId);row.poolLabel=pool?[tenant?.name||pool.tenantId,pool.workloadKey==='batch'?'跑批CN':'联机CN',zones[Number(pool.az)]||'中心待核'].join(' / '):row.poolId;}
+ if(structural.structureStatus!=='结构算式满足')r.coverageRuns=[];
+ return r;
+}
+function measuredCnCandidateRows(data){const r=getMeasuredCnCandidates(data);return r.rows.length?r.rows.map(x=>[x.poolLabel,x.pointId+' / '+x.profileId,x.activeCount,x.specText,x.status,x.safeRate??'未评估',x.unit??'未评估',x.window?x.window.processingSeconds+' / '+x.window.availableSeconds:'不适用',x.structureStatus+' / '+x.measurementCoverageStatus,x.detail]):[['当前设计',r.status,'','','','未评估','','','未评估',r.issues.join('；')]];}
+function measuredCnEnvironmentRows(data){const r=getMeasuredCnCandidates(data);return r.environmentRuns.length?r.environmentRuns.map(x=>[x.run?.id+' / '+x.run?.start+'—'+x.run?.end,x.status,x.keptCount??'未评估',x.activeCnCount??'未评估',x.idleCnCount??'未评估',Array.isArray(x.lostHostIds)?x.lostHostIds.join(',')||'无':'未评估',x.backgroundCount??'未评估',r.coverageRuns.some(c=>c.runKey===x.runKey)?'声明覆盖，未认证':'未评估',x.detail]):[['待补充','未评估','','','','','','未评估',r.issues.join('；')]];}
+function renderMeasuredCnCandidates(data){const r=getMeasuredCnCandidates(data);return `<details class="measured-cn"><summary>实测CN活动池候选：${r.rows.filter(x=>x.matched).length}项本池条件满足；整案未评估</summary><p>仅列已测数量与原实例规格，其他环境保持不变；不能据此减少总CN/物理机，不插值、不外推、不应用方案。</p><p>同次必需CN池声明覆盖：正常 ${r.coverageRuns.filter(x=>x.scenario==='normal').length} 轮，主机故障 ${r.coverageRuns.filter(x=>x.scenario==='host-loss').length} 轮；中心接管、完整故障容量及RPO/RTO未评估。</p>${r.issues.map(x=>`<p>${escapeAttr(x)}</p>`).join('')}${r.rows.map(x=>`<details><summary>${escapeAttr(x.poolLabel+' / '+x.pointId+'：'+x.activeCount+' CN，'+x.status)}</summary><p>${escapeAttr(x.specText)}</p><p>${escapeAttr(x.safeRate==null?'安全能力未评估':'声明安全速率 '+x.safeRate+' '+x.unit+'（未认证）')}</p><p>${escapeAttr(x.window?'处理 '+x.window.processingSeconds+' 秒 / 可用 '+x.window.availableSeconds+' 秒；':'')}${escapeAttr(x.environmentStatus+'；'+x.structureStatus+'；'+x.measurementCoverageStatus+'。')}${escapeAttr(x.detail)}</p></details>`).join('')}${r.excluded?.length?`<details><summary>${r.excluded.length}个数量点未列为候选</summary>${r.excluded.map(x=>`<p>${escapeAttr(x.pointId+'：'+x.reason)}</p>`).join('')}</details>`:''}</details>`;}
+
+function getFailoverReview(data){
+ const report=getProductionReport(data),r=report.cnFailoverReport?JSON.parse(JSON.stringify(report.cnFailoverReport)):{status:report.status==='阻断'?'阻断':'未评估',rows:[],cases:[],issues:[{message:report.status==='阻断'?'上层材料或当前设计已阻断，先修正后再评估故障路由':'请先导入测量点/环境，再补充故障负载转移模板；不默认均分或接管路径'}],canDeploy:false,canRecover:false};
+ const structure=GoldenDBCurrentCandidateAdapter.structural(data),context=getProductionContext(data),zones=getAzNames(data.mode,data.azCount);
+ for(const row of r.rows){const pool=context.cnPools.find(x=>x.id===row.poolId),tenant=data.tenantPlans.find(t=>getTenantKey(t)===pool?.tenantId);row.poolLabel=pool?[tenant?.name||pool.tenantId,pool.workloadKey==='batch'?'跑批CN':'联机CN',zones[Number(pool.az)]||'中心待核'].join(' / '):row.poolId;if(structure.structureStatus!=='结构算式满足'){row.matched=false;row.safeRate=null;row.window=null;row.status='保留结构未确认';row.detail=structure.structureStatus+'；'+row.detail;}}
+ for(const c of r.cases){for(const x of c.recoveryRows||[])x.poolLabel=r.rows.find(row=>row.poolId===x.poolId)?.poolLabel||x.poolId;for(const x of c.services||[]){const target=context.components.find(n=>n.id===x.instanceId),member=target||context.components.find(n=>n.type===x.type&&n.group===x.group),tenant=data.tenantPlans.find(t=>getTenantKey(t)===member?.tenantId),tid=tenant&&getTenantKey(tenant);x.groupLabel=tid&&x.group.startsWith(tid+'-')?tenant.name+x.group.slice(tid.length):x.group;x.instanceLabel=target?target.hostId+' / '+x.groupLabel:'待选择';x.roleLabel=({primary:'存活原主声明','promoted-primary':'提升主声明','gtm-serving':'GTM服务声明'})[x.role]||'待选择';}}
+ for(const c of r.cases){for(const x of c.jointReport?.rows||[]){const a=(c.services||[]).find(a=>a.type===x.type&&a.group===x.group);x.groupLabel=a?.groupLabel||x.group;x.instanceLabel=a?.instanceLabel||'待选择';x.roleLabel=a?.roleLabel||'待选择';}for(const x of c.jointReport?.transactions||[])x.groupLabel=c.jointReport.rows.find(a=>a.group===x.group&&a.type==='GTM')?.groupLabel||x.group;}
+ if(structure.structureStatus!=='结构算式满足')for(const c of r.cases){c.cnMatched=false;c.backlogModelStatus='未评估';GoldenDBCnResourceObservations.withdraw(c.resourceReport,'保留结构未确认');GoldenDBCnLifecycleAudit.withdrawBatch(c.batchReport,'保留结构未确认');GoldenDBCnJointServices.withdraw(c.jointReport,'保留结构未确认');for(const x of c.recoveryRows||[]){x.modelPassed=false;x.serviceRate=null;x.spareRate=null;x.drainSeconds=null;x.status='保留结构未确认';GoldenDBCnRecoveryAudit.withdrawObservation(x.observation,'保留结构未确认');}for(const x of c.services||[])x.localSafeRate=null;}
+ if(structure.structureStatus!=='结构算式满足')GoldenDBCnLifecycleAudit.withdrawCoverage(r.failureCoverage,'保留结构未确认');
+ return r;
+}
+function failoverReviewRows(data){const r=getFailoverReview(data);return r.rows.length?r.rows.map(x=>[x.caseId+' / '+x.poolLabel,x.routedFraction,x.targetRate??'未评估',x.numWork??'不适用',x.pointId??'未评估',x.safeRate??'未评估',x.unit??'未评估',x.window?x.window.processingSeconds+' / '+x.window.availableSeconds:'未评估',x.status,r.cases.find(c=>c.id===x.caseId)?.dependencyGroups.map(g=>g.type+' '+g.group+' '+g.survivors+'/'+g.total).join('；')||'未评估',x.detail]):[['当前设计','','','','','未评估','','',r.status,'未评估',r.issues.map(x=>x.message).join('；')]];}
+function renderFailoverReview(data){const r=getFailoverReview(data),notes=[...new Map(r.issues.map(x=>[x.code+'|'+x.message,x])).values()];return `<details class="failover-review"><summary>故障负载转移：${r.cases.length}个已列情景；完整接管未评估</summary><p>每份业务只计一次，来源路由必须守恒；在线仅检查稳态速率，跑批新增切流时间从原窗口扣除一次。DN/GTM仅列必要幸存配置，仲裁、联合性能及RPO/RTO仍待验证。</p>${notes.slice(0,5).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${notes.length>5?`<details><summary>全部缺口（${notes.length}类）</summary>${notes.map(x=>`<p>${escapeAttr(x.path+'：'+x.message)}</p>`).join('')}</details>`:''}${renderLifecycle(r,data)}${renderResourceObservations(r)}${r.rows.map(x=>`<details><summary>${escapeAttr(x.caseId+' / '+x.poolLabel+'：'+x.status)}</summary><p>${escapeAttr('接收业务份额 '+x.routedFraction+'；目标成功速率 '+(x.targetRate??'未评估')+'；声明安全能力 '+(x.safeRate??'未评估')+' '+(x.unit??''))}</p><p>${escapeAttr(x.window?'处理 '+x.window.processingSeconds+' 秒 / 可用 '+x.window.availableSeconds+' 秒':'')}</p><p>${escapeAttr(x.detail)}</p></details>`).join('')}${r.cases.map(c=>`<details><summary>${escapeAttr(c.id+'：依赖配置、追赶与服务角色')}</summary><p>${escapeAttr(c.dependencyGroups.map(g=>g.type+' '+g.group+'：'+g.survivors+'/'+g.total).join('；'))}</p><p>${escapeAttr(c.dependencyStatus)}</p>${renderRecoveryDetails(c,data)}${renderJointServices(c)}</details>`).join('')}</details>`;}
+
+function networkObservationRows(data){const out=[];for(const c of getFailoverReview(data).cases){const r=c.resourceReport?.networkReport;for(const x of r?.rows||[])out.push([c.id,x.hostId+' / '+x.nic,x.portName+' / '+x.portId,x.intervalCount,x.maxTxIntervalAverageGbps??'未评估',x.maxRxIntervalAverageGbps??'未评估',x.status,x.detail]);if(!r?.rows?.length)out.push([c.id,'','','','','','未评估','应采接口 '+(r?.expectedInterfaces??'未知')+'；'+(r?.detail||'材料未齐')]);for(const x of r?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
+function replicaObservationRows(data){const out=[],context=getProductionContext(data);for(const c of getFailoverReview(data).cases){const r=c.resourceReport?.replicaReport;for(const x of r?.rows||[]){const group=(c.services||[]).find(v=>v.type==='DN'&&v.group===x.group)?.groupLabel||x.group,reference=context.components.find(v=>v.id===x.referenceInstanceId);out.push([c.id,group,(reference?.hostId||'主机待核')+' / '+group+' / 服务DN',x.hostId+' / '+group+' / 副本',x.intervals,x.maxLagSeconds??'未评估',x.status,x.detail]);}if(!r?.rows?.length)out.push([c.id,'','','','','','未评估','待核副本 '+(r?.expectedMembers??'未知')+'；'+(r?.detail||'材料未齐')]);for(const x of r?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
+function resourceObservationRows(data){const r=getFailoverReview(data),out=[];for(const c of r.cases){const rr=c.resourceReport;if(!rr?.rows?.length)out.push([c.id,'待补充','','','','','未评估',(rr?.issues||[]).map(x=>x.message).join('；')]);for(const x of rr?.rows||[])out.push([c.id,x.targetType+' / '+x.targetId,x.label,x.direction==='min'?'下限':'上限',x.limit??'未评估',x.observed??'未评估',x.unit+' / '+x.status,x.detail]);for(const x of rr?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
+function renderResourceObservations(r){return `<details class="resource-observations"><summary>联合资源观测：${r.cases.filter(c=>c.resourceReport?.declarationsMatched).length} / ${r.cases.length}个声明条件满足；未认证</summary><p>逐区间峰值与MemAvailable最低值；TX/RX分别核对。阈值须附依据。设备/链路/全副本采集完整性和原始数据仍待认证，不据此修改规格。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：'+(c.resourceReport?.status||'未评估')+'；DN副本明细：'+(c.resourceReport?.replicaReport?.status||'未评估')+'；物理网卡：'+(c.resourceReport?.networkReport?.status||'未评估'))}</p>${[...(c.resourceReport?.issues||[]),...(c.resourceReport?.replicaReport?.issues||[]),...(c.resourceReport?.networkReport?.issues||[])].slice(0,3).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}`).join('')}<p>异常及全量指标见Excel“联合资源观测”“DN副本采集核对”“物理网卡区间观测”；无阈值或测量时长不足须补充同次演练资料。</p></details>`;}
+function failureCoverageRows(data){const f=getFailoverReview(data).failureCoverage,notes=(f?.issues||[]).map(x=>['目录/基线提示','','','','未评估','','',x.message]),rows=(f?.rows||[]).map(x=>[x.scenario==='host-loss'?'单物理主机':'整机房DC',x.targetId,x.hostIds.join('、'),x.caseIds.join('、')||'未列',x.status,x.capacityMatched?'声明条件满足':'未齐',x.recoveryMatched?'观测声明满足':'未齐',x.detail]);return [...notes,...rows].length?[...notes,...rows]:[['未评估','','','','目录/身份未齐','','','材料未齐']];}
+function batchObservationRows(data){const out=[];for(const c of getFailoverReview(data).cases)for(const x of c.batchReport?.rows||[]){const pool=getProductionContext(data).cnPools.find(p=>p.id===x.poolId),tenant=data.tenantPlans.find(t=>getTenantKey(t)===pool?.tenantId);out.push([c.id+' / '+(tenant?.name||'租户待核')+' / 跑批 / '+(getAzNames(data.mode,data.azCount)[Number(pool?.az)]||'中心待核'),x.assignedWork??'未评估',x.totalSeconds??'未评估',x.completedWork??'未评估',x.remainingWork??'未评估',x.status,x.detail]);}return out;}
+function renderLifecycle(r,data){const f=r.failureCoverage;return `<details class="lifecycle-review"><summary>${escapeAttr('故障覆盖：容量声明 '+(f?.capacityCovered??0)+' / '+(f?.expectedHostScenarios!=null&&f?.expectedDcScenarios!=null?f.rows.length:'目录未齐')+'，恢复观测 '+(f?.recoveryObserved??0)+'；未认证')}</summary><p>${escapeAttr(f?.detail||'目录/材料未齐')}</p>${(f?.issues||[]).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${(f?.rows||[]).filter(x=>!x.recoveryMatched).slice(0,5).map(x=>`<p>${escapeAttr((x.scenario==='host-loss'?'物理机 ':'机房 ')+x.targetId+'：'+x.status)}</p>`).join('')}<p>完整场景清单见Excel；资源瓶颈、逐事务及外部副作用一致性仍未认证。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：跑批全窗口 '+(c.batchReport?.status||'未评估'))}</p>`).join('')}</details>`;}
+function jointServiceRows(data){const rows=[];for(const c of getFailoverReview(data).cases)for(const x of c.jointReport?.rows||[])rows.push([c.id+' / '+x.type+' / '+(x.groupLabel||x.group),x.instanceLabel+' / '+x.roleLabel,x.profileId??'未选择',x.targetRate??'未评估',x.safeRate??'未评估',x.unit??'待明确',x.pressure??'未评估',x.status,x.detail]);return rows;}
+function jointTransactionRows(data){const rows=[];for(const c of getFailoverReview(data).cases)for(const x of c.jointReport?.transactions||[])rows.push([c.id+' / '+(x.groupLabel||x.group),x.cohortId??'待明确',x.before??'未评估',x.resolvedCommit??'未评估',x.resolvedRollback??'未评估',x.after??'未评估',x.duplicateCommitCount??'未评估',x.missingCommitCount??'未评估',x.status,x.detail]);return rows;}
+function renderJointServices(c){const j=c.jointReport;if(!j)return '';return `<details class="joint-services-review"><summary>${escapeAttr('DN/GTM混合服务：'+j.status)}</summary><p>${escapeAttr(j.detail)}</p>${(j.rows||[]).map(x=>`<p>${escapeAttr(x.type+' / '+(x.groupLabel||x.group)+'：目标 '+(x.targetRate??'未评估')+'，能力 '+(x.safeRate??'未评估')+' '+(x.unit??'待明确')+'；'+x.status+'；'+x.detail)}</p>`).join('')}${(j.transactions||[]).map(x=>`<p>${escapeAttr('固定未决集合 '+(x.cohortId??'待明确')+'：'+x.status+'；剩余 '+(x.after??'未评估')+'，重复 '+(x.duplicateCommitCount??'未评估')+'，缺失 '+(x.missingCommitCount??'未评估')+'；'+x.detail)}</p>`).join('')}${(j.issues||[]).slice(0,5).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}</details>`;}
+function recoveryObservationRows(data){const r=getFailoverReview(data),rows=[];for(const c of r.cases)for(const x of c.recoveryRows||[]){const o=x.observation;rows.push([c.id+' / '+(x.poolLabel||x.poolId),o?.status||'未评估',o?.clearBySeconds??'未评估',o?.heldSeconds??'未评估',o?.sampleCount??0,(o?.issues||[]).map(i=>i.message).join('；')||o?.detail||'待采集同次观测']);}return rows;}
+function recoveryCurveRows(data){const r=getFailoverReview(data),rows=[];for(const c of r.cases)for(const x of c.recoveryRows||[])for(const v of x.observation?.samples||[])rows.push([c.id+' / '+(x.poolLabel||x.poolId),v.tSeconds,v.newWork,v.completedWork,v.outstandingWork,v.abandonedWork,v.endToEndP99Ms??'不适用',x.observation.status]);return rows;}
+function renderObservation(x){const o=x.observation;return `<p class="recovery-observation">${escapeAttr('共同观测：'+(o?.status||'未评估')+'；采样清空上界 '+(o?.clearBySeconds??'未评估')+' 秒，零积压采样保持 '+(o?.heldSeconds??'未评估')+' 秒；'+((o?.issues||[]).map(i=>i.message).join('；')||o?.detail||'待采集'))}</p>`;}
+function recoveryReviewRows(data){const r=getFailoverReview(data),rows=[];for(const c of r.cases){for(const x of c.recoveryRows||[])rows.push([c.id+' / 积压 / '+(x.poolLabel||x.poolId),x.backlogWork??'未评估',x.arrivalRate??'未评估',x.serviceRate??'未评估',x.spareRate??'未评估',x.drainSeconds??'未评估',x.deadlineSeconds??'未评估',x.requiredRate??'未评估',x.status,'','',x.detail]);for(const x of c.services||[])rows.push([c.id+' / '+x.type+' / '+(x.groupLabel||x.group),'','','','','','','',x.status,x.instanceLabel+' / '+x.roleLabel,(x.localTarget??'未评估')+' / '+(x.localSafeRate??'未评估')+' / '+(x.localUnit??'未评估'),x.capacityStatus+'；'+x.detail]);}return rows.length?rows:[['当前设计','','','未评估','','','','','未评估','','',r.issues.map(x=>x.message).join('；')]];}
+function renderRecoveryDetails(c,data){return `<details><summary>积压追赶模型与服务角色（实际恢复未验证）</summary><p>${escapeAttr(c.backlogModelStatus??'未评估')}；${escapeAttr(c.dependencyServiceStatus??'未评估')}</p>${(c.recoveryRows||[]).map(x=>`<p>${escapeAttr((x.poolLabel||x.poolId)+'：'+x.status+'；B='+(x.backlogWork??'未评估')+'，λ='+(x.arrivalRate??'未评估')+'，μ='+(x.serviceRate??'未评估')+'；清空时间下界='+(x.drainSeconds??'未评估')+' 秒，预算 '+(x.deadlineSeconds??'未评估')+' 秒，所需μ='+(x.requiredRate??'未评估'))}</p><p>${escapeAttr(x.detail)}</p>${renderObservation(x)}`).join('')}${(c.services||[]).map(x=>`<p>${escapeAttr(x.type+' '+(x.groupLabel||x.group)+'：'+x.instanceLabel+' / '+x.roleLabel+'；'+x.status+'；'+x.capacityStatus+'；'+x.detail)}</p>`).join('')}</details>`;}

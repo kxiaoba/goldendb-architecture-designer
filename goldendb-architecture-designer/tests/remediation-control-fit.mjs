@@ -4,7 +4,7 @@ import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtim
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/goldendb-remediation-20260929/control-fit');fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage(),results=[];
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const r=[],check=(name,pass)=>r.push({name,pass});
   const cfg={azCount:2,tenantPlans:[],gtmNodes:2,managementNodes:2,gtmBinding:{kind:'shared',groupCount:1},reserveRatio:0,environment:'production',componentSpecs:{gtm:{maxInstances:4}},allowGtmGroupColocation:true};

@@ -1,0 +1,19 @@
+/* Progressive input presentation only; hidden fields retain values and validation. */
+(function(root){'use strict';
+let full=new URLSearchParams(location.search).get('inputs')==='all',currentTenants=[];
+const basic=new Set('name type qps dataTb workloadMode onlineEvidenceState batchEvidenceState onlineSqlPerTxn batchInputBasis batchRateMode batchRate batchSqlPerTxn batchAmount batchSqlTotal batchWindow batchSqlWindow onlineCoreTps batchCoreTps onlineBenchmarkRate batchBenchmarkRate onlineBenchmarkCores batchBenchmarkCores onlineBenchmarkMemoryGb batchBenchmarkMemoryGb onlineBenchmarkSource batchBenchmarkSource batchWindowCheck'.split(' '));
+function keep(key,t){if(basic.has(key))return true;if(['cnCores','cnMemoryGb','cnPreset'].includes(key))return t.cnSizingMode==='manual';if(['dnCores','dnMemoryGb'].includes(key))return t.dnSizingMode==='manual';if(['batchCores','batchMemoryGb','batchPreset'].includes(key))return t.batchSizingMode==='manual';if(key==='cnPerAz')return t.cnPerAzManual&&t.workloadMode!=='split';if(key==='minShards')return t.minShardsManual||t.dnLoadMode==='local';if(['onlineCount','batchCount'].includes(key))return Number(t[key])>0;if(['dnLoadMode','dnLocalWorkloadInput'].includes(key))return t.dnLoadMode==='local';if(['batchEfficiency','batchLostCn','batchPauseMinutes','batchRetryRatio'].includes(key))return t.batchWindowCheck===true;if(['dnGroupDataInput','dnGroupTpsInput'].includes(key))return String(t[key]??'').trim()!=='';if(['dnHotspotFactor','dnDataSkewFactor'].includes(key))return Number(t[key])>1;return false;}
+function update(tenants){currentTenants=tenants;const parent=document.getElementById('businessTenantEditor');if(!parent)return;
+ let control=document.getElementById('tenantInputView');if(!control){parent.insertAdjacentHTML('beforebegin','<label class="field" id="tenantInputViewLabel"><span>租户填写视图</span><select id="tenantInputView"><option value="basic">常用项（按当前场景）</option><option value="all">全部参数</option></select><small>常用项保留手工约束；其余设置继续参与计算，可展开核对。字段旁可查看含义与采集方法。</small></label>');control=document.getElementById('tenantInputView');control.oninput=e=>e.stopPropagation();control.onchange=e=>{e.stopPropagation();full=control.value==='all';update(currentTenants);};}
+ control.value=full?'all':'basic';
+ for(const card of parent.querySelectorAll('[data-tenant-mode="business"]')){const t=tenants[Number(card.dataset.tenantIndex)];if(!t)continue;card.classList.toggle('basic-tenant-view',!full);
+ for(const label of card.querySelectorAll('label.field,label.toggle')){const field=label.querySelector('.tenant-input[data-key]');if(field)label.toggleAttribute('data-extra-input',!keep(field.dataset.key,t));}
+ for(const group of card.querySelectorAll('details.workload-options'))group.toggleAttribute('data-extra-group',![...group.querySelectorAll('.tenant-input')].some(e=>keep(e.dataset.key,t)));
+ let note=card.querySelector('[data-common-assumptions]');if(!note){note=document.createElement('p');note.dataset.commonAssumptions='';note.className='workload-help common-assumptions';card.querySelector('.tenant-editor-title').after(note);}
+ const rate=prefix=>(t[prefix+'BenchmarkMode']==='instance'?'整实例':'每核初算')+'，'+(t[prefix+'CalibrationMode']==='safe'?'声明已含余量':'水位 '+t[prefix+'CpuLimit']+'（额外折减）');
+ note.textContent='沿用设置：CN '+(t.cnSizingMode==='manual'?'手工':'自动初算')+'；DN '+(t.dnSizingMode==='manual'?'手工':'自动初算')+'；'+(t.workloadMode==='split'?'在线 '+rate('online')+' / 跑批 '+rate('batch'):'单场景沿用全局事务与标定参数')+'。增长、隔离、副本和主分布策略见全部参数；这些设置及来源均待实际项目核验。';
+ }
+}
+function reveal(field){if(field?.closest('.basic-tenant-view [data-extra-input]')){full=true;const c=document.getElementById('tenantInputView');if(c)c.value='all';document.querySelectorAll('.basic-tenant-view').forEach(e=>e.classList.remove('basic-tenant-view'));}}
+root.GoldenDBTenantInputView={update,reveal,keep};
+})(globalThis);

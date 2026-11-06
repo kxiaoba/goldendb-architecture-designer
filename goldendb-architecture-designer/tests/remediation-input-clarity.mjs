@@ -8,7 +8,7 @@ const page=await browser.newPage({viewport:{width:1600,height:1100}}),results=[]
 page.on('pageerror',e=>errors.push(e.message));
 const check=(name,pass)=>results.push({name,pass});
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const r=[],c=(name,pass)=>r.push({name,pass}),d=latestDesignData;
   const config={tenantPlans:d.tenantPlans,reserveRatio:.35,managementNodes:d.managementNodes};

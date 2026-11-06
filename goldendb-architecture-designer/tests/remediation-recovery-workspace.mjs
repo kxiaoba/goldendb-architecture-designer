@@ -8,7 +8,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true}),page=await
 const results=[],errors=[],check=(name,pass)=>results.push({name,pass});
 page.on('pageerror',e=>errors.push(e.message));
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   results.push(...await page.evaluate(()=>{
     const r=[],c=(name,pass)=>r.push({name,pass}),near=(a,b)=>Math.abs(a-b)<1e-9;
     const p={mode:'net',raid:'raid5',spareDisks:1,fsReserveRatio:.1,logTb:1,indexTb:.5,tempTb:.3,watermark:.8};

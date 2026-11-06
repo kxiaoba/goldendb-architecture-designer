@@ -9,7 +9,7 @@ const results=[], errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try {
  for(const module of ['business','reverse']) {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   await page.locator('#designModule').selectOption(module);
   for(const policy of ['centerA','centerB','balanced']) {
    await page.locator(`.tenant-input[data-mode="${module}"][data-index="0"][data-key="primaryStrategy"]`).selectOption(policy);

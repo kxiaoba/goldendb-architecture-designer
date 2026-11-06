@@ -7,7 +7,7 @@ const hashes=()=>Object.fromEntries(['app.js','index.html','styles.css'].map(f=>
 const before=hashes(),browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage(),errors=[],cases=[];
 page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  for(const id of ['T1','T2','B1','B2']){
   const prior=JSON.parse(fs.readFileSync(`outputs/goldendb-review-20260906/evidence/${id}.json`));
   const parameters=Object.fromEntries(prior.inputs.filter(i=>i.id).map(i=>[i.id,i.value]));

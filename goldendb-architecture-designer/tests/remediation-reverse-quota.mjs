@@ -7,7 +7,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true});
 const page=await browser.newPage({viewport:{width:1600,height:1000}});
 const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(await page.evaluate(()=>{
   const hosts=Array.from({length:4},(_,i)=>({id:`H${i}`,azIndex:i%2,componentKeys:[],roles:[]}));
   const site=n=>({cnServers:0,dnServers:n,gtmServers:0,managementServers:0});

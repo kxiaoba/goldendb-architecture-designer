@@ -7,7 +7,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage(), results = [], errors = [];
 page.on('pageerror', e => errors.push(e.message));
 try {
-  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   results.push(...await page.evaluate(() => {
     const results = [], check = (name, pass) => results.push({ name, pass });
     resetForm();

@@ -40,16 +40,17 @@ function evaluate(input,context,material,support){
  for(const [index,r]of input.records.entries()){
   const start=issues.length,p='records['+index+']';if(!fields(r,['id','component','scope','scenario','measurement','workload','rate','observed','acceptance','evidenceIds','limitations'],p))continue;
   if(!token(r.id)||ids.has(r.id))add('error','profile-id',p,'记录ID无效或重复');ids.add(r.id);
-  if(!['online-cn','batch-cn','dn','mixed'].includes(r.component))add('error','profile-component',p,'组件类型不支持');
+  if(!['online-cn','batch-cn','dn','gtm','mixed'].includes(r.component))add('error','profile-component',p,'组件类型不支持');
   if(!['single-instance','whole-design'].includes(r.scope))add('error','profile-scope',p,'只接受单实例或当前整体配置测量范围，不推断线性扩展');
+  if(r.component==='gtm'&&r.scope!=='single-instance')add('error','profile-gtm-scope',p,'GTM操作能力只接受当前单实例，不将整体能力外推');
   if(!['normal','host-loss','site-loss','city-loss'].includes(r.scenario))add('error','profile-scenario',p,'须明确正常/主机/中心/城市故障场景');
-  if(fields(r.measurement,['instanceId','unavailableHostIds'],p+'.measurement')){
+  if(fields(r.measurement,['instanceId','unavailableHostIds','run'],p+'.measurement')){
    const measured=r.measurement,components=context?.components;
    if(!Array.isArray(components)||!components.length)add('unknown','profile-instance-catalog',p,'缺少当前组件实例清单，不能确定测量对象');
    if(r.scope==='single-instance'){
     if(!text(measured.instanceId))add('unknown','profile-instance',p,'单实例档案必须指定当前实例ID');
     else if(Array.isArray(components)){
-     const matches=components.filter(c=>c?.id===measured.instanceId),expected=r.component==='dn'?'DN':r.component==='online-cn'||r.component==='batch-cn'?'CN':null;
+     const matches=components.filter(c=>c?.id===measured.instanceId),expected=r.component==='dn'?'DN':r.component==='gtm'?'GTM':r.component==='online-cn'||r.component==='batch-cn'?'CN':null;
      if(matches.length!==1||!expected||matches[0].type!==expected)add('error','profile-instance',p,'测量实例不存在、不唯一或与组件类型不符；混合档案仅接受whole-design范围');
      else if(Array.isArray(measured.unavailableHostIds)&&measured.unavailableHostIds.includes(matches[0].hostId))add('error','profile-instance-unavailable',p,'单实例测量对象不能位于声明失效的主机');
     }
@@ -68,12 +69,13 @@ function evaluate(input,context,material,support){
     if(r.scenario==='city-loss')add('unknown','profile-city-unmodelled',p,'当前拓扑仅有region/DC，尚无明确城市故障域；不能将region自动当城市，须后续独立适配');
    }
   }
+  if(r.measurement?.run!=null){const run=r.measurement.run,stamp=v=>{if(typeof v!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v))return NaN;const n=Date.parse(v);return Number.isFinite(n)&&new Date(n).toISOString()===(v.length===20?v.slice(0,-1)+'.000Z':v)?n:NaN;};if(!fields(run,['id','start','end'],p+'.measurement.run')||!token(run?.id)||!Number.isFinite(stamp(run?.start))||!Number.isFinite(stamp(run?.end))||stamp(run.end)<=stamp(run.start))add('error','profile-run',p,'显式运行ID/UTC起止无效');else if(typeof r.workload?.durationSeconds==='number'&&Number.isFinite(r.workload.durationSeconds)&&(stamp(run.end)-stamp(run.start))/1000!==r.workload.durationSeconds)add('error','profile-run-duration',p,'档案显式运行起止与测量持续时长不一致');}
   if(fields(r.workload,['sqlModelId','dataValue','dataUnit','concurrency','durationSeconds'],p+'.workload')){
    if(!text(r.workload.sqlModelId))add('unknown','profile-workload',p,'缺少SQL/业务模型资料标识');number(r.workload.dataValue,p+'.dataValue',{zero:true});if(!['TB','TiB'].includes(r.workload.dataUnit))add('error','profile-data-unit',p,'数据规模单位须明确为TB/TiB');if(number(r.workload.concurrency,p+'.concurrency')&&!Number.isSafeInteger(r.workload.concurrency))add('error','profile-concurrency',p,'并发数须为安全整数');number(r.workload.durationSeconds,p+'.durationSeconds');
   }
   let safeRate=null;
   if(fields(r.rate,['unit','basis','value','factor'],p+'.rate')){
-   const units=r.component==='online-cn'?['db-tps','sql-qps']:r.component==='dn'?['group-work/s','db-tps','sql-qps','local-txn/s','local-sql/s']:['db-tps','sql-qps','business-work/s','bytes/s','db-attempts/s','business-attempts/s'];if(!units.includes(r.rate.unit))add('error','profile-rate-unit',p,'组件/吞吐单位不适用；业务笔数不隐式当数据库事务');
+   const units=r.component==='gtm'?['gtm-op/s']:r.component==='online-cn'?['db-tps','sql-qps']:r.component==='dn'?['group-work/s','db-tps','sql-qps','local-txn/s','local-sql/s']:['db-tps','sql-qps','business-work/s','bytes/s','db-attempts/s','business-attempts/s'];if(!units.includes(r.rate.unit))add('error','profile-rate-unit',p,'组件/吞吐单位不适用；业务笔数不隐式当数据库事务');
    const valid=number(r.rate.value,p+'.rate.value');
    if(r.rate.basis==='raw'){const factor=number(r.rate.factor,p+'.rate.factor',{max:1});if(valid&&factor)safeRate=r.rate.value*r.rate.factor;}
    else if(r.rate.basis==='safe'){if(r.rate.factor!==null)add('error','profile-double-margin',p,'已含安全余量的能力factor必须为null，避免重复扣减');if(valid)safeRate=r.rate.value;}

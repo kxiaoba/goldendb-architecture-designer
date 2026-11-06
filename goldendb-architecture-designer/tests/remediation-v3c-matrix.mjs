@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/goldendb-v3c-20261027/matrix');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1600,height:1100}});const results=[],models=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const check=(name,pass)=>results.push({name,pass});
 const profiles=[{name:'legacy',mode:'legacy',raid:'unknown',count:8,spare:0},{name:'raid0',mode:'net',raid:'raid0',count:8,spare:0},{name:'raid5',mode:'net',raid:'raid5',count:8,spare:1},{name:'raid10',mode:'net',raid:'raid10',count:10,spare:2}];
-try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  const cases=[];for(const module of ['business','reverse'])for(const profile of profiles)for(const recovery of ['unknown','none','included','extra'])for(const variant of Array.from({length:8},(_,i)=>i))cases.push({module,profile,recovery,variant});
  for(let i=0;i<cases.length;i++){
  const entry=await page.evaluate(({module,profile,recovery,variant})=>{
@@ -56,7 +56,7 @@ try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index
   fs.writeFileSync(path.join(out,module+'-sheets.json'),JSON.stringify(await page.evaluate(()=>buildExcelSheets(latestDesignData))));
   for(const [id,file]of [['downloadExcelBtn','planning.xlsx'],['downloadTopologyBtn','network.png'],['downloadServerTopologyBtn','servers.png']]){const wait=page.waitForEvent('download');await page.locator('#'+id).click();await(await wait).saveAs(path.join(out,module+'-'+file));check(module+'-download-'+file,fs.statSync(path.join(out,module+'-'+file)).size>1000);}
  }
- for(const width of [390,875,1600]){await page.setViewportSize({width,height:1100});await page.locator('.dn-rebuild-summary').scrollIntoViewIfNeeded();check('responsive-'+width,await page.locator('#placementDetails').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await page.screenshot({path:path.join(out,'matrix-'+width+'.png')});}
+ for(const width of [390,875,1600]){await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1100});await page.locator('.dn-rebuild-summary').scrollIntoViewIfNeeded();check('responsive-'+width,await page.locator('#placementDetails').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await page.screenshot({path:path.join(out,'matrix-'+width+'.png')});}
  check('browser-errors',!errors.length);
 }finally{await browser.close();fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({sourceHash:createHash('sha256').update(fs.readFileSync('goldendb-architecture-designer/app.js')).digest('hex'),results,models,errors},null,2));}
 console.log(JSON.stringify({passed:results.filter(r=>r.pass).length,total:results.length,failed:results.filter(r=>!r.pass).slice(0,12),failedCount:results.filter(r=>!r.pass).length,errors}));if(results.some(r=>!r.pass)||errors.length)process.exitCode=1;

@@ -6,7 +6,7 @@ fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage(),results=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  // Isolate identity warnings from the separate replica-policy gate.
  await page.evaluate(()=>{businessTenantSpecs.forEach(t=>t.replicaCount=6);render();});
  results.push(...await page.evaluate(()=>{
@@ -39,7 +39,7 @@ try {
  results.push({name:'export-warning-only-invalid',pass:await page.evaluate(()=>JSON.stringify(window.exportWarnings)===JSON.stringify([false,false,true,true]))});
  await page.evaluate(()=>{$('placementDetails').innerHTML=renderCnPlacementSummary(window.outputBad);});
  for(const width of [390,875,1600]) {
-  await page.setViewportSize({width,height:1000});
+  await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1000});
   await page.locator('#placementDetails').scrollIntoViewIfNeeded();
   results.push({name:'layout-'+width,pass:await page.locator('#placementDetails').evaluate(e=>e.scrollWidth<=e.clientWidth+1)});
   await page.screenshot({path:path.join(out,`summary-${width}.png`)});

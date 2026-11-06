@@ -5,7 +5,7 @@ const out=path.resolve('outputs/goldendb-spec-remediation-20260915/s01b2a');fs.m
 const browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage();
 const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(await page.evaluate(()=>({name:'default',pass:latestDesignData.safeShardTps===2000&&latestDesignData.dnSingleCoreTps===125})));
  await page.selectOption('#dnCalibrationUnit','coreQps');
  results.push(await page.evaluate(()=>({name:'missing-conversion-blocked',pass:!latestDesignData&&$('downloadExcelBtn').disabled})));

@@ -144,7 +144,7 @@ try{
  await page.locator('#reset').click();await load('{broken');check('bad-json-clears-old-material',await page.locator('[data-result]').textContent().then(s=>s.includes('解析失败')&&s.includes('阻断')));
  await page.locator('[data-clear]').click();check('clear-returns-unknown',await page.locator('.production-summary').textContent().then(s=>s.includes('设计 待登记')));
  for(const width of [390,875,1600]){await page.setViewportSize({width,height:1100});await page.locator('#productionReview').screenshot({path:path.join(out,'fixed-'+width+'.png')});check('fixed-width-'+width,await page.locator('#productionReview').evaluate(e=>e.scrollWidth<=e.clientWidth+1));}
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  for(const module of ['business','reverse']){
   await page.evaluate(module=>{$('designModule').value=module;$('designModule').dispatchEvent(new Event('change',{bubbles:true}));},module);
   const template=JSON.parse(await download('[data-template]',module+'-template.json'));

@@ -4,7 +4,7 @@ import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtim
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/goldendb-spec-remediation-20260920/resource-boundary');fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage();const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const checks=[],check=(name,pass)=>checks.push({name,pass}),near=(a,b)=>Math.abs(a-b)<1e-12;
   const spec={cores:1,memoryGb:1,diskTb:.1,maxInstances:10,source:'recommended'};

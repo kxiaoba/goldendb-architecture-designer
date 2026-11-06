@@ -6,7 +6,7 @@ fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage(),results=[],errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try {
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  for(const module of ['business','reverse']) {
   results.push(...await page.evaluate(module=>{
    resetForm();$('designModule').value=module;$('designModule').dispatchEvent(new Event('change',{bubbles:true}));

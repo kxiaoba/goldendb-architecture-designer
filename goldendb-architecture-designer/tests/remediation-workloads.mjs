@@ -5,7 +5,7 @@ const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT || 'outputs/goldendb-
 const browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1600,height:1100}});
 const results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+ await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  const setup=async()=>page.evaluate(()=>{
   resetForm();$('forceEven').checked=false;
   const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);

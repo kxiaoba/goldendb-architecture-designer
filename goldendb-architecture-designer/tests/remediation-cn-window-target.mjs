@@ -20,7 +20,7 @@ const setup=async(extra={},environment='production')=>page.evaluate(({extra,envi
 },{extra,environment});
 const batch=()=>page.evaluate(()=>latestDesignData?.tenantPlans[0].cnWorkloads[1]);
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   await setup();
   let b=await batch();
   check('independent-count-seven',b?.count===7);
@@ -110,7 +110,7 @@ try {
       check('download-'+file,fs.statSync(path.join(out,file)).size>1000);
     }
     for(const width of [390,875,1600]) {
-      await page.setViewportSize({width,height:1100});await page.locator('.cn-placement-summary').scrollIntoViewIfNeeded();
+      await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1100});await page.locator('.cn-placement-summary').scrollIntoViewIfNeeded();
       check('layout-'+width,await page.locator('.cn-placement-summary').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
       await page.screenshot({path:path.join(out,`window-${width}.png`)});
     }

@@ -9,7 +9,7 @@ const page=await browser.newPage({viewport:{width:1600,height:1100}}),results=[]
 page.on('pageerror',error=>errors.push(error.message));
 const check=(name,pass)=>results.push({name,pass});
 try {
-  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   results.push(...await page.evaluate(()=>{
     const r=[],c=(name,pass)=>r.push({name,pass});
     const spec={cores:8,memoryGb:100,diskTb:10,maxInstances:10};

@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const results = [], errors = [];
 page.on('pageerror', error => errors.push(error.message));
 try {
-  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html'));
+  await page.goto('file://' + path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
   for (const mode of ['local2az', 'twoSiteThreeDc', 'threeSiteFiveDc']) {
     for (const count of [1, 2, 3, 4]) {
       for (const dedicated of [false, true]) {

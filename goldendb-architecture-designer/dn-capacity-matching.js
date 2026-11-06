@@ -74,7 +74,7 @@ function evaluate(input,context,material,support){
    if(lost.every(token)){const key=canonical([t.tenantId,g,request.scenario,[...lost].sort()]);if(selections.has(key))add('error','match-ambiguous',p,'同Group同故障集合有多个选择，不能隐式择优');selections.add(key);}
   }
   const service=request.serviceRole;
-  if(!['primary','promoted-primary'].includes(service)||request.scenario==='normal'&&service!=='primary'||request.scenario!=='normal'&&service!=='promoted-primary'||c&&(service==='primary'&&c.role!=='M'||service==='promoted-primary'&&c.role==='M'))add('error','match-service-role',p,'服务角色与场景/当前角色不符；故障提升仅为显式假设，不模拟选主');
+  if(!['primary','promoted-primary'].includes(service)||request.scenario==='normal'&&service!=='primary'||c&&(service==='primary'&&c.role!=='M'||service==='promoted-primary'&&c.role==='M'))add('error','match-service-role',p,'服务角色与场景/当前角色不符；故障提升仅为显式假设，不模拟选主');
   const selected=unique(rawRecords,'id',request.profileId),meta=recordMap.get(request.profileId);
   if(request.profileId==null)add('unknown','match-selection',p,'请选择明确DN压测记录ID，不自动选首项或最大值');else if(!selected||!meta)add('error','match-selection',p,'选择记录或适用性元数据不存在/不唯一');
   if(selected){

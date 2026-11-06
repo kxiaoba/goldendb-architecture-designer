@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/host-rebuild');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1600,height:1100}});const errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
-try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html'));
+try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  results.push(...await page.evaluate(()=>{
   const r=[],c=(name,pass)=>r.push({name,pass}),clone=x=>structuredClone(x);
   function fixture(disks=[2],groups=2,replicas=2){const key='TID-unit',tenant={tenantId:key,name:'重建夹具',isDistributed:true,deploymentStrategy:'shared',cnPerAz:0,totalCn:0,cnCores:8,cnMemoryGb:32,dnCores:1,dnMemoryGb:1,shardCount:groups,replicasPerShard:replicas,futureDataTb:groups,storageDemandKnown:true,dnGroupDataTb:Array(groups).fill(1),primaryStrategy:'centerA'};
@@ -49,6 +49,6 @@ try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index
   fs.writeFileSync(path.join(out,module+'-sheets.json'),JSON.stringify(await page.evaluate(()=>buildExcelSheets(latestDesignData))));
   for(const [id,name]of [['downloadExcelBtn','planning.xlsx'],['downloadTopologyBtn','network.png'],['downloadServerTopologyBtn','servers.png']]){const wait=page.waitForEvent('download');await page.locator('#'+id).click();await(await wait).saveAs(path.join(out,module+'-'+name));results.push({name:module+'-download-'+name,pass:fs.statSync(path.join(out,module+'-'+name)).size>1000});}
  }
- for(const width of [390,875,1600]){await page.setViewportSize({width,height:1100});await page.locator('.dn-rebuild-summary details').evaluate(e=>e.open=true);await page.locator('.dn-rebuild-summary').scrollIntoViewIfNeeded();results.push({name:'layout-'+width,pass:await page.locator('#placementDetails').evaluate(e=>e.scrollWidth<=e.clientWidth+1)});await page.screenshot({path:path.join(out,'layout-'+width+'.png')});}
+ for(const width of [390,875,1600]){await page.evaluate(()=>document.getElementById('fullPlacementDetails')?.setAttribute('open',''));await page.setViewportSize({width,height:1100});await page.locator('.dn-rebuild-summary details').evaluate(e=>e.open=true);await page.locator('.dn-rebuild-summary').scrollIntoViewIfNeeded();results.push({name:'layout-'+width,pass:await page.locator('#placementDetails').evaluate(e=>e.scrollWidth<=e.clientWidth+1)});await page.screenshot({path:path.join(out,'layout-'+width+'.png')});}
  results.push({name:'browser-errors',pass:!errors.length});
 }finally{await browser.close();fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));}console.log(JSON.stringify({passed:results.filter(x=>x.pass).length,total:results.length,failed:results.filter(x=>!x.pass),errors}));if(results.some(x=>!x.pass)||errors.length)process.exitCode=1;
