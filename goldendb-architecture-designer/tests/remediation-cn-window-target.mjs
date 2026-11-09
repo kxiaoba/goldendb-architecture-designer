@@ -11,6 +11,8 @@ page.on('pageerror',e=>errors.push(e.message));
 const check=(name,pass)=>results.push({name,pass});
 const setup=async(extra={},environment='production')=>page.evaluate(({extra,environment})=>{
   resetForm();$('forceEven').checked=false;$('environmentType').value=environment;$('years').value='2';
+  $('planningProduct').value='v6-distributed';$('planningBuild').value='6.2.1-test';
+  $('onlineSizingBasis').value='converted';$('sqlPerTxn').value=20;$('sqlPerTxnSource').value='Synthetic fixture';
   const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);
   Object.assign(t,{qps:16000,workloadMode:'split',cnFailurePolicy:'required',cnSizingMode:'manual',cnCores:16,cnMemoryGb:64,
     onlineSqlPerTxn:20,onlineCoreTps:50,onlineCpuLimit:.7,onlineGrowth:1,onlineCount:0,

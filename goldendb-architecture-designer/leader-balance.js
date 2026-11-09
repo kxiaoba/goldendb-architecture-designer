@@ -132,6 +132,12 @@
     result.status=[...result.after.tenants,...result.after.domains].every(x=>x.spread<=1)?'balanced':'constrained';
     return finish();
   }
-  const api={solve,LIMITS:Object.freeze({...LIMITS})};root.GoldenDBLeaderBalance=api;
+  function choosePrimarySite(policy,eligible,ordinal){
+    if(!Array.isArray(eligible)||eligible.length===0||!Number.isSafeInteger(ordinal)||ordinal<0)return null;
+    if(policy==='centerA')return eligible[0];
+    if(policy==='centerB')return eligible[1]??null;
+    return policy==='balanced'?eligible[ordinal%eligible.length]:null;
+  }
+  const api={solve,choosePrimarySite,LIMITS:Object.freeze({...LIMITS})};root.GoldenDBLeaderBalance=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

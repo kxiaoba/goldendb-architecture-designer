@@ -23,7 +23,7 @@ function mount(){const panel=document.getElementById('productionReview');if(!pan
  panel.querySelector('[data-cn-failover-template]').onclick=()=>{if(!current)return;try{download('GoldenDB-故障负载转移模板.json',api.cnFailoverTemplate(current,state(current.entry).input));}catch(error){state(current.entry).error=error.message;onChange();paint();}};
  panel.querySelector('[data-cn-recovery-template]').onclick=()=>{if(!current)return;try{download('GoldenDB-追赶与服务角色模板.json',api.cnRecoveryTemplate(current,state(current.entry).input));}catch(error){state(current.entry).error=error.message;onChange();paint();}};
  panel.querySelector('[data-clear]').onclick=()=>{generation++;if(current)states.delete(current.entry);onChange();};
- panel.querySelector('[data-report]').onclick=()=>{if(current){const r=report();paint();download('GoldenDB-生产门禁检查.json',{schema:'goldendb-production-check-v1',context:current,material:state(current.entry).input,report:r});}};
+ panel.querySelector('[data-report]').onclick=()=>{if(current){const r=report();paint();download('不可采购草稿-GoldenDB-生产门禁检查.json',{schema:'goldendb-production-check-v1',exportStatus:'不可采购草稿',context:current,material:state(current.entry).input,report:r});}};
 }
 function update(context,callback){current=context;onChange=callback;generation++;mount();paint();}
 root.GoldenDBProductionView={update,report,html,priorities,material:(context=current)=>context&&state(context.entry).input!=null?JSON.parse(JSON.stringify(state(context.entry).input)):null,summary:(context)=>api.summary(report(context))};

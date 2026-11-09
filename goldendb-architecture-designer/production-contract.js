@@ -32,7 +32,7 @@ function template(context){
  const infra=infrastructure?infrastructure.template(context):null;
  const topology={clusters:[],dcs:[],azs:[],racks:[],hosts:context.hostIds.map(id=>({id,physicalId:null,clusterId:null,azId:null,rackId:null}))};
  const connections=connectivity?connectivity.template(context):null;
- return {schema:SCHEMA,capacityProfiles:null,dnMatching:null,cnEnvelope:null,infrastructure:infra,connectivity:connections,capabilities:capabilities?capabilities.template(context,infra,topology,connections):null,design:{id:null,revision:null,targetVersion:null,productId:null,environmentId:null,entry:context.entry,snapshot:clone(context.snapshot)},
+ return {schema:SCHEMA,capacityProfiles:null,dnMatching:null,cnEnvelope:null,infrastructure:infra,connectivity:connections,capabilities:capabilities?capabilities.template(context,infra,topology,connections,context.snapshot?.product?.productId):null,design:{id:null,revision:null,targetVersion:context.snapshot?.product?.targetVersion??null,productId:context.snapshot?.product?.productId??null,environmentId:null,entry:context.entry,snapshot:clone(context.snapshot)},
   topology,
   evidence:Object.keys(CATEGORIES).map(category=>({id:category,category,designId:null,revision:null,targetVersion:null,environmentId:null,source:null,sourceVersion:null,sha256:null,collectedAt:null,validUntil:null,owner:null,result:'unknown',limitations:null}))};
 }
@@ -64,6 +64,8 @@ function evaluate(input,context,now=new Date().toISOString()){
  if(input.schema!==SCHEMA)error('schema','$.schema','不支持此材料版本');
  if(!fields(input.design,['id','revision','targetVersion','environmentId','entry','snapshot','productId'],'$.design'))return finish();
  const d=input.design;
+ const selected=context.snapshot?.product;
+ if(selected&&(d.productId!==selected.productId||d.targetVersion!==selected.targetVersion))error('planning-product-mismatch','$.design','材料的产品或构建与当前规划不符；按选定产品和构建重新取证。');
  if(d.productId!=null&&(typeof d.productId!=='string'||!profiles||!Object.hasOwn(profiles.PRODUCTS,d.productId)))error('product','$.design.productId','产品身份未支持，不能由单分片或版本号猜测');
  if(d.productId!=null&&profiles)for(const issue of profiles.productVersionIssues(d.productId,d.targetVersion))add(issue.severity,issue.code,'$.design.'+issue.path,issue.message);
  required(d,['id','revision','targetVersion','environmentId'],'$.design');

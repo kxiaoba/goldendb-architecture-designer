@@ -53,6 +53,36 @@
             </label>
           </div>
 
+          <div class="grid-two">
+            <label class="field"><span>GoldenDB 产品与部署模板</span>
+              <select id="planningProduct">
+                <option value="" selected>请选择产品与部署模板</option>
+                <option value="v6-distributed">GoldenDB V6 分布式</option>
+                <option value="v6-centralized">GoldenDB V6 集中式</option>
+                <option value="v6-mixed">GoldenDB V6 混合部署</option>
+                <option value="v7-distributed">GoldenDB V7 分布式（模板待核验）</option>
+                <option value="lite-v7">GoldenDB Lite V7 集中式（暂未建模）</option>
+              </select>
+            </label>
+            <label class="field"><span>版本与补丁 / 构建号</span>
+              <input id="planningBuild" type="text" maxlength="96" placeholder="从安装包清单或现网版本页复制">
+            </label>
+          </div>
+          <p class="field-help">构建号用于绑定材料；填写后仍需核对该构建的部署支持和生产证据。</p>
+
+          <details id="controlResourceFields">
+            <summary>GTM / 管理实例资源（混部和水位校验）</summary>
+            <p class="field-help">填写进程或容器的资源配额，与物理主机规格分开。缺少核数、内存或来源时水位显示未评估；占位值仅用于排布诊断。</p>
+            <div class="grid-two">
+              <label class="field"><span>每个 GTM 物理核</span><input id="gtmInstanceCores" type="number" min="1" placeholder="诊断参考 4"></label>
+              <label class="field"><span>每个 GTM 内存 GB</span><input id="gtmInstanceMemory" type="number" min="1" placeholder="诊断参考 16"></label>
+              <label class="field"><span>GTM 配额来源</span><input id="gtmInstanceSource" maxlength="240" placeholder="版本手册章节或项目实测"></label>
+              <label class="field"><span>每个管理实例物理核</span><input id="managementInstanceCores" type="number" min="1" placeholder="工具占位 4"></label>
+              <label class="field"><span>每个管理实例内存 GB</span><input id="managementInstanceMemory" type="number" min="1" placeholder="工具占位 8"></label>
+              <label class="field"><span>管理组件配额来源</span><input id="managementInstanceSource" maxlength="240" placeholder="列明管理进程范围和配额"></label>
+            </div>
+          </details>
+
           <div class="gtm-planning-controls">
             <label class="field"><span>规划用途</span><select id="planningPurpose"><option value="new">新建／重新规划（默认）</option><option value="expansion">现有集群扩容对比（仅诊断）</option></select></label>
             <div class="gtm-baseline-actions"><button id="captureGtmBaselineBtn" class="ghost-btn" type="button">保存当前方案为工具基线</button><button id="clearGtmBaselineBtn" class="ghost-btn" type="button">清除工具基线</button><button id="exportGtmComparisonBtn" class="ghost-btn" type="button">导出GTM对比记录</button></div>
@@ -111,18 +141,22 @@
 
             <div class="divider"></div>
 
+            <label class="field"><span>生产同租户单机 CN 上限（项目策略）</span><input id="businessProductionTenantCnLimit" type="number" min="1" value="1"><small>默认分散；提高上限前核对单机故障损失和剩余负载能力。</small></label>
             <div class="section-label">CN 计算节点公式</div>
+            <label class="field"><span>CN 标定水位口径</span><select id="cnCalibrationWaterMode"><option value="raw">原始标定，再乘目标水位</option><option value="safe">标定已含目标水位，不再折减</option></select></label>
+            <label class="field"><span>CN 标定来源（建议填写）</span><input id="cnCalibrationSource" maxlength="240" placeholder="记录构建、机型和压测报告编号"></label>
             <div class="grid-two">
-              <label class="field">
-                <span>每事务 SQL 数 T</span>
-                <input id="sqlPerTxn" type="number" min="1" value="20">
-              </label>
+              <label class="field"><span>联机性能计算口径</span><select id="onlineSizingBasis"><option value="dual">独立录入 TPS 和 QPS</option><option value="converted">仅诊断：按有依据的 SQL/事务换算</option></select></label>
+              <label class="field" hidden><span>实测每数据库事务 SQL 执行数</span><input id="sqlPerTxn" type="number" min="1" step="any" disabled><small>同一工作负载采样窗内，用成功 SQL 执行数除以成功数据库事务数，注明采集来源；不要拿接口 TPS 替代数据库 TPS。</small></label>
+              <label class="field" hidden><span>SQL/事务采样来源</span><input id="sqlPerTxnSource" maxlength="240" disabled placeholder="监控报表、时间窗口和负载范围"></label>
+              <label class="field"><span>CN 单物理核 SQL QPS 标定</span><input id="cnReferenceQpsPerCore" type="number" min="0.01" step="any" placeholder="同构建、规格和 SQL 模型下的实测"></label>
+              <label class="field"><span>单主 DN 整实例本地 SQL QPS 标定</span><input id="dnReferenceQps" type="number" min="0.01" step="any" placeholder="与 DN 的 TPS 标定采用相同水位口径"></label>
               <label class="field">
                 <span>单核 TPS K</span>
                 <input id="singleCoreTps" type="number" min="1" value="50">
               </label>
               <label class="field">
-                <span>单台 CN 物理核数</span>
+                <span>单个 CN 物理核上限（装入量另算）</span>
                 <input id="cpuCores" type="number" min="1" value="64">
               </label>
               <label class="field">
@@ -357,6 +391,11 @@
           </section>
 
           <section id="reverseParams" class="parameter-section hidden">
+            <label class="field"><span>生产同租户单机 CN 上限（项目策略）</span><input id="reverseProductionTenantCnLimit" type="number" min="1" value="1"><small>反推只确认结构，不验证单机故障后吞吐。</small></label>
+            <label class="field" id="reverseDrCapacityField"><span>异地 CN 容量比例</span>
+              <input id="reverseDrCapacityRatio" type="number" min="0.25" max="1" step="0.05" value="0.5">
+              <small>仅影响异地 CN；0.5 表示按各租户生产中心目标的一半向上取整，不改变 DN 副本。</small>
+            </label>
             <label class="field">
               <span>部署方式</span>
               <select id="reverseDeploymentMode">
@@ -553,12 +592,12 @@
           <div class="canvas-head">
             <div>
               <h2>组网规划</h2>
-              <p id="topologySubtitle">同城双中心强一致，异地中心用于灾备接管。</p>
+              <p id="topologySubtitle">同城生产与异地灾备；实际复制与接管能力待核验。</p>
             </div>
             <div class="canvas-actions">
               <div class="legend">
-                <span><i class="sync"></i>同步/快同步</span>
-                <span><i class="async"></i>异步灾备</span>
+                <span><i class="sync"></i>同城链路（示意）</span>
+                <span><i class="async"></i>跨城链路（示意）</span>
                 <span><i class="mgmt"></i>管理链路</span>
               </div>
               <button id="downloadTopologyBtn" class="ghost-btn export-btn" type="button">下载组网规划 PNG</button>
@@ -697,7 +736,7 @@
     <script src="./leader-balance.js"></script>
     <script src="./expansion-baseline.js"></script>
     <script src="./incremental-constraints.js"></script>
-    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./capacity-profiles.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-resource-observations.js"></script><script src="./cn-failover-routing.js"></script><script src="./production-contract.js"></script>
+    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./capacity-profiles.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./cn-failover-routing.js"></script><script src="./production-contract.js"></script>
     <script src="./production-contract-ui.js"></script>
     <script src="./joint-structural-planner.js"></script><script src="./cn-measured-candidates.js"></script><script src="./current-candidate-review.js"></script><script src="./current-candidate-adapter.js"></script><script src="./planning-result-view.js"></script><script src="./tenant-input-view.js"></script><script src="./planned-host-bom.js"></script><script src="./planning-fields.js"></script>
     <script src="./planning-contract.js"></script>

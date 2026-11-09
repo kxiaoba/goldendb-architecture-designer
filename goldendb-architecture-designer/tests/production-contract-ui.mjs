@@ -10,6 +10,18 @@ import fs from 'node:fs';import path from 'node:path';import crypto from 'node:c
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/production-ui');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const check=(name,pass)=>results.push({name,pass:!!pass});
 const load=async object=>{await page.locator('[data-file]').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(typeof object==='string'?object:JSON.stringify(object))});await page.waitForTimeout(80);};
 const download=async(selector,name)=>{const pending=page.waitForEvent('download');await page.locator(selector).click();await(await pending).saveAs(path.join(out,name));return fs.readFileSync(path.join(out,name),'utf8');};
+async function selectPlanningFixture(page){
+  await page.evaluate(()=>{
+    globalThis.setSyntheticPlanningInputs=()=>{
+      $('planningProduct').value='v6-distributed';$('planningBuild').value='V6.2.1-synthetic';
+      $('onlineSizingBasis').value='converted';$('sqlPerTxn').value=20;$('sqlPerTxnSource').value='Synthetic TPS/QPS fixture';
+      for(const role of ['gtm','management']){
+        $(role+'InstanceCores').value=4;$(role+'InstanceMemory').value=8;$(role+'InstanceSource').value='Synthetic legacy comparison';
+      }
+    };
+    setSyntheticPlanningInputs();render();
+  });
+}
 function complete(x){Object.assign(x.design,{id:'SYNTHETIC-ONLY',revision:'r1',targetVersion:'fixture-version',environmentId:'test-only'});const zones=[...new Set(x.topology.hosts.map(h=>h.id.startsWith('A-')?'0':'1'))];x.topology.clusters=[{id:'C'}];x.topology.dcs=zones.map(z=>({id:'D'+z,region:'R'}));x.topology.azs=zones.map(z=>({id:'Z'+z,dcId:'D'+z}));x.topology.racks=zones.map(z=>({id:'R'+z,azId:'Z'+z,powerDomain:'P'+z,networkDomain:'N'+z}));x.topology.hosts.forEach(h=>{const z=h.id.startsWith('A-')?'0':'1';Object.assign(h,{physicalId:'fixture-'+h.id,clusterId:'C',azId:'Z'+z,rackId:'R'+z});});x.evidence.forEach(e=>Object.assign(e,{designId:x.design.id,revision:'r1',targetVersion:'fixture-version',environmentId:'test-only',source:'synthetic://only/'+e.id,sourceVersion:'v1',sha256:'a'.repeat(64),collectedAt:'2026-01-01T00:00:00Z',validUntil:'2099-01-01T00:00:00Z',owner:'fixture',result:'pass',limitations:'仅自动测试材料，不能用于生产认证'}));x.infrastructure=makeInfrastructure({hostIds:x.topology.hosts.map(h=>h.id)},'fixture-version');return fillCapabilities(x);}
 function breakReturnRoute(material){const x=structuredClone(material),ep=new Map(x.connectivity.endpoints.map(e=>[e.id,e])),comp=new Map(x.connectivity.components.map(c=>[c.id,c]));const link=x.connectivity.links.find(l=>{const a=ep.get(l.sourceEndpointId),b=ep.get(l.targetEndpointId);return a?.kind==='component'&&b?.kind==='component'&&comp.get(a.componentId).hostId!==comp.get(b.componentId).hostId;});if(!link)throw Error('fixture requires different hosts');const p=x.connectivity.routing.paths.find(p=>p.linkId===link.id),t=x.connectivity.routing.tables.find(t=>t.id===p.reverse.tableId),address=x.infrastructure.interfaces.find(i=>i.id===ep.get(link.sourceEndpointId).interfaceId).address;t.routes.push({id:'RETURN-DROP',destination:address+'/'+(address.includes(':')?128:32),kind:'blackhole',networkId:'not-applicable',interfaceId:'not-applicable',nextHop:'not-applicable'});return x;}
 function breakReturnAdjacency(material){const x=structuredClone(material),f=x.connectivity.routing.fabric,p=f.directPaths.find(p=>p.reverseAdjacencyId!=='not-applicable');if(!p)throw Error('fixture requires direct return');f.adjacencies.find(a=>a.id===p.reverseAdjacencyId).state='down';return x;}
@@ -145,6 +157,7 @@ try{
  await page.locator('[data-clear]').click();check('clear-returns-unknown',await page.locator('.production-summary').textContent().then(s=>s.includes('设计 待登记')));
  for(const width of [390,875,1600]){await page.setViewportSize({width,height:1100});await page.locator('#productionReview').screenshot({path:path.join(out,'fixed-'+width+'.png')});check('fixed-width-'+width,await page.locator('#productionReview').evaluate(e=>e.scrollWidth<=e.clientWidth+1));}
  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
+ await selectPlanningFixture(page);
  for(const module of ['business','reverse']){
   await page.evaluate(module=>{$('designModule').value=module;$('designModule').dispatchEvent(new Event('change',{bubbles:true}));},module);
   const template=JSON.parse(await download('[data-template]',module+'-template.json'));
@@ -156,8 +169,8 @@ try{
   const record=JSON.parse(await download('[data-report]',module+'-gate.json'));check(module+'-record-blocked',record.report.status==='阻断'&&!record.report.canDeploy);
   await page.locator('[data-clear]').click();
  }
- for(const mode of ['local1az','local2az','twoSiteThreeDc','threeSiteFiveDc']){const r=await page.evaluate(mode=>{resetForm();$('deploymentMode').value=mode;render();if(!latestDesignData)return false;const c=getProductionContext(latestDesignData);return c.hostIds.length===c.hostZones.length&&c.hostIds.length===getPlanServers(latestDesignData).length;},mode);check('logical-domain-context-'+mode,r);}
- await page.evaluate(()=>{resetForm();$('designModule').value='business';$('designModule').dispatchEvent(new Event('change',{bubbles:true}));});
+ for(const mode of ['local1az','local2az','twoSiteThreeDc','threeSiteFiveDc']){const r=await page.evaluate(mode=>{resetForm();setSyntheticPlanningInputs();$('deploymentMode').value=mode;render();if(!latestDesignData)return false;const c=getProductionContext(latestDesignData);return c.hostIds.length===c.hostZones.length&&c.hostIds.length===getPlanServers(latestDesignData).length;},mode);check('logical-domain-context-'+mode,r);}
+ await page.evaluate(()=>{resetForm();setSyntheticPlanningInputs();$('designModule').value='business';$('designModule').dispatchEvent(new Event('change',{bubbles:true}));});
  for(const width of [390,875,1600]){await page.setViewportSize({width,height:1100});await page.locator('#productionReview').screenshot({path:path.join(out,'main-'+width+'.png')});check('main-width-'+width,await page.locator('#productionReview').evaluate(e=>e.scrollWidth<=e.clientWidth+1));}
  // Inspect the PNG staging element used by the actual exporter before serialization.
  const png=await page.evaluate(async()=>{const fn=HTMLCanvasElement.prototype.toBlob;let seen=false;const observer=new MutationObserver(()=>{for(const n of document.querySelectorAll('body>div'))if(n.style.left==='-100000px'&&n.textContent.includes(getProductionSummary(latestDesignData)))seen=true;});observer.observe(document.body,{childList:true,subtree:true});try{const blob=await renderElementToPng($('topology'));return {seen,bytes:[...new Uint8Array(await blob.arrayBuffer())]};}finally{observer.disconnect();HTMLCanvasElement.prototype.toBlob=fn;}});fs.writeFileSync(path.join(out,'main-gate.png'),Buffer.from(png.bytes));check('png-carries-gate',png.seen&&png.bytes.length>1000);

@@ -6,6 +6,8 @@ const leaderBalance=root.GoldenDBLeaderBalance||(typeof module==="object"&&modul
 function number(v,name,min=1,max=LIMIT){if(v===''||v===null||typeof v==='boolean'||!Number.isInteger(Number(v))||Number(v)<min||Number(v)>max)throw new Error(name+'须为'+min+'至'+max+'的整数');return Number(v);}
 function normalize(input){
  const c={serverCount:number(input.serverCount,'服务器总数',2,500),maxComponents:number(input.maxComponents,'单机组件上限',1,32),managementReplicas:number(input.managementReplicas,'管理副本数',2,100),opsCn:number(input.opsCn,'专用运维CN数',0,100),shareCn:input.shareCn===true,mixCnGtm:input.mixCnGtm===true,tenants:[]};
+ c.primaryPolicy=input.primaryPolicy??'centerA';
+ if(!['centerA','balanced'].includes(c.primaryPolicy))throw new Error('主分片分布策略无效');
  if(c.serverCount%2||c.managementReplicas%2||c.opsCn%2)throw new Error('本对称两机房模式要求服务器、管理副本与运维CN总数为偶数；不会静默修改输入。');
  if(!Array.isArray(input.tenants)||!input.tenants.length||input.tenants.length>100)throw new Error('请提供1至100个租户');
  c.tenants=input.tenants.map((t,i)=>{const name=String(t.name??'').trim();if(!name||name.length>60||/[\u0000-\u001f\ud800-\udfff]/u.test(name))throw new Error('租户名称为空、过长或含非法字符');const r={id:'T'+(i+1),name,shards:number(t.shards,'分片数',1,200),cn:number(t.cn,'业务CN数',2,100),dnReplicas:number(t.dnReplicas,'DN副本数',2,100),gtmReplicas:number(t.gtmReplicas,'专属GTM副本数',2,100)};if(r.cn%2||r.dnReplicas%2||r.gtmReplicas%2)throw new Error(name+'的CN/DN副本/GTM副本须为偶数，便于两机房等量分配');return r;});
@@ -13,7 +15,7 @@ function normalize(input){
 }
 function tasks(c){const out=[];function add(x){out.push(x);}
  for(const t of c.tenants){for(let i=0;i<t.cn;i++)add({id:t.id+'-CN'+(i+1),type:'CN',tenant:t.id,name:t.name,group:t.id+'-CN',site:i<t.cn/2?0:1,role:'服务'});
- for(let g=1;g<=t.shards;g++)for(let r=0;r<t.dnReplicas;r++)add({id:t.id+'-DN-G'+g+'-R'+(r+1),type:'DN',tenant:t.id,name:t.name,group:t.id+'-DN-G'+g,site:r<t.dnReplicas/2?0:1,role:r===0?'主':'从',replica:r+1});
+ for(let g=1;g<=t.shards;g++)for(let r=0;r<t.dnReplicas;r++)add({id:t.id+'-DN-G'+g+'-R'+(r+1),type:'DN',tenant:t.id,name:t.name,group:t.id+'-DN-G'+g,site:r<t.dnReplicas/2?0:1,role:r===leaderBalance.choosePrimarySite(c.primaryPolicy,[0,1],g-1)*t.dnReplicas/2?'主':'从',replica:r+1});
  for(let r=0;r<t.gtmReplicas;r++)add({id:t.id+'-GTM-R'+(r+1),type:'GTM',tenant:t.id,name:t.name,group:t.id+'-GTM',site:r<t.gtmReplicas/2?0:1,role:r===0?'主':'从',replica:r+1});}
  for(let r=0;r<c.managementReplicas;r++)add({id:'MGR-R'+(r+1),type:'管理',tenant:null,name:'集群',group:'MGR',site:r<c.managementReplicas/2?0:1,role:r===0?'主':'从',replica:r+1});
  for(let i=0;i<c.opsCn;i++)add({id:'OPS-CN'+(i+1),type:'运维CN',tenant:null,name:'集群运维',group:'OPS',site:i<c.opsCn/2?0:1,role:'运维'});return out;}
@@ -65,7 +67,7 @@ function audit(config,hosts){
    const e=map.get(t.id);seen.set(t.id,(seen.get(t.id)||0)+1);if(!e){fail('unexpected',t.id);continue;}
    // JSON object property order is not identity. All expected primitive fields and the exact key set still matter.
    if(Object.keys(t).length!==Object.keys(e).length||Object.keys(e).some(k=>!Object.hasOwn(t,k)||t[k]!==e[k]))fail('identity',t.id);
-   if(h.site!==e.site)fail('wrong-site',t.id);if(t.role==='主'&&h.site!==0)fail('primary-site',t.id);
+   if(h.site!==e.site)fail('wrong-site',t.id);if(t.role==='主'&&h.site!==e.site)fail('primary-site',t.id);
    if(groups.has(t.group))fail('anti-affinity',h.id+':'+t.group);groups.add(t.group);
   }
  }
@@ -75,13 +77,18 @@ function audit(config,hosts){
 function balancePrimaries(config,hosts){
  if(!leaderBalance)return {status:'unavailable',applied:false,meaning:'主均衡模块不可用，保持原落位'};
  if(!audit(config,hosts).passed)return {status:'invalid',applied:false,meaning:'副本结构不完整，未执行均衡'};
- const hs=hosts.filter(h=>h.site===0&&h.components.some(c=>c.type==='DN'));
+ const hs=hosts.filter(h=>h.components.some(c=>c.type==='DN')&&(config.primaryPolicy==='balanced'||h.site===0));
+ const domain=site=>site===0?'LOCAL-DN':'PEER-DN';
  const groups=config.tenants.flatMap(t=>Array.from({length:t.shards},(_,i)=>{
-  const id=t.id+'-DN-G'+(i+1),candidates=hs.filter(h=>h.components.some(c=>c.group===id));
-  return {id,tenantId:t.id,domainId:'LOCAL-DN',currentHostId:candidates.find(h=>h.components.some(c=>c.group===id&&c.role==='主')).id,candidateHostIds:candidates.map(h=>h.id)};
+  const id=t.id+'-DN-G'+(i+1),site=leaderBalance.choosePrimarySite(config.primaryPolicy,[0,1],i);
+  const candidates=hs.filter(h=>h.site===site&&h.components.some(c=>c.group===id));
+  return {id,tenantId:t.id,domainId:domain(site),currentHostId:candidates.find(h=>h.components.some(c=>c.group===id&&c.role==='主')).id,candidateHostIds:candidates.map(h=>h.id)};
  }));
- const tenantScopes=config.tenants.map(t=>({tenantId:t.id,domainId:'LOCAL-DN',hostIds:hs.map(h=>h.id)}));
- const report=leaderBalance.solve({hosts:hs.map(h=>({id:h.id,domainId:'LOCAL-DN'})),groups,tenantScopes});
+ const tenantScopes=[...new Set(groups.map(g=>JSON.stringify([g.tenantId,g.domainId])))].map(key=>{
+  const [tenantId,domainId]=JSON.parse(key);
+  return {tenantId,domainId,hostIds:hs.filter(h=>domain(h.site)===domainId).map(h=>h.id)};
+ });
+ const report=leaderBalance.solve({hosts:hs.map(h=>({id:h.id,domainId:domain(h.site)})),groups,tenantScopes});
  if(!report.optimal)return report;
  const saved=hosts.map(h=>h.components.slice());
  for(const change of report.changes){const source=hs.find(h=>h.id===change.fromHostId),target=hs.find(h=>h.id===change.toHostId);
@@ -92,12 +99,21 @@ function balancePrimaries(config,hosts){
  if(!audit(config,hosts).passed){hosts.forEach((h,k)=>{h.components=saved[k];});return {...report,status:'rejected',applied:false};}
  report.applied=true;return report;
 }
+function replicaSiteAudit(hosts){
+ const groups=new Map();
+ for(const h of hosts)for(const c of h.components){
+  if(!['DN','GTM','管理'].includes(c.type))continue;
+  if(!groups.has(c.group))groups.set(c.group,{group:c.group,type:c.type,sites:[0,0]});
+  groups.get(c.group).sites[h.site]++;
+ }
+ return [...groups.values()].map(({group,type,sites})=>({group,type,sites,referenceMajority:Math.floor((sites[0]+sites[1])/2)+1,remainingAfterLoss:[sites[1],sites[0]],electionStatus:'未评估',arbitratorDataTb:0}));
+}
 function plan(input){const config=normalize(input),all=tasks(config),siteBlocks=[0,1].map(i=>blocks(config,all,i));const requirements=siteBlocks.map(bs=>bs.map(b=>({pool:b.name,components:b.list.length,hosts:minHosts(b,config.maxComponents)})));const requiredBySite=requirements.map(rs=>rs.reduce((n,r)=>n+r.hosts,0));const hosts=Array.from({length:config.serverCount},(_,i)=>({id:(i<config.serverCount/2?'A':'B')+'-'+String(i%(config.serverCount/2)+1).padStart(2,'0'),site:i<config.serverCount/2?0:1,pool:'空闲',components:[]}));
  const result={schema:'goldendb-fixed-v1',config,requiredBySite,requiredServers:requiredBySite[0]*2,requirements,hosts,structuralStatus:'未通过',productionStatus:'未评估',warnings:['本结果为新建部署设计；重新规划可能改变DN副本宿主机，不能直接作为已有集群的迁移或变更清单。','这是固定数量及物理落位校验，不是性能/容量/生产准入证明。','管理6副本及3+3的仲裁、Team、复制/选主规则需按实际GoldenDB版本由厂商核验；不能直接套普通多数派结论。','业务CN是否可供运维跨租户使用、2个共用运维CN的实际授权/连接方式需核验；本结果仅预留2个独立实例。','未提供CPU/内存/净磁盘/IO/网络/数据量/负载/RPO/RTO，均未评估；机柜与真实交换机/地址由项目补齐。','同城两机房不能覆盖城市级灾害。'],missing:[]};
  if(requiredBySite.some(n=>n>config.serverCount/2)){result.missing=all.map(t=>t.id);result.audit={passed:false,errors:[{code:'insufficient-hosts',detail:'按当前隔离和密度约束至少需要'+result.requiredServers+'台，不能输出部分落位冒充完整方案。'}]};return result;}
  for(let site=0;site<2;site++){let cursor=0;const local=hosts.filter(h=>h.site===site);siteBlocks[site].forEach((b,i)=>{const hs=local.slice(cursor,cursor+requirements[site][i].hosts);cursor+=hs.length;hs.forEach(h=>h.pool=b.name);if(!pack(b,hs,config.maxComponents))throw new Error('数量下界未能构造完整落位；方案未评估，不能视为可行');});}
  result.primaryBalance=balancePrimaries(config,hosts);
- result.audit=audit(config,hosts);result.structuralStatus=result.audit.passed?'通过（仅结构）':'未通过';result.summary=Object.fromEntries(['DN','CN','GTM','管理','运维CN'].map(type=>[type,all.filter(t=>t.type===type).length]));result.total=all.length;result.freeHosts=hosts.filter(h=>!h.components.length).length;
+ result.audit=audit(config,hosts);result.replicaSiteAudit=replicaSiteAudit(hosts);result.structuralStatus=result.audit.passed?'通过（仅结构）':'未通过';result.summary=Object.fromEntries(['DN','CN','GTM','管理','运维CN'].map(type=>[type,all.filter(t=>t.type===type).length]));result.total=all.length;result.freeHosts=hosts.filter(h=>!h.components.length).length;
  if(!result.freeHosts)result.warnings.push(config.serverCount+'台全部占用，无空闲物理服务器；空组件槽位不等于故障重建或N+1资源。');return result;}
 const defaults={serverCount:60,maxComponents:4,managementReplicas:6,opsCn:2,shareCn:true,mixCnGtm:true,tenants:[24,3,1].map((shards,i)=>({name:'租户'+(i+1),shards,cn:6,dnReplicas:6,gtmReplicas:6}))};
 root.GoldenDBFixed={normalize,plan,audit,balancePrimaries,defaults};

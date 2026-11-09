@@ -8,14 +8,36 @@ const copy=x=>JSON.parse(canonical(x));
 function known(x,key){if(x===null&&key==='tenantId')return true;if(x===null||x===undefined)return false;if(typeof x==='string')return text(x);if(Array.isArray(x))return Object.keys(x).length===x.length&&x.every(known);if(object(x))return Object.keys(x).length>0&&Object.entries(x).every(([k,v])=>known(v,k));return typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x);}
 function requirements(context,infra,topology,connectivity,productId){return Object.entries(RULES).map(([id,r])=>({id,label:r.label,categories:r.categories,configuration:id==='deployment'?{design:context?.capabilityFacts?.deployment??null,topology:topology??null,...(productId?{productId}:{})}:id==='platform'?(Array.isArray(infra?.hosts)&&infra.hosts.length?{hosts:infra.hosts,planUnits:infra.planUnits??null}:null):id==='network'?(Array.isArray(infra?.networks)&&infra.networks.length?{networks:infra.networks,interfaces:infra.interfaces??null,acl:infra.acl??null,flows:infra.flows??null,connectivity:connectivity??null}:null):context?.capabilityFacts?.[id]??null}));}
 function template(context,infra,topology,connectivity,productId){return {schema:SCHEMA,targetVersion:null,claims:requirements(context,infra,topology,connectivity,productId).map(r=>({id:r.id,configuration:copy(r.configuration),decision:'unknown',evidenceIds:[],conditions:null}))};}
+// Product family and deployment template are separate from build-specific support evidence.
+const PLANNING_PRODUCTS=Object.freeze({
+  'v6-distributed':Object.freeze({productId:'goldendb-v6',mode:'distributed',major:6,label:'GoldenDB V6 分布式',model:true}),
+  'v6-centralized':Object.freeze({productId:'goldendb-v6',mode:'centralized',major:6,label:'GoldenDB V6 集中式',model:true}),
+  'v6-mixed':Object.freeze({productId:'goldendb-v6',mode:'mixed',major:6,label:'GoldenDB V6 混合部署',model:true}),
+  'v7-distributed':Object.freeze({productId:'goldendb-v7',mode:'distributed',major:7,label:'GoldenDB V7 分布式',model:false}),
+  'lite-v7':Object.freeze({productId:'goldendb-lite-v7',mode:'centralized',major:7,label:'GoldenDB Lite V7 集中式',model:false})
+});
+function productModelIssue(productId){
+ if(!['goldendb-v6','goldendb-v7','goldendb-lite-v7'].includes(productId))return '请选择明确的 GoldenDB 产品和部署模板。';
+ if(productId==='goldendb-lite-v7')return 'Lite V7 没有 CN/GTM；工具尚无 Lite 独立部署模型，不生成实例或服务器清单。';
+ return null;
+}
+function resolvePlanningProduct(key,rawBuild){
+ const p=Object.hasOwn(PLANNING_PRODUCTS,key)?PLANNING_PRODUCTS[key]:null;
+ if(!p)return {issue:productModelIssue(null),field:'planningProduct'};
+ const modelIssue=productModelIssue(p.productId);
+ if(modelIssue||!p.model)return {...p,issue:modelIssue||'完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。',field:'planningProduct'};
+ const targetVersion=String(rawBuild??'').trim();
+ const match=/^(?:v)?([67])\.\d+(?:(?:\.\d+){1,3}(?:[-+_.][0-9a-z][0-9a-z._+-]*)?|[-+_][0-9a-z][0-9a-z._+-]*)$/i.exec(targetVersion);
+ if(!match||Number(match[1])!==p.major||targetVersion.length>96)return {...p,issue:'填写与所选产品一致的完整版本和补丁/构建号。请从安装包清单或现网版本页复制；V6 或 6.2 不足以识别构建。',field:'planningBuild'};
+ return {...p,targetVersion,key,issue:null};
+}
 function evaluate(input,context,infra,targetVersion,evidence,topology,connectivity,productId){
  const issues=[],rows=[],add=(severity,code,path,message)=>issues.push({severity,code,path,message});
  const done=()=>({status:issues.some(i=>i.severity==='error')?'阻断':issues.length?'未评估':'声明完整待核验',canDeploy:false,issues,rows});
  const fields=(x,keys,path)=>{if(!object(x)){add('error','capability-type',path,'应为对象');return false;}for(const k of Object.keys(x))if(!keys.includes(k))add('error','capability-field',path+'.'+k,'未支持字段，不能据此声明已验证');return true;};
  let expected;
  try{expected=requirements(context,infra,topology,connectivity,productId);canonical(expected);if(input!=null&&new TextEncoder().encode(canonical(input)).length>4*1024*1024){add('error','capability-size','$','能力资料超过4MiB');return done();}}catch{add('error','capability-json','$','能力资料或当前事实不是完整有限JSON');return done();}
- if(productId&&!['goldendb-v6','goldendb-v7','goldendb-lite-v7'].includes(productId))add('error','capability-product','$productId','未知产品身份');
- if(productId==='goldendb-lite-v7')add('error','capability-product-model','$productId','当前适配器尚无Lite独立组件模型，不能把本规划作为Lite实施方案；这不是厂商不支持Lite的结论');
+ if(productId&&productModelIssue(productId))add('error',productId==='goldendb-lite-v7'?'capability-product-model':'capability-product','$productId',productModelIssue(productId));
  const profile=context?.capabilityFacts;
  if(!object(profile)||Object.keys(profile).some(k=>!Object.hasOwn(RULES,k)||['platform','network'].includes(k)))add('unknown','capability-context','$context','当前适配器缺少完整版本能力事实或含未支持类别');
  if(input==null){for(const r of expected){add('unknown','capability-missing',r.id,'缺少'+r.label+'的指定版本支持结论');rows.push({category:'version-capability',label:r.label,status:'未评估',detail:'待补指定版本支持范围及证据定位'});}return done();}
@@ -52,5 +74,5 @@ function evaluate(input,context,infra,targetVersion,evidence,topology,connectivi
  }
  return done();
 }
-const api={SCHEMA,RULES,requirements,template,evaluate};root.GoldenDBVersionCapabilities=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={SCHEMA,RULES,requirements,template,evaluate,PLANNING_PRODUCTS,resolvePlanningProduct};root.GoldenDBVersionCapabilities=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

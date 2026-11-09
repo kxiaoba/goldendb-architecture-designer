@@ -8,6 +8,8 @@ try{
  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
  const setup=async()=>page.evaluate(()=>{
   resetForm();$('forceEven').checked=false;
+  $('planningProduct').value='v6-distributed';$('planningBuild').value='6.2.1-test';
+  $('onlineSizingBasis').value='converted';$('sqlPerTxn').value=20;$('sqlPerTxnSource').value='Synthetic fixture';
   const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);
   Object.assign(t,{workloadMode:'split',qps:16000,onlineSqlPerTxn:20,onlineCoreTps:50,onlineCpuLimit:.7,onlineGrowth:1,
    cnSizingMode:'manual',cnCores:16,cnMemoryGb:64,onlineCount:0,
@@ -43,7 +45,7 @@ try{
  }));
  await setup();results.push(await page.evaluate(()=>{
   businessTenantSpecs[0].jointDnTps=1;render();const t=latestDesignData.tenantPlans[0];
-  return {name:'joint-dn-online-floor',pass:t.plannedTxnTps===t.cnWorkloads[0].target&&t.workloadIssues.some(x=>x.includes('低于在线需求'))};
+  return {name:'joint-dn-online-floor',pass:t.plannedTxnTps===null&&t.recommendedShardCount===null&&t.workloadIssues.some(x=>x.includes('低于在线需求'))};
  }));
  await setup();
  await page.locator('details[data-workload-options=online]').evaluate(el=>el.open=true);
@@ -140,7 +142,7 @@ try{
  for(const width of [390,875,1600]){await page.setViewportSize({width,height:1000});await page.locator('.workload-settings').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,`settings-${width}.png`)});
   results.push({name:'layout-'+width,pass:await page.locator('.workload-settings').evaluate(e=>e.scrollWidth<=e.clientWidth+1)});
  }
- results.push(await page.evaluate(()=>{resetForm();return {name:'reset',pass:latestDesignData&&!latestDesignData.tenantPlans[0].cnWorkloads&&businessTenantSpecs[0].workloadMode==='single'};}));
+ results.push(await page.evaluate(()=>{resetForm();return {name:'reset',pass:latestDesignData===null&&$('downloadExcelBtn').disabled&&businessTenantSpecs[0].workloadMode==='single'};}));
  results.push({name:'errors',errors,pass:!errors.length});
 }finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(results,null,2));await browser.close();}
 console.log(JSON.stringify(results.filter(r=>!r.pass)));console.log(`${results.filter(r=>r.pass).length}/${results.length}`);if(results.some(r=>!r.pass))process.exitCode=1;

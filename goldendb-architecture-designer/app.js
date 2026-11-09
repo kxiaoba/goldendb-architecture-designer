@@ -29,13 +29,25 @@ const componentServerInputIds = componentServerDefinitions.flatMap(({ key }) => 
   componentInputId(key, "MaxInstances")
 ]);
 
+const controlResourceIds=["gtm","management"].flatMap(k=>["Cores","Memory","Source"].map(f=>k+"Instance"+f));
+const controlResourceFallback=Object.freeze({gtm:Object.freeze({cpu:4,memory:16,declared:false}),management:Object.freeze({cpu:4,memory:8,declared:false})});
+function getControlResources(){
+  return Object.fromEntries(Object.entries(controlResourceFallback).map(([k,f])=>{
+    const cpu=$(k+"InstanceCores").value.trim(), memory=$(k+"InstanceMemory").value.trim(), source=$(k+"InstanceSource").value.trim();
+    return [k,{cpu:cpu===""?f.cpu:Number(cpu),memory:memory===""?f.memory:Number(memory),source,declared:cpu!==""&&memory!==""&&source!==""}];
+  }));
+}
+function controlDemand(config,key){return config?.controlResources?.[key]??controlResourceFallback[key];}
+
 const inputs = [
+  ...controlResourceIds,
+  "planningProduct", "planningBuild", "reverseDrCapacityRatio", "cnCalibrationWaterMode", "cnCalibrationSource", "businessProductionTenantCnLimit", "reverseProductionTenantCnLimit",
   "designModule",
   "environmentType",
   "deploymentMode",
   "dbShape",
   "gtmBindMode",
-  "sqlPerTxn",
+  "sqlPerTxn","sqlPerTxnSource","onlineSizingBasis","cnReferenceQpsPerCore","dnReferenceQps",
   "singleCoreTps",
   "cpuCores",
   "cpuLimit",
@@ -102,8 +114,8 @@ const modeLabels = {
 
 const modeSubtitles = {
   local1az: "本地单机房适合 POC、功能验证和演示环境，不作为核心生产高可用方案。",
-  local2az: "同城两个机房构成强一致高可用域，适合核心交易本地容灾。",
-  twoSiteThreeDc: "同城双中心强一致，异地中心用于灾备接管。",
+  local2az: "同城双机房拓扑；复制确认、仲裁与故障接管能力待核验。",
+  twoSiteThreeDc: "同城两个生产中心和一个异地灾备中心；复制与接管能力待核验。",
   threeSiteFiveDc: "三地五中心属于多集群、多灾备域设计，页面仅给规划建议。"
 };
 
@@ -164,12 +176,14 @@ const dnTenantPlacementLabels = {
 };
 
 const defaults = {
+  ...Object.fromEntries(controlResourceIds.map(id=>[id,""])),
+  planningProduct: "", planningBuild: "", reverseDrCapacityRatio: 0.5, cnCalibrationWaterMode:"raw", cnCalibrationSource:"", businessProductionTenantCnLimit:1, reverseProductionTenantCnLimit:1,
   designModule: "business",
   environmentType: "production",
   deploymentMode: "twoSiteThreeDc",
   dbShape: "distributed",
   gtmBindMode: "auto",
-  sqlPerTxn: 20,
+  sqlPerTxn:"",sqlPerTxnSource:"",onlineSizingBasis:"dual",cnReferenceQpsPerCore:"",dnReferenceQps:"",
   singleCoreTps: 50,
   cpuCores: 64,
   cpuLimit: 0.7,
@@ -300,13 +314,38 @@ function capacityInputStateIssues(spec) {const found=[],split=spec.workloadMode=
   }
 return found;}
 
+function getPlanningProduct() {
+  const product=GoldenDBVersionCapabilities.resolvePlanningProduct($("planningProduct").value,$("planningBuild").value);
+  if(product.issue)return product;
+  const {key,productId,targetVersion,label,mode}=product;
+  return {key,productId,targetVersion,label,mode};
+}
+
 function getPlanningInputIssues(module = $("designModule").value) {
   const issues = [], details=[];
   Object.defineProperty(issues,'details',{value:details});
   const add=(message,fields=[])=>{issues.push(message);details.push({code:'input',message,fields});};
+  const product=getPlanningProduct();
+  if(product.issue){add(product.issue,[{id:product.field}]);return issues;}
   const panel = $(module === "reverse" ? "reverseParams" : "businessParams");
+  for(const id of controlResourceIds){
+    const field=$(id); if(field.value.trim()==="")continue;
+    const label=field.closest("label").querySelector("span").textContent;
+    const error=field.type==="number"?numericInputError(field.value,label,{min:1,integer:true}):xmlTextError(field.value,label);
+    if(error)add(error,[{id}]);
+  }
+  if(module==="business"){
+    const sourceError=xmlTextError($("cnCalibrationSource").value,"CN 标定来源");
+    if($("onlineSizingBasis").value==="converted"){
+      if(!$("sqlPerTxnSource").value.trim())add("口径待确认：请填写 SQL/事务采样来源，或使用独立 TPS 与 QPS。",[{id:"sqlPerTxnSource"}]);
+      else{const err=xmlTextError($("sqlPerTxnSource").value,"SQL/事务采样来源");if(err)add(err,[{id:"sqlPerTxnSource"}]);}
+    }
+    if(sourceError)add(sourceError,[{id:"cnCalibrationSource"}]);
+  }
+  const onlySplit = module === "business" && businessTenantSpecs.every(t=>t.workloadMode==="split");
   panel.querySelectorAll('input[type="number"][id]').forEach((field) => {
     if (field.readOnly || field.disabled) return;
+    if (onlySplit && field.id==="dnReferenceQps" && field.value.trim()==="") return;
     const label = field.closest("label")?.querySelector("span")?.textContent || field.id;
     const error = numericInputError(field.value, label, {
       min: field.min === "" ? 1 : Number(field.min),
@@ -317,6 +356,12 @@ function getPlanningInputIssues(module = $("designModule").value) {
     if (error) add(error,[{id:field.id}]);
   });
   const specs = module === "reverse" ? reverseTenantSpecs : businessTenantSpecs;
+  if(module==="business"&&$("dbShape").value!==(product.mode==="centralized"?"centralized":"distributed"))
+    add("数据库形态与所选产品模板不符，请修正形态或切换模板。",[{id:"dbShape"},{id:"planningProduct"}]);
+  if(product.mode!=="mixed")specs.forEach(spec=>{
+    if(module==="business"&&product.mode==="centralized")return; // The centralized business model forces all tenants to one shard.
+    if(spec.type!==product.mode)add("租户形态与所选产品模板不符；请修正租户或改用 V6 混合模板。",[tenantFieldTarget(spec,"type",module)]);
+  });
   try {
     ensureTenantIdentities(specs);
   } catch (error) {
@@ -328,6 +373,18 @@ function getPlanningInputIssues(module = $("designModule").value) {
     const textError = xmlTextError(tenant.name, `租户 ${index + 1} 名称`);
     if (textError) add(textError,[tenantFieldTarget(tenant,'name',module)]);
     if (module === "business") {
+      if($("onlineSizingBasis").value==="dual"){
+        const tpsError=numericInputError(tenant.transactionTps,"峰值数据库事务 TPS",{min:Number.MIN_VALUE});
+        const dnTpsError=numericInputError(tenant.dnLocalTxnTps,"单租户峰值 DN 本地事务 TPS",{min:Number.MIN_VALUE});
+        if(tenant.workloadMode!=="split"&&dnTpsError)add("口径待确认："+dnTpsError,[tenantFieldTarget(tenant,"dnLocalTxnTps",module)]);
+        const dnQpsError=numericInputError(tenant.dnLocalQps,"单租户峰值 DN 本地 SQL QPS",{min:Number.MIN_VALUE});
+        if(tpsError)add("口径待确认："+tpsError,[tenantFieldTarget(tenant,"transactionTps",module)]);
+        if(tenant.workloadMode!=="split"&&dnQpsError)add("口径待确认："+dnQpsError,[tenantFieldTarget(tenant,"dnLocalQps",module)]);
+      }
+      for(const [key,label] of [["dnIndexPercent","索引占表数据百分比"],["dnTenantLogTb","随副本部署的日志容量"],["dnExternalBackupTb","独立备份池净容量"]]){
+        if(String(tenant[key]??"").trim()==="")continue;
+        const error=numericInputError(tenant[key],label,{min:0});if(error)add(error,[tenantFieldTarget(tenant,key,module)]);
+      }
       for(const issue of capacityInputStateIssues(tenant))add(issue.message,issue.fieldTargets);
       const error = numericInputError(tenant.dnHotspotFactor ?? 1, `租户 ${index + 1} DN 热点压力倍数`, {min:1});
       if (error && tenant.dnLoadMode!=='local') add(error,[tenantFieldTarget(tenant,'dnHotspotFactor',module)]);
@@ -349,7 +406,7 @@ function getPlanningInputIssues(module = $("designModule").value) {
     }
     if (module === "business" && tenant.cnPerAzManual && tenant.workloadMode !== "split") rules.cnPerAz = [1, true];
     if (module === "business" && tenant.minShardsManual && $("dbShape").value === "distributed" && tenant.type === "distributed") rules.minShards = [1, true];
-    rules.replicaCount = [1, true, 7];
+    rules.replicaCount = [1, true];
     const labels = { qps: "SQL QPS", dataTb: "数据量 TB", cnPerAz: "CN/AZ", minShards: "DN Group", shardCount: "DN Group", replicaCount: "每分片副本数", cnCores: "CN 核数", cnMemoryGb: "CN 内存", dnCores: "DN 核数", dnMemoryGb: "DN 内存" };
     Object.entries(rules).forEach(([key, [min, integer, max]]) => {
       const error = numericInputError(tenant[key], `租户 ${index + 1} ${labels[key]}`, { min, integer, max });
@@ -380,9 +437,23 @@ function assertPlanningScale(count, kind) {
   }
 }
 
+const DRAFT_PLAN_LABEL = "不可采购草稿";
+function planExportDisposition(data, report = getProductionReport(data)) {
+  return report.canDeploy===true && !getResourceReductionRedlines(data).length
+    && (()=>{const r=getDnRebuildSummary(data);return r.gaps===0&&r.unknown===0;})()
+    ? {draft:false,label:"实施方案"} : {draft:true,label:DRAFT_PLAN_LABEL};
+}
+
 function syncPlanActionAvailability() {
+  const draft=latestDesignData&&planExportDisposition(latestDesignData).draft;
   planActionIds.forEach((id) => {
-    $(id).disabled = !latestDesignData || $(id).dataset.busy === "true";
+    const button=$(id);
+    button.disabled = !latestDesignData || button.dataset.busy === "true";
+    if(button.dataset.busy!=="true"){
+      button.dataset.normalLabel ||= button.textContent;
+      const draftLabel={copyBtn:"复制诊断草稿摘要",downloadExcelBtn:"下载诊断草稿 Excel",downloadTopologyBtn:"下载诊断组网 PNG",downloadServerTopologyBtn:"下载诊断服务器 PNG"}[id];
+      button.textContent=draft?draftLabel:button.dataset.normalLabel;
+    }
   });
 }
 
@@ -562,7 +633,7 @@ function getResourceReductionConfig(prefix, environment, maxDnPerServer) {
     configuredTenantLimit,
     maxDnPerServer,
     maxTenantDnPerServer: effectiveTenantLimit,
-    maxTenantCnPerServer: environment === "production" ? 1
+    maxTenantCnPerServer: environment === "production" ? integerValue(`${prefix}ProductionTenantCnLimit`,1)
       : densityEnabled ? (integerValue(`${prefix}PocTenantCnLimit`, 0) || planningLimits.instances) : planningLimits.instances,
     densityEnabled,
     densityCapped: allowShardColocation && configuredTenantLimit > maxDnPerServer,
@@ -585,15 +656,19 @@ function getDnPlacementFloors(tenantPlans, maxTenantDnPerServer, dnTenantPlaceme
   };
 }
 
-function getCnPlacementFloors(tenantPlans, azCount, maxCnPerServer, cnTenantPlacement, environment) {
+function getCnSiteHostFloor(n,limit,production){return Math.max(Math.ceil(n/Math.max(1,limit)),production&&n>=2?2:0);}
+
+function getCnPlacementFloors(tenantPlans, azCount, maxCnPerServer, cnTenantPlacement, environment, tenantLimit=1) {
   const tenantTotals = tenantPlans.map((tenant) => tenant.cnByAz
     ? tenant.cnByAz.reduce((sum, count) => sum + count, 0)
     : tenant.cnPerAz * azCount);
   if (environment === "production") {
+    const limit=Math.min(maxCnPerServer,tenantLimit);
+    const floors=tenantPlans.map((t,i)=>t.cnByAz?t.cnByAz.reduce((sum,n)=>sum+getCnSiteHostFloor(n,limit,true),0):Math.ceil(tenantTotals[i]/limit));
     return {
       isolationFloor: cnTenantPlacement === "isolated"
-        ? tenantTotals.reduce((sum, count) => sum + count, 0)
-        : Math.max(0, ...tenantTotals)
+        ? floors.reduce((sum, count) => sum + count, 0)
+        : Math.max(0, ...floors)
     };
   }
   if (cnTenantPlacement !== "isolated") return {};
@@ -605,16 +680,25 @@ function getCnPlacementFloors(tenantPlans, azCount, maxCnPerServer, cnTenantPlac
   };
 }
 
+function getCnWaterMultiplier(){
+  return $("cnCalibrationWaterMode").value==="safe"?1:numberValue("cpuLimit");
+}
+
 function calculate(options = {}) {
   assertPlanningInputs("business");
   const environment = $("environmentType").value;
   const mode = $("deploymentMode").value;
   const shape = $("dbShape").value;
+  const product=getPlanningProduct();
   const gtmBindMode = $("gtmBindMode").value;
-  const sqlPerTxn = numberValue("sqlPerTxn");
+  const dualSizing=$("onlineSizingBasis").value==="dual";
+  const sqlPerTxn = dualSizing?null:numberValue("sqlPerTxn");
+  const sqlPerTxnSource=dualSizing?null:$("sqlPerTxnSource").value.trim();
   const singleCoreTps = numberValue("singleCoreTps");
   const cpuCores = numberValue("cpuCores");
-  const cpuLimit = numberValue("cpuLimit");
+  const cpuLimit = getCnWaterMultiplier();
+  const cnCalibrationWaterMode=$("cnCalibrationWaterMode").value;
+  const cnCalibrationSource=$("cnCalibrationSource").value.trim();
   const years = numberValue("years");
   const growthFactor = numberValue("growthFactor");
   const transactionGrowthFactor = numberValue("transactionGrowthFactor");
@@ -644,6 +728,10 @@ function calculate(options = {}) {
   // Manual sizes retain their own memory budget; automatic sizes use the configured planning ratio.
   const cnPlanningCores = allCnSpecsManual ? cpuCores : getCnFittingCores(componentSpecs.cn, reserveRatio, cpuCores);
   const cnSingleNodeTps = singleCoreTps * cnPlanningCores * cpuLimit;
+  const needsGlobalCnQps = dualSizing && businessTenantSpecs.some(spec=>spec.workloadMode!=="split");
+  const cnCoreSafeQps = needsGlobalCnQps ? numberValue("cnReferenceQpsPerCore") * cpuLimit : null;
+  const dnSafeQps = dualSizing && $("dnReferenceQps").value.trim()!==""
+    ? numberValue("dnReferenceQps") * dnCalibration.water : null;
   const azCount = getAzCount(mode);
   const siteCapacityFactors = getSiteCapacityFactors(mode, drCapacityRatio);
   const managementNodes = integerValue("businessManagementNodes", 1);
@@ -651,7 +739,7 @@ function calculate(options = {}) {
   const tenantPlans = buildBusinessTenantPlans({
     shape,
     specs: businessTenantSpecs,
-    sqlPerTxn,
+    sqlPerTxn,dualSizing,cnCoreSafeQps,dnSafeQps,
     cnSingleNodeTps,
     singleCoreTps,
     cpuCores: cnPlanningCores,
@@ -671,6 +759,7 @@ function calculate(options = {}) {
     forceEven,
     localTemplateOnly:options.localTemplateOnly===true
   });
+  if(options.previewTenantPlans)return {tenantPlans};
   const businessTenants = tenantPlans.length;
   const distributedTenants = tenantPlans.filter((tenant) => tenant.isDistributed).length;
   const totalQps = tenantPlans.reduce((sum, tenant) => sum + tenant.qps, 0);
@@ -697,11 +786,9 @@ function calculate(options = {}) {
     : 0;
   assertPlanningScale(totalCn + dnInstances + gtmNodes + managementNodes, "instances");
   applyGtmLabels(tenantPlans, gtmBinding, gtmNodes);
-  const gtmPerPrimaryAz = shape === "distributed" && distributedTenants > 0
-    ? Math.max(1, Math.ceil(gtmNodes / Math.max(1, azCount - 1)))
-    : 0;
+  const controlResources=getControlResources();
   const businessServerPlan = buildBusinessServerSizing({
-    environment,
+    controlResources,environment,
     mode,
     shape,
     serverProfile,
@@ -726,16 +813,16 @@ function calculate(options = {}) {
   });
 
   return {
-    environment,
+    product,controlResources,environment,
     mode,
     shape,
     gtmBindMode,
     qps: totalQps,
-    sqlPerTxn,
+    sqlPerTxn,sqlPerTxnSource,dualSizing,cnCoreSafeQps,dnSafeQps,
     singleCoreTps,
     cpuCores,
     cnPlanningCores,
-    cpuLimit,
+    cpuLimit,cnCalibrationWaterMode,cnCalibrationSource,
     years,
     growthFactor,
     growthPower,
@@ -768,7 +855,6 @@ function calculate(options = {}) {
     managementNodes,
     recommendedManagementNodes,
     requestedGtmAffinity,
-    gtmPerPrimaryAz,
     totalCn,
     gtmBinding,
     gtmNodes,
@@ -789,6 +875,8 @@ function calculate(options = {}) {
 
 function calculateReverse() {
   assertPlanningInputs("reverse");
+  const product=getPlanningProduct();
+  const controlResources=getControlResources();
   const environment = $("environmentType").value;
   const mode = $("reverseDeploymentMode").value;
   const goal = $("reverseGoal").value;
@@ -805,11 +893,13 @@ function calculateReverse() {
   const maxCnPerServer = getPocInstanceLimit("reverse", "cn", integerValue("reverseMaxCnPerServer", 1));
   const azCount = getAzCount(mode);
   const minReplica = getMinimumReplicaCount(environment, mode);
+  const drCapacityRatio=numberValue("reverseDrCapacityRatio");
+  const siteCapacityFactors=getSiteCapacityFactors(mode,drCapacityRatio);
   const tenantPlans = buildReverseTenantPlans({
     specs: reverseTenantSpecs,
     environment,
     minReplica,
-    azCount
+    azCount,siteCapacityFactors
   });
   const businessTenants = tenantPlans.length;
   const distributedTenants = tenantPlans.filter((tenant) => tenant.isDistributed).length;
@@ -823,7 +913,8 @@ function calculateReverse() {
   const configuredGtmBindMode = $("reverseGtmBindMode").value;
   const hasDedicatedDistributedTenant = tenantPlans.some((tenant) => tenant.isDistributed && tenant.deploymentStrategy === "dedicated");
   const effectiveGtmBindMode = configuredGtmBindMode === "auto" && hasDedicatedDistributedTenant ? "dedicated" : configuredGtmBindMode;
-  const gtmBinding = getGtmBinding("distributed", distributedTenants, effectiveGtmBindMode);
+  const shape = distributedTenants ? "distributed" : "centralized";
+  const gtmBinding = getGtmBinding(shape, distributedTenants, effectiveGtmBindMode);
   const recommendedGtmReplicasPerGroup = getRecommendedReverseGtmReplicas(environment, mode);
   const configuredGtmReplicasPerGroup = integerValue("reverseGtmReplicasPerGroup", 0);
   const gtmReplicasPerGroup = configuredGtmReplicasPerGroup || recommendedGtmReplicasPerGroup;
@@ -831,18 +922,17 @@ function calculateReverse() {
   assertPlanningScale(tenantPlans.reduce((sum, tenant) => sum + tenant.totalCn + tenant.dnInstances, 0) + gtmNodes + managementNodes, "instances");
   applyGtmLabels(tenantPlans, gtmBinding, gtmNodes);
   const cnPerAz = tenantPlans.reduce((sum, tenant) => sum + tenant.cnPerAz, 0);
-  const totalCn = cnPerAz * azCount;
-  const gtmPerPrimaryAz = distributedTenants > 0 ? Math.max(1, Math.ceil(gtmNodes / Math.max(1, azCount - 1))) : 0;
+  const totalCn = tenantPlans.reduce((sum,tenant)=>sum+tenant.totalCn,0);
   const usedSlots = totalCn + actualDnInstances + gtmNodes + managementNodes;
   const usableServerCount = Math.max(1, Math.floor(serverCount * (1 - reserveRatio)));
   const cpuDemandCores = tenantPlans.reduce(
     (sum, tenant) => sum + tenant.cnCpuDemand + tenant.dnCpuDemand,
     0
-  ) + gtmNodes * 4 + managementNodes * 4;
+  ) + gtmNodes * controlResources.gtm.cpu + managementNodes * controlResources.management.cpu;
   const memoryDemandGb = tenantPlans.reduce(
     (sum, tenant) => sum + tenant.cnMemoryDemand + tenant.dnMemoryDemand,
     0
-  ) + gtmNodes * 8 + managementNodes * 8;
+  ) + gtmNodes * controlResources.gtm.memory + managementNodes * controlResources.management.memory;
   const reverseComponentSpecs = Object.fromEntries(componentServerDefinitions.map(({ key, label, purpose }) => [key, {
     key,
     label,
@@ -879,7 +969,7 @@ function calculateReverse() {
     azCount,
     maxCnPerServer,
     resourceReduction.cnTenantPlacement,
-    environment
+    environment,resourceReduction.maxTenantCnPerServer
   );
   const reverseComponentDemands = {
     cn: {
@@ -898,14 +988,14 @@ function calculateReverse() {
     },
     gtm: {
       instances: gtmNodes,
-      cpuCores: gtmNodes * 4,
-      memoryGb: gtmNodes * 8,
+      cpuCores: gtmNodes * controlResources.gtm.cpu,
+      memoryGb: gtmNodes * controlResources.gtm.memory,
       diskTb: 0,
       antiAffinityFloor: resourceReduction.allowGtmGroupColocation && gtmBinding.groupCount
         ? Math.ceil(gtmNodes / gtmBinding.groupCount)
         : gtmNodes
     },
-    management: { instances: managementNodes, cpuCores: managementNodes * 4, memoryGb: managementNodes * 8, diskTb: 0 }
+    management: { instances: managementNodes, cpuCores: managementNodes * controlResources.management.cpu, memoryGb: managementNodes * controlResources.management.memory, diskTb: 0 }
   };
   const reverseLayoutResolution = resolveBusinessComponentLayout(
     requestedComponentLayout,
@@ -927,7 +1017,7 @@ function calculateReverse() {
   const reverseResourcePools = buildTenantResourcePools({ tenantPlans, managementNodes, gtmNodes, gtmBinding, azCount });
   const poolSizings = reverseResourcePools.map((pool) => {
     const poolDemands = buildReversePoolDemands(pool, {
-      azCount,
+      controlResources,azCount,
       maxCnPerServer,
       environment,
       resourceReduction
@@ -941,11 +1031,11 @@ function calculateReverse() {
       componentDemands: poolDemands,
       reserveRatio
     });
-    // Reuse the same replica target function as actual placement, but retain reverse CN counts.
+    // Reuse the same site CN and DN demands as actual placement.
     const siteComponentDemands = buildBusinessSiteDemands({
       mode, azCount, environment, resourceReduction, componentSpecs: reverseComponentSpecs,
-      siteCapacityFactors: Array(azCount).fill(1),
-      tenantPlans: pool.tenantPlans.map(tenant => ({ ...tenant, cnByAz: Array(azCount).fill(tenant.cnPerAz) })),
+      siteCapacityFactors,controlResources,
+      tenantPlans: pool.tenantPlans,
       managementNodes: pool.managementNodes, gtmPlacements: pool.gtmPlacements
     });
     const siteSizing = siteComponentDemands.map(componentDemands => calculateComponentServerCounts({
@@ -966,7 +1056,7 @@ function calculateReverse() {
     ...siteHostRequirements.map((count, index) => count ? (count - 1) * azCount + index + 1 : 0));
   let resourceState = getResourceState(serverCount, requiredServerCount, usableServerCount, environment);
   const serverPlan = buildServerPlan({
-    serverCount,
+    controlResources,serverCount,
     azCount,
     mode,
     environment,
@@ -998,7 +1088,7 @@ function calculateReverse() {
       assigned, missing: Math.max(0, required - assigned) };
   });
   if (centerQuotaAudit.some(site => site.missing)) resourceState = "不足";
-  const cnSameTenantHostViolations = getCnSameTenantHostViolations(serverPlan);
+  const cnSameTenantHostViolations = getCnSameTenantHostViolations(serverPlan,resourceReduction.maxTenantCnPerServer);
   const cnPlacementAudit = getCnPlacementAudit(serverPlan, tenantPlans, azCount);
   const dnTenantIsolationViolations = getDnTenantIsolationViolations(serverPlan, resourceReduction.dnTenantPlacement);
   const dnReplicaHostViolations = getDnReplicaHostViolations(serverPlan);
@@ -1070,7 +1160,7 @@ function calculateReverse() {
     requestedReplicas,
     requestedDistributedTenants,
     mode,
-    shape: "distributed",
+    shape,product,siteCapacityFactors,drCapacityRatio,controlResources,
     businessTenants,
     distributedTenants,
     cnPerAz,
@@ -1080,7 +1170,6 @@ function calculateReverse() {
     azCount,
     managementNodes,
     recommendedManagementNodes,
-    gtmPerPrimaryAz,
     totalCn,
     gtmBinding,
     gtmNodes,
@@ -1242,9 +1331,14 @@ function getDnReplicaAz(tenant, group, replica, config) {
   const policy = tenant.primaryStrategy || "balanced";
   if (!Object.hasOwn(dnPrimaryLabels, policy)) throw new PlanningInputError("租户主分布策略无效，请重新选择。");
   const production = Array.from({ length: config.azCount }, (_, index) => index).filter(index => !isDisasterSite(config.mode, index));
-  const primary = policy === "centerA" ? 0 : policy === "centerB" ? 1 : production[(group - 1) % production.length];
-  if (primary >= config.azCount) throw new PlanningInputError("当前只有一个机房，不能选择中心 B 作为主中心；请修改租户主分布策略。");
-  return (primary + replica - 1) % config.azCount;
+  const primary=GoldenDBLeaderBalance.choosePrimarySite(policy,production,group-1);
+  if (primary==null || primary>=config.azCount) throw new PlanningInputError("当前只有一个机房，不能选择中心 B 作为主中心；请修改租户主分布策略。");
+  // Reserve one data copy per available site before allocating extra copies.
+  // For 5 replicas in 3 centers this gives 2+2+1, independent of the primary site.
+  const alternateProduction=production.filter(az=>az!==primary);
+  const remote=Array.from({length:config.azCount},(_,az)=>az).filter(az=>!production.includes(az));
+  const firstCycle=[primary,...alternateProduction,...remote];
+  return firstCycle[(replica-1)%firstCycle.length];
 }
 
 function renderPrimarySelector(tenant, index, mode) {
@@ -1459,11 +1553,12 @@ function getDnTakeoverCapacity(data) {
     const effectiveHotspotFactor = Math.min(hotspotFactor, tenant.shardCount);
     const local=tenant.dnLocalWorkload;
     const hasGroupTps = Array.isArray(tenant.dnGroupTps);
+    const referenceTps=tenant.plannedDnTxnTps??tenant.plannedTxnTps;
     const target = local ? null : hasGroupTps ? Math.max(...tenant.dnGroupTps)
-      : tenant.plannedTxnTps/tenant.shardCount * effectiveHotspotFactor;
+      : referenceTps/tenant.shardCount * effectiveHotspotFactor;
     const targetDescription = local ? GoldenDBDnLocalWorkload.summary(local) : hasGroupTps
       ? `逐Group规划等效TPS ${tenant.dnGroupTps.map((value,i)=>`G${i+1}=${round(value)}`).join("、")}；最热Group ${round(target)}TPS。客户分摊假设，非实测；替代热点倍数，不再次乘增长；跨分片事务不能直接按此拆分`
-      : `完整规划 ${round(tenant.plannedTxnTps)}TPS / ${tenant.shardCount} Group × min(热点倍数 ${hotspotFactor}, Group数 ${tenant.shardCount}) = 最热Group ${round(target)}TPS（${hotspotFactor===1?"均匀负载假设":"客户热点压力假设，非实测"}，不超过租户总TPS；仅用于校验，不自动扩容）`;
+      : `完整规划 ${round(referenceTps)}TPS / ${tenant.shardCount} Group × min(热点倍数 ${hotspotFactor}, Group数 ${tenant.shardCount}) = 最热Group ${round(target)}TPS（${hotspotFactor===1?"均匀负载假设":"客户热点压力假设，非实测"}，不超过租户总TPS；仅用于校验，不自动扩容）`;
     const dataSkewFactor = workloadNumber(tenant.dnDataSkewFactor ?? 1, "DN 数据倾斜倍数", 1);
     const effectiveDataSkewFactor = Math.min(dataSkewFactor, tenant.shardCount);
     const averageDataTb = tenant.futureDataTb/tenant.shardCount;
@@ -1474,14 +1569,17 @@ function getDnTakeoverCapacity(data) {
     const capacityLabel = storageEnough ? "容量水位算式满足" : "超过容量水位";
     const dataDescription = hasGroupData
       ? `逐Group规划数据 ${tenant.dnGroupDataTb.map((value,i)=>`G${i+1}=${round(value)}TB`).join("、")}；最大分片 ${round(dataTb)}/${data.maxShardTb}TB（${capacityLabel}）；各副本按对应Group容量计入服务器磁盘，忽略数据倾斜倍数。客户录入量非实测认证，RAID/日志/临时空间仍待复核`
-      : `规划数据 ${round(tenant.futureDataTb)}TB / ${tenant.shardCount} Group = 平均 ${round(averageDataTb)}TB，× min(数据倾斜倍数 ${dataSkewFactor}, Group数 ${tenant.shardCount}) = 最大分片 ${round(dataTb)}/${data.maxShardTb}TB（${dataSkewFactor===1?"均匀容量假设":"客户数据倾斜假设，非实测"}，${capacityLabel}）；仅校验单分片，整机磁盘仍按原均匀模型，实际逐Group磁盘分布未验证`;
+      : `规划数据 ${round(tenant.futureDataTb)}TB / ${tenant.shardCount} Group = 平均 ${round(averageDataTb)}TB，× min(数据倾斜倍数 ${dataSkewFactor}, Group数 ${tenant.shardCount}) = 最大分片 ${round(dataTb)}/${data.maxShardTb}TB（${dataSkewFactor===1?"均匀容量假设":"客户数据倾斜假设，非实测"}，${capacityLabel}）；未填逐 Group 数据时以 G1 为热点候选，其余组分摊剩余容量，按该布局核算所有副本；生产需用实际逐组数据替换`;
     const memoryEnough = !local && tenant.dnMemoryGb>=requiredMemory;
     // Effective reference TPS already includes the configured calibration watermark.
     const perReplicaTps = memoryEnough ? data.dnReferenceTps*ratio : null;
-    const performanceEnough = perReplicaTps===null ? null : perReplicaTps>=target;
+    const qpsAverage=data.dualSizing&&Number.isFinite(tenant.plannedDnQps)?tenant.plannedDnQps/tenant.shardCount:null;
+    const qpsLimit=data.dualSizing&&memoryEnough?data.dnSafeQps*ratio:null;
+    const qpsInsufficient=qpsLimit!=null&&qpsAverage!=null&&qpsAverage>qpsLimit;
+    const performanceEnough = perReplicaTps===null ? null : perReplicaTps>=target&&!qpsInsufficient;
     const physicalGaps = coverage.filter(row=>row.tenant===key&&row.error).length;
     const error = !storageEnough || performanceEnough===false || physicalGaps>0;
-    const status = error ? "必要条件不足" : local ? "本地负载已录入，性能未评估" : !memoryEnough ? "性能未评估" : "容量算式满足，接管未验证";
+    const status = error ? "必要条件不足" : data.dualSizing ? "实际逐组 QPS 与接管未评估" : local ? "本地负载已录入，性能未评估" : !memoryEnough ? "性能未评估" : "容量算式满足，接管未验证";
     return {tenant:key,evaluated:memoryEnough,error,status,target,dataTb,requiredMemory,perReplicaTps,hotspotFactor,effectiveHotspotFactor,
       performanceEnough,storageEnough,physicalGaps,averageDataTb,dataSkewFactor,effectiveDataSkewFactor,
       text:`${name} DN 单副本接管容量：${status}。${targetDescription}；单DN ${tenant.dnCores}C/${tenant.dnMemoryGb}GB，${local?"本地工作量不套用旧TPS标定，不推算接管CPU或吞吐":memoryEnough?`有效标定 ${data.dnReferenceTps}TPS × min(1, ${tenant.dnCores}/${data.dnReferenceCores}) = ${round(perReplicaTps)}TPS，不再次扣减水位、不向上外推`:`内存低于按标定比例需要的 ${round(requiredMemory)}GB，性能不推算`}；${dataDescription}；物理副本覆盖错误场景 ${physicalGaps} 项。${scope}`};
@@ -1587,25 +1685,21 @@ function buildBusinessSiteDemands(config) {
   gtmPlacements.forEach((placement) => {
     const demand = sites[placement.azIndex].gtm;
     demand.instances += 1;
-    demand.cpuCores += 4;
-    demand.memoryGb += 8;
+    demand.cpuCores += controlDemand(config,"gtm").cpu;
+    demand.memoryGb += controlDemand(config,"gtm").memory;
   });
   for (let index = 0; index < config.managementNodes; index += 1) {
     const demand = sites[index % config.azCount].management;
     demand.instances += 1;
-    demand.cpuCores += 4;
-    demand.memoryGb += 8;
+    demand.cpuCores += controlDemand(config,"management").cpu;
+    demand.memoryGb += controlDemand(config,"management").memory;
   }
 
   sites.forEach((site) => {
     const localCnByTenant = config.tenantPlans.map((tenant) => tenant.cnByAz[site.azIndex] || 0);
-    if (config.environment === "production") {
-      site.cn.isolationFloor = config.resourceReduction.cnTenantPlacement === "isolated"
-        ? localCnByTenant.reduce((sum, count) => sum + count, 0)
-        : Math.max(0, ...localCnByTenant);
-    } else {
+    {
       const limit = Math.min(config.componentSpecs.cn.maxInstances, config.resourceReduction.maxTenantCnPerServer);
-      const floors = localCnByTenant.map(count => Math.ceil(count / Math.max(1, limit)));
+      const floors = localCnByTenant.map(count=>getCnSiteHostFloor(count,limit,config.environment==="production"));
       site.cn.isolationFloor = config.resourceReduction.cnTenantPlacement === "isolated"
         ? floors.reduce((sum, count) => sum + count, 0) : Math.max(0, ...floors);
     }
@@ -1686,7 +1780,7 @@ function buildReversePoolDemands(pool, config) {
     config.azCount,
     config.maxCnPerServer,
     config.resourceReduction.cnTenantPlacement,
-    config.environment
+    config.environment,config.resourceReduction.maxTenantCnPerServer
   );
   const dnFloors = getDnPlacementFloors(
     tenantPlans,
@@ -1710,15 +1804,15 @@ function buildReversePoolDemands(pool, config) {
     },
     gtm: {
       instances: pool.gtmPlacements.length,
-      cpuCores: pool.gtmPlacements.length * 4,
-      memoryGb: pool.gtmPlacements.length * 8,
+      cpuCores: pool.gtmPlacements.length * controlDemand(config,"gtm").cpu,
+      memoryGb: pool.gtmPlacements.length * controlDemand(config,"gtm").memory,
       diskTb: 0,
       antiAffinityFloor: getGtmAntiAffinityFloor(pool.gtmPlacements, config.resourceReduction.allowGtmGroupColocation)
     },
     management: {
       instances: pool.managementNodes,
-      cpuCores: pool.managementNodes * 4,
-      memoryGb: pool.managementNodes * 8,
+      cpuCores: pool.managementNodes * controlDemand(config,"management").cpu,
+      memoryGb: pool.managementNodes * controlDemand(config,"management").memory,
       diskTb: 0,
       antiAffinityFloor: pool.managementNodes
     }
@@ -1776,7 +1870,7 @@ function buildBusinessServerSizing(config) {
     config.azCount,
     maxCnPerServer,
     config.resourceReduction.cnTenantPlacement,
-    config.environment
+    config.environment,config.resourceReduction.maxTenantCnPerServer
   );
   const componentDemands = {
     cn: {
@@ -1795,14 +1889,14 @@ function buildBusinessServerSizing(config) {
     },
     gtm: {
       instances: config.gtmNodes,
-      cpuCores: config.gtmNodes * 4,
-      memoryGb: config.gtmNodes * 8,
+      cpuCores: config.gtmNodes * controlDemand(config,"gtm").cpu,
+      memoryGb: config.gtmNodes * controlDemand(config,"gtm").memory,
       diskTb: 0,
       antiAffinityFloor: config.resourceReduction.allowGtmGroupColocation && config.gtmBinding.groupCount
         ? Math.ceil(config.gtmNodes / config.gtmBinding.groupCount)
         : config.gtmNodes
     },
-    management: { instances: config.managementNodes, cpuCores: config.managementNodes * 4, memoryGb: config.managementNodes * 8, diskTb: 0 }
+    management: { instances: config.managementNodes, cpuCores: config.managementNodes * controlDemand(config,"management").cpu, memoryGb: config.managementNodes * controlDemand(config,"management").memory, diskTb: 0 }
   };
   const layoutResolution = resolveBusinessComponentLayout(
     config.requestedComponentLayout,
@@ -1848,7 +1942,7 @@ function buildBusinessServerSizing(config) {
   );
   componentSizing.poolSizings = poolSizings;
   const serverPlan = buildBusinessPhysicalServerPlan({
-    azCount: config.azCount,
+    controlResources:config.controlResources,azCount: config.azCount,
     mode: config.mode,
     environment: config.environment,
     componentLayout: componentSizing.effectiveLayout,
@@ -1871,7 +1965,7 @@ function buildBusinessServerSizing(config) {
     dnTenantPlacement: config.resourceReduction.dnTenantPlacement
   });
   const cnTenantIsolationViolations = getCnTenantIsolationViolations(serverPlan, config.resourceReduction.cnTenantPlacement);
-  const cnSameTenantHostViolations = getCnSameTenantHostViolations(serverPlan);
+  const cnSameTenantHostViolations = getCnSameTenantHostViolations(serverPlan,config.resourceReduction.maxTenantCnPerServer);
   const cnPlacementAudit = getCnPlacementAudit(serverPlan, config.tenantPlans, config.azCount);
   const dnTenantIsolationViolations = getDnTenantIsolationViolations(serverPlan, config.resourceReduction.dnTenantPlacement);
   const dnReplicaHostViolations = getDnReplicaHostViolations(serverPlan);
@@ -2561,7 +2655,12 @@ function getDnGroupDataTb(tenant, group) {
       || !Array.from(values).every(value=>Number.isFinite(value)&&value>=0)) return NaN;
     return values[group-1];
   }
-  return tenant.futureDataTb / Math.max(1,tenant.shardCount);
+  const n=Math.max(1,tenant.shardCount);
+  const average=tenant.futureDataTb/n;
+  const factor=Math.min(tenant.dnDataSkewFactor??1,n);
+  if(n===1||factor===1)return average;
+  const hot=average*factor;
+  return group===1?hot:Math.max(0,tenant.futureDataTb-hot)/(n-1);
 }
 
 function getRoleResourceDemand(role, tenantPlans, config = null) {
@@ -2591,9 +2690,9 @@ function getRoleResourceDemand(role, tenantPlans, config = null) {
     return { cpu: tenant.dnCores, memory: tenant.dnMemoryGb, disk, diskUnknown: tenant.storageDemandKnown === false };
   }
   if (isGtmRole(role)) return config && getGtmRolePlacements(config).some(item => item.label === role)
-    ? { cpu: 4, memory: 8, disk: 0 } : unknown;
+    ? {...controlDemand(config,"gtm"),disk:0} : unknown;
   if (role === "管理节点") return Number.isSafeInteger(config?.managementNodes) && config.managementNodes > 0
-    ? { cpu: 4, memory: 8, disk: 0 } : unknown;
+    ? {...controlDemand(config,"management"),disk:0} : unknown;
   return unknown;
 }
 
@@ -2601,6 +2700,8 @@ function withinResourceBudget(used, budget) {
   if (![used,budget].every(value=>Number.isFinite(value)&&value>=0)) return false;
   return used <= budget || used-budget <= 8*Number.EPSILON*Math.max(used,budget);
 }
+
+function resourceUsagePercent(used, capacity){return capacity>0?Math.round(used/capacity*1000)/10:used===0?0:"无可用容量";}
 
 function getServerResourceAudit(server, config, extraDemand = null) {
   if (!server.spec) return null;
@@ -2643,6 +2744,9 @@ function getServerResourceAudit(server, config, extraDemand = null) {
     used,
     usable,
     diskDemandUnknown,
+    controlResourceUnknown:server.roles.some(r=>isGtmRole(r)?!controlDemand(config,"gtm").declared:r==="管理节点"&&!controlDemand(config,"management").declared),
+    physicalPercent:{cpu:resourceUsagePercent(used.cpu,server.spec.cores),memory:resourceUsagePercent(used.memory,server.spec.memoryGb),disk:resourceUsagePercent(used.disk,getDiskCapacity(server.spec,config.reserveRatio).rawTb??server.spec.diskTb)},
+    usablePercent:Object.fromEntries(Object.keys(used).map(k=>[k,resourceUsagePercent(used[k],usable[k])])),
     cpuPercent: Math.round((used.cpu / server.spec.cores) * 100),
     memoryPercent: Math.round((used.memory / server.spec.memoryGb) * 100),
     diskPercent: Math.round((used.disk / getDiskCapacity(server.spec,config.reserveRatio).dataTb) * 100),
@@ -2708,6 +2812,7 @@ function getServerAuditStatus(server) {
   if (audit.issues?.length) return state("未通过",audit.issues.join("；"),"blocking");
   if (audit.withinWatermark === false) return state("未通过","资源水位未通过，请核对单机容量及组件需求","blocking");
   if (audit.withinWatermark !== true || !metricsKnown) return state("未评估","资源审计或水位数值不完整，不能确认部署通过","blocking");
+  if(audit.controlResourceUnknown)return state("未评估","GTM 或管理实例配额及来源未齐；当前资源仅用于占位诊断，不能确认水位。");
   if (audit.diskDemandUnknown) return state("部分未评估","已录入资源水位未超限，但存在未提供数据需求的DN，不能确认完整磁盘承载");
   return state("通过","资源水位算式通过，非性能或高可用认证","pass");
 }
@@ -2828,10 +2933,7 @@ function placeTenantCnRolesByPool(servers, config) {
         .filter((server) => server.cnCount < config.maxCnPerServer
           && server.roles.filter(role => parseCnTenant(role) === getTenantKey(tenant)).length < (config.maxTenantCnPerServer || config.maxCnPerServer)
           && canPlaceRoleWithinWatermark(server, roleName, config));
-      const antiAffinityCandidates = capacityCandidates
-        .filter((server) => config.environment !== "production"
-          || !server.roles.some((role) => parseCnTenant(role) === getTenantKey(tenant)));
-      const policyCandidates = antiAffinityCandidates
+      const policyCandidates = capacityCandidates
         .filter((server) => config.cnTenantPlacement === "shared"
           || getServerCnTenants(server).every((name) => name === getTenantKey(tenant)))
         .sort(comparePlacement);
@@ -2851,7 +2953,7 @@ function getCnTenantIsolationViolations(serverPlan, cnTenantPlacement) {
     .filter((item) => item.tenants.length > 1);
 }
 
-function getCnSameTenantHostViolations(serverPlan) {
+function getCnSameTenantHostViolations(serverPlan,limit=1) {
   const violations = [];
   serverPlan.forEach((server) => {
     const counts = new Map();
@@ -2859,7 +2961,7 @@ function getCnSameTenantHostViolations(serverPlan) {
       counts.set(tenant, (counts.get(tenant) || 0) + 1);
     });
     counts.forEach((count, tenant) => {
-      if (count > 1) violations.push({ serverId: server.id, tenant, count });
+      if (count > limit) violations.push({ serverId: server.id, tenant, count });
     });
   });
   return violations;
@@ -3657,12 +3759,17 @@ function getReverseScoreSummary(data) {
   const weightText=data.goal==="balanced"?"三项各1/3":"计算数量/副本共宿/库存余量权重 "+weights.map(w=>`${w*100}%`).join(" / ");
   const redlineCount=getResourceReductionRedlines(data).length;
   const status=redlineCount?"仅供诊断":"仅供偏好比较";
+  if(redlineCount){
+    const label=`部署红线 ${redlineCount} 项`;
+    return {weights,weightText,redlineCount,blocked:true,status,label,text:`${label}；请先修正，当前不显示参考分。`};
+  }
   const label=`启发式参考分 ${data.scores.weighted}/100 · 部署红线 ${redlineCount} 项 · ${status}`;
   return {weights,weightText,redlineCount,blocked:redlineCount>0,status,label,
     text:`${label}；${weightText}。评分偏好只改变加权显示，不自动调整数量、规格或落位，也未搜索全局最优。计算数量项 ${data.scores.performance}、副本/共宿项 ${data.scores.availability}、库存余量项 ${data.scores.capacity}；不是实测TPS、可用率或容量认证，不能抵销红线，未触发红线也不代表生产已验证。`};
 }
 
 function getReverseScoreFormula(data) {
+  if(getResourceReductionRedlines(data).length)return "存在部署红线，暂不展示评分计算。";
   const base=data.serverPlan.some(s=>s.dnCount>1&&data.environment==="production")?72:88;
   const pPenalty=data.resourceState==="不足"?30:0,aPenalty=data.allowColocation&&data.environment==="production"?18:0,cPenalty=data.resourceState==="临界"?12:0;
   return `旧启发式计算式（保留原数值）：P=截断0..100(ROUND(65+${data.cnPerAz}×6+${data.shardCount}×2-${pPenalty}))=${data.scores.performance}；A=截断0..100(ROUND(${base}+最大副本${data.replicasPerShard}×4-${aPenalty}))=${data.scores.availability}；C=截断0..100(ROUND(80+MIN(12,${data.serverCount}-${data.requiredServerCount})×2-${cPenalty}))=${data.scores.capacity}；按评分偏好加权后ROUND=${data.scores.weighted}。这些数量规则不验证实际性能、选主或恢复能力。`;
@@ -3821,7 +3928,9 @@ function getBusinessGtmNodes(shape, mode, binding, environment) {
 
 function buildBusinessTenantPlans(data) {
   ensureTenantIdentities(data.specs);
-  ["sqlPerTxn", "cnSingleNodeTps", "growthPower", "transactionGrowthPower", "maxShardTb", "safeShardTps"].forEach((key) => {
+  const hasSingle = data.specs.some(spec=>spec.workloadMode!=="split");
+  const loadKeys = data.dualSizing ? hasSingle ? ["cnCoreSafeQps","dnSafeQps"] : [] : ["sqlPerTxn"];
+  [...loadKeys, "cnSingleNodeTps", "growthPower", "transactionGrowthPower", "maxShardTb", "safeShardTps"].forEach((key) => {
     const error = numericInputError(data[key], key, { min: Number.MIN_VALUE });
     if (error) throw new PlanningInputError(error);
   });
@@ -3830,18 +3939,31 @@ function buildBusinessTenantPlans(data) {
     const deploymentStrategy = getTenantDeploymentStrategy(spec, index);
     const isDistributed = data.shape === "distributed" && spec.type === "distributed";
     const qps = Math.max(1, Number(spec.qps) || 1);
-    const dataTb = Math.max(0.1, Number(spec.dataTb) || 0.1);
+    const tableDataTb = Math.max(0.1,Number(spec.dataTb)||0.1);
+    const indexRatio=workloadNumber(spec.dnIndexPercent==null||spec.dnIndexPercent===""?0:spec.dnIndexPercent,"索引占表数据百分比",0)/100;
+    const logDataTb=workloadNumber(spec.dnTenantLogTb==null||spec.dnTenantLogTb===""?0:spec.dnTenantLogTb,"随副本部署的日志容量 TB",0);
+    const backupDataTb=workloadNumber(spec.dnExternalBackupTb==null||spec.dnExternalBackupTb===""?0:spec.dnExternalBackupTb,"独立备份池净容量 TB",0);
+    const dataTb=tableDataTb*(1+indexRatio)+logDataTb;
+    const capacityInputs={tableDataTb,indexRatio,logDataTb,backupDataTb};
     const configuredMinShards = Math.max(1, Math.floor(Number(spec.minShards) || 1));
     const futureDataTb = dataTb * data.growthPower;
-    const businessTxnTps = qps / data.sqlPerTxn;
+    const businessTxnTps = data.dualSizing?Number(spec.transactionTps):qps/data.sqlPerTxn;
+    const singleDual = data.dualSizing && spec.workloadMode !== "split";
+    const plannedQps = singleDual ? qps * data.transactionGrowthPower : null;
+    const plannedDnQps = singleDual ? Number(spec.dnLocalQps) * data.transactionGrowthPower : null;
+    const plannedDnTxnTps = singleDual ? Number(spec.dnLocalTxnTps) * data.transactionGrowthPower : null;
     const plannedTxnTps = businessTxnTps * data.transactionGrowthPower;
-    const cnRaw = Math.ceil(plannedTxnTps / data.cnSingleNodeTps);
+    const cnCountByTps=Math.ceil(plannedTxnTps/data.cnSingleNodeTps);
+    const cnCountByQps = singleDual ? Math.ceil(plannedQps / (data.cnCoreSafeQps * data.cpuCores)) : null;
+    const cnRaw = Math.max(cnCountByTps,cnCountByQps??0);
     const recommendedCnPerAz = maybeEven(Math.max(2, cnRaw), data.forceEven);
     const cnPerAz = spec.cnPerAzManual && spec.workloadMode !== "split"
       ? Math.max(1, Math.floor(Number(spec.cnPerAz) || 1))
       : recommendedCnPerAz;
     const shardByCapacity = Math.ceil(futureDataTb / data.maxShardTb);
-    const shardByTps = Math.ceil(plannedTxnTps / data.safeShardTps);
+    const dnCountByTps=Math.ceil((plannedDnTxnTps??plannedTxnTps)/data.safeShardTps);
+    const dnCountByQps = singleDual ? Math.ceil(plannedDnQps / data.dnSafeQps) : null;
+    const shardByTps=Math.max(dnCountByTps,dnCountByQps??0);
     const recommendedShardCount = isDistributed
       ? maybeEven(Math.max(1, shardByCapacity, shardByTps), data.forceEven)
       : 1;
@@ -3853,17 +3975,17 @@ function buildBusinessTenantPlans(data) {
     const recommendedReplicas = getReplicaCount(data.mode, isDistributed ? "distributed" : "centralized", data.environment);
     const replicasPerShard = requestedReplicas;
     const dnInstances = shardCount * replicasPerShard;
-    const cnByAz = data.siteCapacityFactors.map((factor) => Math.max(1, Math.ceil(cnPerAz * factor)));
+    const cnByAz = getCnCountsBySite(cnPerAz,data.siteCapacityFactors);
     const totalTenantCn = cnByAz.reduce((sum, count) => sum + count, 0);
     const cnSpec = recommendCnNodeSpec({
-      tenantTxnTps: plannedTxnTps,
+      tenantTxnTps: plannedTxnTps,tenantQps:plannedQps,coreSafeQps:data.cnCoreSafeQps,
       cnPerAz,
       singleCoreTps: data.singleCoreTps,
       maxCores: data.cpuCores,
       cpuLimit: data.cpuLimit
     });
     const dnSpec = recommendDnNodeSpec({
-      tenantTxnTps: plannedTxnTps,
+      tenantTxnTps: plannedDnTxnTps??plannedTxnTps,
       futureDataTb,
       shardCount,
       safeShardTps: data.safeShardTps,
@@ -3883,7 +4005,7 @@ function buildBusinessTenantPlans(data) {
       isDistributed,
       type: isDistributed ? "分布式租户" : "集中式/单分片租户",
       qps,
-      dataTb,
+      dataTb,capacityInputs,containerReferenceGroups:Math.ceil(futureDataTb/0.5),
       futureDataTb,
       minShards,
       businessTxnTps,
@@ -3895,7 +4017,8 @@ function buildBusinessTenantPlans(data) {
       cnPerAz,
       cnByAz,
       cnManual: Boolean(spec.cnPerAzManual),
-      cnBelowMinimum: cnPerAz < 2 || cnSpec.safeTps * cnPerAz < plannedTxnTps,
+      cnBelowMinimum: cnPerAz < 2 || cnSpec.safeTps * cnPerAz < plannedTxnTps || (data.dualSizing&&cnSpec.cores*data.cnCoreSafeQps*cnPerAz<plannedQps),
+      ...(singleDual?{cnCountByTps,cnCountByQps,dnCountByTps,dnCountByQps,cnTargetQps:plannedQps,cnSafeQpsPerNode:cnSpec.cores*data.cnCoreSafeQps,plannedDnQps,plannedDnTxnTps}:{}),
       cnSafeTpsPerNode: cnSpec.safeTps,
       cnSafeTpsPerAz: cnSpec.safeTps * cnPerAz,
       cnTargetTps: plannedTxnTps,
@@ -3932,7 +4055,17 @@ function buildBusinessTenantPlans(data) {
       gtmGroupText: "待绑定"
     };
     const finalPlan = hasWorkloadSettings(spec) ? applyWorkloadSettings(plan, spec, data) : plan;
+    if(singleDual){
+      const cn=finalPlan.cnWorkloads?.[0]?.cores??finalPlan.cnCores;
+      finalPlan.cnSafeQpsPerNode=cn*data.cnCoreSafeQps;
+      finalPlan.cnBelowMinimum ||= finalPlan.cnSafeQpsPerNode*finalPlan.cnPerAz<plannedQps;
+    }
     const groupData = withInputTargets([tenantFieldTarget(spec,'dnGroupDataInput')],()=>parseDnGroupData(spec.dnGroupDataInput, finalPlan));
+    if(!groupData&&finalPlan.dnDataSkewFactor>1){
+      finalPlan.dnPerShardTb=getDnGroupDataTb(finalPlan,1);
+      finalPlan.shardBelowMinimum ||= finalPlan.dnPerShardTb>data.maxShardTb;
+      finalPlan.dnSpecFormula+=` 倾斜候选 G1 每副本 ${round(finalPlan.dnPerShardTb)}TB；其余 Group 分摊剩余容量。生产须替换为实测逐组容量。`;
+    }
     if (groupData) {
       finalPlan.dnGroupDataTb = groupData;
       finalPlan.dnPerShardTb = Math.max(...groupData);
@@ -3955,7 +4088,7 @@ function buildBusinessTenantPlans(data) {
         finalPlan.dnSpecReason='DN规格/台数只保留旧初算或手动资源配额，尚未按本地工作量求解；不得作为当前业务性能建议。分片增多须重映射，不保证解除单键热点。';
       });
     } else {
-      const groupTps = withInputTargets([tenantFieldTarget(spec,'dnGroupTpsInput')],()=>parseDnGroupTps(spec.dnGroupTpsInput, finalPlan));
+      const groupTps = withInputTargets([tenantFieldTarget(spec,'dnGroupTpsInput')],()=>parseDnGroupTps(spec.dnGroupTpsInput, {...finalPlan,plannedTxnTps:finalPlan.plannedDnTxnTps??finalPlan.plannedTxnTps}));
       if (groupTps) finalPlan.dnGroupTps = groupTps;
     }
     return finalPlan;
@@ -4000,7 +4133,8 @@ function buildReverseTenantPlans(data) {
     const cnMemoryGb = Math.max(1, Number(spec.cnMemoryGb) || 16);
     const dnCores = Math.max(1, Number(spec.dnCores) || 16);
     const dnMemoryGb = Math.max(1, Number(spec.dnMemoryGb) || 64);
-    const totalTenantCn = cnPerAz * data.azCount;
+    const cnByAz=getCnCountsBySite(cnPerAz,data.siteCapacityFactors??Array(data.azCount).fill(1));
+    const totalTenantCn = cnByAz.reduce((sum,count)=>sum+count,0);
     const demandMode = spec.storageDemandMode ?? "unknown";
     if (!["unknown", "explicit"].includes(demandMode)) throw new PlanningInputError("反推数据需求口径无效");
     const storageDemandKnown = demandMode === "explicit";
@@ -4019,6 +4153,7 @@ function buildReverseTenantPlans(data) {
       isDistributed,
       type: isDistributed ? "分布式租户" : "集中式/单分片租户",
       qps: 0,
+      cnByAz,
       ...time,
       storageDemandKnown,
       dnGroupDataTb,
@@ -4065,32 +4200,50 @@ function workloadNumber(value, label, min = 0, integer = false, max = Number.MAX
   return Number(value);
 }
 
-function readBatchWindowParameters(spec) {
+function readBatchWindowParameters(spec, windowKey = "batchWindow") {
   const efficiency = workloadField(spec, 'batchEfficiency', "跑批并行效率", Number.MIN_VALUE, false, 1);
   const lost = workloadField(spec, 'batchLostCn', "跑批不可用CN数", 0, true, 2000);
   const pauseSeconds = workloadField(spec, 'batchPauseMinutes', "跑批停顿分钟", 0) * 60;
   const retryRatio = workloadField(spec, 'batchRetryRatio', "跑批额外重试工作量比例", 0);
-  const windowSeconds = workloadField(spec, 'batchWindow', "跑批总窗口小时", Number.MIN_VALUE) * 3600;
+  const windowSeconds = workloadField(spec, windowKey, "跑批总窗口小时", Number.MIN_VALUE) * 3600;
   if (![pauseSeconds,windowSeconds].every(Number.isFinite)) throw new PlanningInputError("跑批窗口计算超出有效数值范围");
   return {efficiency,lost,pauseSeconds,retryRatio,windowSeconds};
 }
 
-function assessBatchWindow(batch, spec) {
-  const {efficiency,lost,pauseSeconds,retryRatio,windowSeconds} = readBatchWindowParameters(spec);
-  const work = batch.target * windowSeconds * (1 + retryRatio);
+function getDualBatchBasis(spec) {
+  const basis = spec.batchDualBasis ?? (["work","sqlWindow"].includes(spec.batchRateMode) ? "volume" : "peak");
+  if (!["peak","volume"].includes(basis)) throw new PlanningInputError("跑批双维口径无效", [tenantFieldTarget(spec,"batchDualBasis")]);
+  return basis;
+}
+
+function batchWindowEstimate(work, perNode, remaining, pauseSeconds, workQps, perNodeQps) {
+  if (remaining <= 0) return null;
+  const duration = work / (remaining * perNode);
+  const sqlDuration = workQps == null ? 0 : workQps / (remaining * perNodeQps);
+  return Math.max(duration, sqlDuration) + pauseSeconds;
+}
+
+function assessBatchWindow(batch, spec, dualTotals) {
+  const {efficiency,lost,pauseSeconds,retryRatio,windowSeconds} = readBatchWindowParameters(spec, dualTotals ? "batchDualWindow" : "batchWindow");
+  const work = (dualTotals?.transactions ?? batch.target * windowSeconds) * (1 + retryRatio);
+  const workQps = dualTotals ? dualTotals.sql * (1 + retryRatio) : null;
+  const perNodeQps = dualTotals ? batch.safeQpsPerNode * efficiency : null;
   if (![work, pauseSeconds, windowSeconds].every(Number.isFinite)) throw new PlanningInputError("跑批窗口计算超出有效数值范围");
   const perNode = batch.cores * batch.k * batch.water * efficiency;
   const remaining = Math.max(0, batch.count - lost);
   const availableSeconds = Math.max(0, windowSeconds - pauseSeconds);
   const throughput = remaining * perNode;
-  const seconds = throughput > 0 ? work / throughput + pauseSeconds : null;
-  const requiredCount = availableSeconds > 0 ? Math.ceil(work / availableSeconds / perNode) + lost : null;
-  if (!(perNode > 0) || !Number.isFinite(throughput) || (seconds !== null && !Number.isFinite(seconds))
+  const seconds = batchWindowEstimate(work, perNode, remaining, pauseSeconds, workQps, perNodeQps);
+  const requiredCount = availableSeconds > 0
+    ? Math.max(Math.ceil(work / availableSeconds / perNode), workQps == null ? 0 : Math.ceil(workQps / availableSeconds / perNodeQps)) + lost
+    : null;
+  if (!(perNode > 0) || (dualTotals && (!Number.isFinite(workQps) || !(perNodeQps > 0))) || !Number.isFinite(throughput) || (seconds !== null && !Number.isFinite(seconds))
     || (requiredCount !== null && !Number.isSafeInteger(requiredCount))) throw new PlanningInputError("跑批窗口估算超出有效数值范围，请复核效率、窗口和工作量");
   const withinWindow = seconds !== null && seconds <= windowSeconds;
-  const sizingNote = batch.windowSizing ? `N+1推荐已纳入窗口反算，预留 ${batch.sizingReserve} CN；手动数量仍保留` : "不自动改变规划数量";
+  const sizingNote = batch.windowSizing ? `推荐已纳入窗口反算，预留 ${batch.sizingReserve} CN；手动数量仍保留` : "不自动改变规划数量";
   return {efficiency, lost, pauseSeconds, retryRatio, windowSeconds, work, throughput, seconds, requiredCount, withinWindow,
-    reason:`跑批窗口校验（每生产AZ，当前规格固定）：${batch.count} CN，整个窗口持续不可用 ${lost} CN；并行效率 ${efficiency}，额外重试工作量 ${round(retryRatio * 100)}%，停顿 ${round(pauseSeconds / 60)} 分钟。剩余吞吐 ${round(throughput)} ${batch.unit}，估计完成 ${seconds === null ? "无法完成（无剩余吞吐）" : `${round(seconds / 3600)}小时`} / 窗口 ${round(windowSeconds / 3600)}小时；按此假设所需CN ${requiredCount === null ? "无法估计（无可用窗口）" : requiredCount} 个，${sizingNote}。${withinWindow ? "仅此窗口算式满足" : "窗口不足"}；线性工程估算不代表实测，效率不得重复包含标定已计入的同类折减，任务依赖及共享DN/GTM另需验证。`};
+    ...(dualTotals ? {workQps, perNodeQps, nominalTransactions:dualTotals.transactions, nominalSql:dualTotals.sql} : {}),
+    reason:`跑批窗口校验（每生产AZ，当前规格固定）：${batch.count} CN，整个窗口持续不可用 ${lost} CN；并行效率 ${efficiency}，额外重试工作量 ${round(retryRatio * 100)}%，停顿 ${round(pauseSeconds / 60)} 分钟。剩余吞吐 ${round(throughput)} ${batch.unit}，估计完成 ${seconds === null ? "无法完成（无剩余吞吐）" : `${round(seconds / 3600)}小时`} / 窗口 ${round(windowSeconds / 3600)}小时；按此假设所需CN ${requiredCount === null ? "无法估计（无可用窗口）" : requiredCount} 个，${sizingNote}。${withinWindow ? "仅此窗口算式满足" : "窗口不足"}。${dualTotals ? ` 按 ${round(work)} 次事务及 ${round(workQps)} 次 SQL 分别求时长，取较长值，停顿只计一次。` : ""}线性工程估算需复测，效率不得重复计入同类折减，任务依赖及共享DN/GTM另需验证。`};
 }
 
 function applyWorkloadSettings(plan, spec, data) {
@@ -4099,7 +4252,8 @@ function applyWorkloadSettings(plan, spec, data) {
   const failurePolicy = spec.cnFailurePolicy ?? "audit";
   if (!["audit", "required", "normal"].includes(failurePolicy)) throw new PlanningInputError("CN故障规划策略无效");
   const issues = [];
-  const makeCn = (key, target, unit, k, water, growth, manual, cores, memory, count) => {
+  const splitDual = split && data.dualSizing;
+  const makeCn = (key, target, unit, k, water, growth, manual, cores, memory, count, dual) => {
     const label = key === "batch" ? "跑批" : split ? "在线" : "业务";
     const basis = split ? (spec[`${key}BenchmarkMode`] ?? "perCore") : "perCore";
     if (!["perCore", "instance"].includes(basis)) throw new PlanningInputError(`${label}标定输入方式无效`);
@@ -4114,44 +4268,89 @@ function applyWorkloadSettings(plan, spec, data) {
     const calibrationMode = split ? (spec[`${key}CalibrationMode`] ?? "raw") : "raw";
     if (!["raw", "safe"].includes(calibrationMode)) throw new PlanningInputError(`${label}标定口径无效`);
     water = calibrationMode === "safe" ? 1 : withInputTargets(split?[tenantFieldTarget(spec,`${key}CpuLimit`)]:[{id:'cpuLimit'}],()=>workloadNumber(water, `${label}CPU水位`, 0.01, false, 1));
-    target *= growth;
+    target = splitDual ? workloadNumber(target * growth, `${label}目标期 TPS`, Number.MIN_VALUE) : target * growth;
     const planningCores = manual ? workloadField(spec,key==='batch'?'batchCores':'cnCores',`${label}CN物理核`,1,true,2000) : data.cpuCores;
     let reserve = failurePolicy === "required" && data.environment === "production" ? 1 : 0;
+    const targetQps = dual ? workloadNumber(dual.qps * growth, `${label}目标期 QPS`, Number.MIN_VALUE)
+      : key === "online" && data.dualSizing ? plan.cnTargetQps : null;
+    const qpsPerCore = splitDual ? workloadField(spec, basis === "instance" ? `${key}BenchmarkQps` : `${key}CoreQps`,
+      `${label}SQL QPS 标定`, Number.MIN_VALUE) / (benchmarkCores ?? 1) * water : data.cnCoreSafeQps;
     let sizingTarget = target;
-    const windowSizing = key === "batch" && reserve > 0 && spec.batchWindowCheck === true && ["work","sqlWindow"].includes(spec.batchRateMode);
+    let sizingTargetQps = targetQps;
+    const windowSizing = Boolean(dual?.window) ||
+      (key === "batch" && reserve > 0 && spec.batchWindowCheck === true && ["work","sqlWindow"].includes(spec.batchRateMode));
     if (windowSizing) {
-      const a = readBatchWindowParameters(spec.batchRateMode === "sqlWindow" ? {...spec,batchWindow:spec.batchSqlWindow} : spec);
+      const a = readBatchWindowParameters(dual?.window ? spec
+        : spec.batchRateMode === "sqlWindow" ? {...spec,batchWindow:spec.batchSqlWindow} : spec,
+        dual?.window ? "batchDualWindow" : "batchWindow");
       const available = a.windowSeconds - a.pauseSeconds;
-      if (!(available > 0)) throw new PlanningInputError("N+1跑批停顿已用尽有效窗口，无法通过增加CN满足时限；请缩短停顿或增加窗口。输入数量仍保留。");
-      sizingTarget = target * a.windowSeconds * (1 + a.retryRatio) / available / a.efficiency;
+      if (!(available > 0)) throw new PlanningInputError("跑批停顿已用尽有效窗口。请缩短停顿或增加窗口。",
+        [tenantFieldTarget(spec,"batchPauseMinutes"),tenantFieldTarget(spec,dual?.window ? "batchDualWindow" : spec.batchRateMode === "sqlWindow" ? "batchSqlWindow" : "batchWindow")]);
+      const scale = a.windowSeconds * (1 + a.retryRatio) / available / a.efficiency;
+      sizingTarget = dual?.window ? target * scale : target * a.windowSeconds * (1 + a.retryRatio) / available / a.efficiency;
+      if (dual?.window) sizingTargetQps = workloadNumber(targetQps * scale, "跑批有效窗口 QPS", Number.MIN_VALUE);
       if (!Number.isFinite(sizingTarget) || !(sizingTarget > 0)) throw new PlanningInputError("N+1跑批窗口反算超出有效数值范围，请复核效率、重试及窗口。");
-      reserve = Math.max(1,a.lost);
+      reserve = Math.max(reserve,a.lost);
     }
-    const recommended = maybeEven(Math.max(2, Math.ceil(sizingTarget / (k * water * planningCores)) + reserve), data.forceEven);
+    const countByTps=Math.ceil(sizingTarget/(k*water*planningCores));
+    const countByQps = sizingTargetQps ? Math.ceil(sizingTargetQps / (qpsPerCore * planningCores)) : 0;
+    const recommended = maybeEven(Math.max(2,Math.max(countByTps,countByQps)+reserve),data.forceEven);
     const n = count || recommended;
     assertPlanningScale(n, "instances");
-    const auto = recommendCnNodeSpec({tenantTxnTps: sizingTarget, cnPerAz: Math.max(1, n - reserve), singleCoreTps: k, cpuLimit: water, maxCores: planningCores});
+    const auto = recommendCnNodeSpec({tenantTxnTps: sizingTarget,tenantQps:sizingTargetQps,coreSafeQps:qpsPerCore, cnPerAz: Math.max(1, n - reserve), singleCoreTps: k, cpuLimit: water, maxCores: planningCores});
     const c = manual ? planningCores : auto.cores;
     const m = manual ? workloadField(spec,key==='batch'?'batchMemoryGb':'cnMemoryGb',`${label}CN内存`,1) : auto.memoryGb;
     const capacity = c * k * water * n;
-    if (windowSizing && Math.max(0,n-reserve) * c * k * water < sizingTarget) issues.push(`${label} CN N+1窗口余量不足：预留 ${reserve} CN 后不能满足窗口反算需求，请复核数量、规格和窗口。`);
-    if (reserve && (n - 1) * c * k * water < target) issues.push(`${label} CN N+1实例余量不足：损失1个CN后不能承载完整目标，需增加数量或规格。`);
+    const safeQpsPerNode = targetQps == null ? null : c * qpsPerCore;
+    const qpsShortfall = safeQpsPerNode !== null && n * safeQpsPerNode < targetQps;
+    if (splitDual && qpsShortfall) issues.push(`${label} CN SQL 容量不足：安全初算 ${round(n * safeQpsPerNode)}/${round(targetQps)} QPS。`);
+    if (windowSizing && (Math.max(0,n-reserve) * c * k * water < sizingTarget ||
+      (sizingTargetQps !== null && Math.max(0,n-reserve) * safeQpsPerNode < sizingTargetQps))) issues.push(`${label} CN 窗口余量不足：预留 ${reserve} CN 后不能满足窗口反算需求，请复核数量、规格和窗口。`);
+    if (reserve && ((n - 1) * c * k * water < target || (splitDual && (n - 1) * safeQpsPerNode < targetQps))) issues.push(`${label} CN N+1实例余量不足：损失1个CN后不能承载完整目标，需增加数量或规格。`);
     const source = split ? String(spec[`${key}BenchmarkSource`] ?? "").trim() : "";
+    const qpsReason = splitDual ? ` SQL 目标 ${round(targetQps)} QPS，单 CN 安全初算 ${round(safeQpsPerNode)} QPS；按候选核数的性能下限取 max(${countByTps} TPS所需台数, ${countByQps} QPS所需台数)。` : "";
     if (split && !source) issues.push(`${label} CN 标定来源未填写，性能依据未验证；当前仅作工程初算。`);
     if (basis === "instance" && (c !== benchmarkCores || m !== benchmarkMemory)) issues.push(`${label} CN 规划规格 ${c}C/${m}GB 不同于标定 ${benchmarkCores}C/${benchmarkMemory}GB，跨规格线性折算未验证，需同规格压测。`);
     if (capacity < target || n < 2) issues.push(`${label} CN ${n} 个/生产AZ，安全初算 ${round(capacity)}/${round(target)} ${unit}；性能或至少两实例规则不满足。`);
     return {key, label, unit, target, k, water, failurePolicy, windowSizing, sizingTarget, sizingReserve:reserve, calibrationMode, benchmarkMode:basis, benchmarkCores, benchmarkMemory, benchmarkRate, benchmarkSource:source, cores:c, memoryGb:m, count:n, manualCount:count > 0, recommended, capacity,
+      ...(splitDual ? {targetQps, safeQpsPerNode, countByTps, countByQps, qpsShortfall} : {}),
       cnByAz:data.siteCapacityFactors.map(f=>Math.max(1,Math.ceil(n*f))),
-      reason:`${label}：每个生产AZ独立承载目标 ${round(target)} ${unit}，不按AZ数均摊；单核标定 ${k} ${calibrationMode === "safe" ? "（输入声明已含安全水位，不重复折减；系数1不表示CPU使用率100%，须有匹配实测依据）" : `× 水位 ${water}`}；每生产AZ ${n} × ${c}物理核/${m}GB，安全初算 ${round(capacity)} ${unit}。${manual ? "手动规格不自动抬高。" : "内存按4GB/物理核初算，需压测。"}${basis === "instance" ? ` 标定 ${benchmarkCores}C/${benchmarkMemory}GB：${benchmarkRate} ${unit} / ${benchmarkCores}物理核 = ${k} ${unit}/核，仅平均折算，不代表单核上限或线性扩展保证。` : ""}${split ? ` 标定来源：${source || "未填写"}（用户声明，未经工具验证）。` : ""}`};
+      reason:`${label}：每个生产AZ独立承载目标 ${round(target)} ${unit}，不按AZ数均摊；单核标定 ${k} ${calibrationMode === "safe" ? "（输入声明已含安全水位，不重复折减；系数1不表示CPU使用率100%，须有匹配实测依据）" : `× 水位 ${water}`}；每生产AZ ${n} × ${c}物理核/${m}GB，安全初算 ${round(capacity)} ${unit}。${manual ? "手动规格不自动抬高。" : "内存按4GB/物理核初算，需压测。"}${basis === "instance" ? ` 标定 ${benchmarkCores}C/${benchmarkMemory}GB：${benchmarkRate} ${unit} / ${benchmarkCores}物理核 = ${k} ${unit}/核，仅平均折算，不代表单核上限或线性扩展保证。` : ""}${split ? ` 标定来源：${source || "未填写"}（用户声明，未经工具验证）。` : ""}${qpsReason}`};
   };
-  const onlineT = split ? workloadField(spec, 'onlineSqlPerTxn', "在线每事务SQL数", 1) : data.sqlPerTxn;
+  const onlineT = split && !splitDual ? workloadField(spec, 'onlineSqlPerTxn', "在线每事务SQL数", 1) : data.sqlPerTxn;
   const onlineGrowth = split ? Math.pow(workloadField(spec, 'onlineGrowth', "在线增长系数", 1), numberValue("years")) : data.transactionGrowthPower;
-  const online = makeCn("online", spec.qps / onlineT, "TPS",
+  const online = makeCn("online", data.dualSizing?plan.businessTxnTps:spec.qps/onlineT, "TPS",
     split ? spec.onlineCoreTps : data.singleCoreTps, split ? spec.onlineCpuLimit : data.cpuLimit,
     onlineGrowth, spec.cnSizingMode === "manual", spec.cnCores, spec.cnMemoryGb,
-    split ? workloadField(spec, 'onlineCount', "在线CN数量", 0, true, 2000) : spec.cnPerAzManual ? Number(spec.cnPerAz) : 0);
+    split ? workloadField(spec, 'onlineCount', "在线CN数量", 0, true, 2000) : spec.cnPerAzManual ? Number(spec.cnPerAz) : 0,
+    splitDual ? {qps:plan.qps} : null);
   const workloads = [online];
-  if (split) {
+  if (splitDual) {
+    const volume = getDualBatchBasis(spec) === "volume";
+    const growth = Math.pow(workloadField(spec,"batchGrowth","跑批增长系数",1), numberValue("years"));
+    let tps, qps, totals;
+    if (volume) {
+      const {windowSeconds} = readBatchWindowParameters(spec,"batchDualWindow");
+      const transactions = workloadField(spec,"batchTransactionTotal","跑批事务总次数",1,true);
+      const sql = workloadField(spec,"batchDualSqlTotal","跑批 SQL 总次数",1,true);
+      totals = {transactions:transactions * growth, sql:sql * growth};
+      tps = transactions / windowSeconds;
+      qps = sql / windowSeconds;
+    } else {
+      tps = workloadField(spec,"batchTargetTps","跑批峰值事务 TPS",Number.MIN_VALUE);
+      qps = workloadField(spec,"batchTargetQps","跑批峰值 SQL QPS",Number.MIN_VALUE);
+    }
+    const batch = makeCn("batch", tps, "TPS", spec.batchCoreTps, spec.batchCpuLimit, growth,
+      spec.batchSizingMode === "manual", spec.batchCores, spec.batchMemoryGb,
+      workloadField(spec,"batchCount","跑批CN数量",0,true,2000), {qps,window:volume});
+    if (volume) {
+      batch.windowAudit = assessBatchWindow(batch, spec, totals);
+      batch.reason += ` 总窗口口径的 TPS、QPS 为平均需求。${batch.windowAudit.reason}`;
+      if (!batch.windowAudit.withinWindow) issues.push(batch.windowAudit.reason);
+    }
+    workloads.push(batch);
+    issues.push("在线与跑批独立定容。共享 DN/GTM 的重叠峰值、延迟和故障窗口需要联合压测。");
+  } else if (split) {
     const mode = spec.batchRateMode || "qps";
     if (!["qps", "tps", "work", "sqlWindow"].includes(mode)) throw new PlanningInputError("跑批性能单位无效");
     let target;
@@ -4181,25 +4380,48 @@ function applyWorkloadSettings(plan, spec, data) {
   workloads.forEach(w => {
     w.reason += failurePolicy === "required" ? ` N+1：生产至少按损失1个CN预留${w.windowSizing?`；窗口反算持续吞吐需求 ${round(w.sizingTarget)} ${w.unit}，预留 max(1, 输入不可用数) = ${w.sizingReserve} CN，不叠加同一故障`:""}；手动数量保持。实际单物理机损失可能超过1个CN，仍须通过落位故障校验。` : failurePolicy === "normal" ? " 仅正常峰值：单机故障余量仅提示，不作为CN生产红线。" : " 原方案：正常吞吐推荐数量，生产单机故障容量仍作为红线。";
   });
-  const joint = split ? workloadField(spec, 'jointDnTps', "共享DN混合负载等效规划TPS", 0) : 0;
-  const dnTarget = Math.max(joint, online.target);
-  if (split && joint > 0 && joint < online.target) issues.push("共享 DN 等效规划TPS低于在线需求；暂按在线需求兜底，混合负载性能仍需重新评估。");
-  if (split && !joint) issues.push(spec.dnLoadMode==='local'?"共享DN/GTM本地负载覆盖未核验：模板事务目标沿用当前DN参考目标；须核验联机/跑批重叠与完整峰值，不能把此模型当作混合容量已验证。":"共享 DN/GTM 混合性能未评估：请提供混合负载等效规划TPS及匹配标定；当前DN只按在线负载和数据量初算，不代表可承载跑批。");
+  const joint = split && !splitDual && String(spec.jointDnTps??"").trim()!=="" ? workloadField(spec, 'jointDnTps', "共享DN混合负载等效规划TPS", 0) : 0;
+  const jointTps = splitDual && String(spec.jointDnLocalTps ?? "").trim() !== ""
+    ? workloadField(spec, "jointDnLocalTps", "重叠窗口 DN 本地事务 TPS", Number.MIN_VALUE) : null;
+  const jointQps = splitDual && String(spec.jointDnLocalQps ?? "").trim() !== ""
+    ? workloadField(spec, "jointDnLocalQps", "重叠窗口 DN 本地 SQL QPS", Number.MIN_VALUE) : null;
+  const jointSource = splitDual ? String(spec.jointDnSource ?? "").trim() : "";
+  const jointSourceError = splitDual ? xmlTextError(jointSource,"共享 DN 重叠采样来源") : null;
+  if (jointSourceError) throw new PlanningInputError(jointSourceError,[tenantFieldTarget(spec,"jointDnSource")]);
+  const dualJointKnown = jointTps !== null && jointQps !== null && Boolean(jointSource) && data.dnSafeQps > 0;
+  const dnJointUnknown = splitDual ? !dualJointKnown : split && (!joint || joint < online.target);
+  const dnTarget = splitDual ? dualJointKnown ? jointTps : null : Math.max(joint, online.target);
+  if (split && joint > 0 && joint < online.target) issues.push("共享 DN 等效规划TPS低于在线需求；性能分片未评估，请核对混合窗口与标定。");
+  if (splitDual && !dualJointKnown) issues.push("共享 DN 混合性能未评估：请填写目标期同一重叠窗口的 DN 本地 TPS、QPS、来源及对应的 DN QPS 标定。当前仅按容量排布。");
+  if (split && !splitDual && !joint) issues.push(spec.dnLoadMode==='local'?"共享DN/GTM本地负载覆盖未核验：模板事务目标沿用当前DN参考目标；须核验联机/跑批重叠与完整峰值，不能把此模型当作混合容量已验证。":"共享 DN/GTM 混合性能未评估：请提供混合负载等效规划TPS及匹配标定；仅给出容量下界供排布诊断，性能分片与联合规格未评估。");
   const manualDn = spec.dnSizingMode === "manual";
   const dnCores = manualDn ? workloadField(spec, 'dnCores', "DN物理核", 1, true, 2000) : data.dnReferenceCores;
   const dnMemory = manualDn ? workloadField(spec, 'dnMemoryGb', "DN内存", 1) : data.dnReferenceMemoryGb;
-  const dnLimit = data.safeShardTps * Math.min(1, dnCores / data.dnReferenceCores);
+  const dnScale = Math.min(1, dnCores / data.dnReferenceCores);
+  const dnLimit = data.safeShardTps * dnScale;
+  const dnQpsLimit = data.dualSizing ? data.dnSafeQps * dnScale : null;
+  const targetDnTps = plan.plannedDnTxnTps ?? dnTarget;
+  const targetDnQps = splitDual ? dualJointKnown ? jointQps : null : plan.plannedDnQps;
   const byCapacity = Math.ceil(plan.futureDataTb / data.maxShardTb);
-  const byTps = Math.ceil(dnTarget / dnLimit);
+  const countByDnTps = dnJointUnknown ? null : Math.ceil(targetDnTps / dnLimit);
+  const countByDnQps = targetDnQps == null ? null : Math.ceil(targetDnQps / dnQpsLimit);
+  const byTps = dnJointUnknown ? null : Math.max(countByDnTps,countByDnQps ?? 0);
   const recommendedShards = plan.isDistributed ? maybeEven(Math.max(1, byCapacity, byTps), data.forceEven) : 1;
   const groups = plan.isDistributed && spec.minShardsManual ? Number(spec.minShards) : recommendedShards;
-  const dn = recommendDnNodeSpec({tenantTxnTps:dnTarget, futureDataTb:plan.futureDataTb, shardCount:groups,
+  const dn = recommendDnNodeSpec({tenantTxnTps:dnJointUnknown ? 0 : targetDnTps,
+    tenantQps:splitDual ? targetDnQps : null, referenceQps:data.dnSafeQps, futureDataTb:plan.futureDataTb, shardCount:groups,
     safeShardTps:dnLimit, maxShardTb:data.maxShardTb, referenceCores:data.dnReferenceCores,
     referenceMemoryGb:data.dnReferenceMemoryGb, referenceTps:data.dnReferenceTps});
   if (spec.dnLoadMode!=='local' && manualDn && (dnCores > data.dnReferenceCores || dnMemory < data.dnReferenceMemoryGb * Math.min(1,dnCores/data.dnReferenceCores))) {
     issues.push("手动 DN 规格超出标定核数范围或低于标定内存比例：性能未验证，不能按比例保证吞吐。");
   }
-  if (spec.dnLoadMode!=='local' && (dnTarget / groups > dnLimit || plan.futureDataTb / groups > data.maxShardTb)) issues.push("DN 单分片性能或容量超过规划水位，请增加 Group 或复核规格与标定。");
+  const exceedsDnPlan = (!dnJointUnknown && (targetDnTps / groups > dnLimit || (targetDnQps !== null && targetDnQps !== undefined && targetDnQps / groups > dnQpsLimit)))
+    || plan.futureDataTb / groups > data.maxShardTb;
+  if (spec.dnLoadMode!=='local' && exceedsDnPlan) issues.push("DN 单分片性能或容量超过规划水位，请增加 Group 或复核规格与标定。");
+  const mixedDnReason = splitDual && dualJointKnown
+    ? `重叠窗口：${round(jointTps)} DN 本地 TPS、${round(jointQps)} DN 本地 QPS，目标期口径已含增长；分别需 ${countByDnTps}/${countByDnQps} 个 Group。来源：${jointSource}。分片热点和混合标定适用性待核验。` : "";
+  const hasGtm = plan.isDistributed;
+  if (splitDual && hasGtm) issues.push("共享 GTM 性能未评估：需按实际 GTM Group 汇总绑定租户的同窗操作量，并匹配联合压测、角色和故障场景。");
   const cnByAz = data.siteCapacityFactors.map((_,az)=>workloads.reduce((n,w)=>n+w.cnByAz[az],0));
   const cnRoleSpecs = [];
   assertPlanningScale(cnByAz.reduce((a,b)=>a+b,0), "instances");
@@ -4213,16 +4435,20 @@ function applyWorkloadSettings(plan, spec, data) {
     cnByAz,totalCn:cnRoleSpecs.length,cnCores:online.cores,cnMemoryGb:online.memoryGb,
     cnCpuDemand:cnRoleSpecs.reduce((n,r)=>n+r.cores,0),cnMemoryDemand:cnRoleSpecs.reduce((n,r)=>n+r.memoryGb,0),
     cnSpecLabel:workloads.map(w=>`${w.label} ${w.cores}C/${w.memoryGb}GB`).join("；"),cnSpecReason:workloads.map(w=>w.reason).join("；"),
-    cnBelowMinimum:workloads.some(w=>w.capacity<w.target||w.count<2),cnTargetTps:online.target,cnSafeTpsPerAz:online.capacity,
-    cnSafeTpsPerNode:online.capacity/online.count,businessTxnTps:Number(spec.qps)/onlineT,
-    plannedTxnTps:dnTarget,shardByCapacity:byCapacity,shardByTps:byTps,recommendedShardCount:recommendedShards,
+    ...(splitDual ? {cnTargetQps:online.targetQps,cnSafeQpsPerNode:online.safeQpsPerNode,
+      cnCountByTps:online.countByTps,cnCountByQps:online.countByQps,
+      plannedDnTxnTps:jointTps !== null && dualJointKnown ? jointTps : null,
+      plannedDnQps:targetDnQps,dnCountByTps:countByDnTps,dnCountByQps:countByDnQps} : {}),
+    cnBelowMinimum:workloads.some(w=>w.capacity<w.target||w.count<2||w.qpsShortfall),cnTargetTps:online.target,cnSafeTpsPerAz:online.capacity,
+    cnSafeTpsPerNode:online.capacity/online.count,businessTxnTps:data.dualSizing?plan.businessTxnTps:Number(spec.qps)/onlineT,
+    plannedTxnTps:dnJointUnknown ? spec.dnLoadMode==="local" ? online.target : null : dnTarget,shardByCapacity:byCapacity,shardByTps:byTps,recommendedShardCount:dnJointUnknown?null:recommendedShards,dnJointUnknown,
     minShards:recommendedShards,shardCount:groups,dnInstances:groups*plan.replicasPerShard,
     masterCount:groups,slaveCount:groups*(plan.replicasPerShard-1),
-    shardBelowMinimum:groups<recommendedShards||dnTarget/groups>dnLimit||plan.futureDataTb/groups>data.maxShardTb,
+    shardBelowMinimum:groups<recommendedShards||exceedsDnPlan,
     dnCores:c,dnMemoryGb:m,dnCpuDemand:groups*plan.replicasPerShard*c,dnMemoryDemand:groups*plan.replicasPerShard*m,
-    dnSpecLabel:`${c}C/${m}GB`,dnPerShardTps:dnTarget/groups,dnPerShardTb:plan.futureDataTb/groups,
-    dnSpecFormula:`${manualDn?"手动":"自动"} ${c}物理核/${m}GB；每Group目标 ${round(dnTarget/groups)} TPS，规划性能上限 ${round(dnLimit)} TPS；数据 ${round(plan.futureDataTb/groups)}TB。`,
-    dnSpecReason:manualDn?"手动规格保留；CPU缩小时按标定比例初算，超标定范围不外推性能。":dn.reason};
+    dnSpecLabel:`${c}C/${m}GB${dnJointUnknown?"（暂定）":""}`,dnPerShardTps:dnJointUnknown?null:targetDnTps/groups,dnPerShardTb:plan.futureDataTb/groups,
+    dnSpecFormula:dnJointUnknown?`共享 DN 性能未评估；当前 ${groups} 个 Group 只作为容量落位候选。`:`${manualDn?"手动":"自动"} ${c}物理核/${m}GB；每Group目标 ${round(targetDnTps/groups)} TPS，规划性能上限 ${round(dnLimit)} TPS；数据 ${round(plan.futureDataTb/groups)}TB。${mixedDnReason}`,
+    dnSpecReason:dnJointUnknown?"当前 DN 规格仅为容量候选，不能视为混合负载性能建议。":manualDn?"手动规格保留；CPU缩小时按标定比例初算，超标定范围不外推性能。":dn.reason};
 }
 
 function recommendCnNodeSpec(data) {
@@ -4232,7 +4458,7 @@ function recommendCnNodeSpec(data) {
     if (error) throw new PlanningInputError(error);
   });
   const safePerCore = data.singleCoreTps * data.cpuLimit;
-  const requiredCores = Math.ceil(perCnTps / safePerCore);
+  const requiredCores = Math.max(Math.ceil(perCnTps/safePerCore),data.tenantQps>0?Math.ceil(data.tenantQps/data.cnPerAz/data.coreSafeQps):0);
   const cores = instanceCoreTiers.find((value) => value >= requiredCores && value <= data.maxCores)
     || data.maxCores;
   const safeTps = cores * safePerCore;
@@ -4241,7 +4467,7 @@ function recommendCnNodeSpec(data) {
     memoryGb: cores * cnMemoryPerCoreGb,
     safeTps,
     label: `${cores}C / ${cores * cnMemoryPerCoreGb}GB`,
-    reason: `每个生产 AZ 独立需求 ${round(data.tenantTxnTps)} TPS，不按 AZ 数均摊；本 AZ 内 ${data.cnPerAz} 个 CN 分担，每个目标 ${round(perCnTps)} TPS。所需物理核 = CEIL(${round(perCnTps)} / (${data.singleCoreTps} × ${data.cpuLimit})) = ${requiredCores}；配置 ${cores} 核/${cores * cnMemoryPerCoreGb}GB，单 CN 安全初算 ${round(safeTps)} TPS。内存按 4GB/物理核估算，须压测确认。`
+    reason: `每个生产 AZ 独立需求 ${round(data.tenantTxnTps)} TPS，不按 AZ 数均摊；本 AZ 内 ${data.cnPerAz} 个 CN 分担，每个目标 ${round(perCnTps)} TPS。所需物理核 = CEIL(${round(perCnTps)} / (${data.singleCoreTps} × ${data.cpuLimit}))${data.tenantQps>0?`，再与 QPS 所需核数 ${Math.ceil(data.tenantQps/data.cnPerAz/data.coreSafeQps)} 取较大值`:""} = ${requiredCores}；配置 ${cores} 核/${cores * cnMemoryPerCoreGb}GB，单 CN 安全初算 ${round(safeTps)} TPS。内存按 4GB/物理核估算，须压测确认。`
   };
 }
 
@@ -4254,7 +4480,9 @@ function recommendDnNodeSpec(data) {
   const tpsPerCore = referenceTps / referenceCores;
   const memoryPerCore = referenceMemoryGb / referenceCores;
   const minimumCores = Math.min(8, referenceCores);
-  const rawCores = Math.max(minimumCores, Math.ceil(perShardTps / tpsPerCore));
+  const requiredQpsCores = data.tenantQps > 0
+    ? Math.ceil(data.tenantQps / Math.max(1,data.shardCount) / (data.referenceQps / referenceCores)) : 0;
+  const rawCores = Math.max(minimumCores, Math.ceil(perShardTps / tpsPerCore), requiredQpsCores);
   const supportedCoreTiers = [...new Set([...instanceCoreTiers, referenceCores])]
     .filter((cores) => cores >= minimumCores && cores <= referenceCores)
     .sort((a, b) => a - b);
@@ -4269,7 +4497,7 @@ function recommendDnNodeSpec(data) {
     tpsPerCore,
     perShardTps,
     perShardTb,
-    formula: `单核TPS=${referenceTps}/${referenceCores}=${round(tpsPerCore)}；CEIL(${round(perShardTps)}TPS / ${round(tpsPerCore)}TPS/物理核) = ${Math.ceil(perShardTps / tpsPerCore)} 核，向上取不超过标定范围的档位 ${standardCores}C；内存按 ${round(memoryPerCore)}GB/核初算为 ${memoryGb}GB`,
+    formula: `单核TPS=${referenceTps}/${referenceCores}=${round(tpsPerCore)}；CEIL(${round(perShardTps)}TPS / ${round(tpsPerCore)}TPS/物理核) = ${Math.ceil(perShardTps / tpsPerCore)} 核${requiredQpsCores ? `；QPS 需要 ${requiredQpsCores} 核，取较大值` : ""}，向上取不超过标定范围的档位 ${standardCores}C；内存按 ${round(memoryPerCore)}GB/核初算为 ${memoryGb}GB`,
     reason: exceedsCalibrationRange
       ? `单 Group 约 ${round(perShardTps)} TPS / ${round(perShardTb)}TB，超出当前 ${referenceCores}C/${referenceMemoryGb}GB=${referenceTps}TPS 标定范围，建议增加分片并做同机型 POC`
       : `单 Group 约 ${round(perShardTps)} TPS / ${round(perShardTb)}TB；规格由 ${referenceCores}C/${referenceMemoryGb}GB=${referenceTps}TPS 标定点反推`
@@ -4317,6 +4545,8 @@ function getAzCount(mode) {
   if (mode === "twoSiteThreeDc") return 3;
   return 2;
 }
+
+function getCnCountsBySite(productionCount,factors){return factors.map(f=>Math.max(1,Math.ceil(productionCount*f)));}
 
 function getSiteCapacityFactors(mode, drCapacityRatio = 0.5) {
   const drRatio = Math.min(1, Math.max(0.25, Number(drCapacityRatio) || 0.5));
@@ -4382,7 +4612,7 @@ function assessLayoutPlacement(data) {
     || getDnTenantIsolationViolations(servers,reduction.dnTenantPlacement).length) issues.push("租户隔离未通过");
   if (getDnReplicaHostViolations(servers).length || getGtmReplicaHostViolations(servers).length
     || getManagementHostViolations(servers).length
-    || (data.environment==="production"&&getCnSameTenantHostViolations(servers).length)) issues.push("副本或CN反亲和未通过");
+    || (data.environment==="production"&&getCnSameTenantHostViolations(servers,reduction.maxTenantCnPerServer).length)) issues.push("副本或CN反亲和未通过");
   for (const host of servers) {
     const cnCounts = new Map(), dnCounts = new Map();
     host.roles.forEach(role=>{
@@ -4431,7 +4661,7 @@ function getLayoutFeasibilityAudits(data) {
 }
 
 function formatLayoutFeasibility(item) {
-  return `${item.label}${item.selected?"（当前）":""}：数量估算 ${item.estimatedServers} 台，资源总量下界 ${item.resourceLowerBoundServers} 台；${item.status}，${item.feasibleServers===null?"可行台数未确认":`已检查落位 ${item.feasibleServers} 台`}。${item.reason}${item.rebuild?` ${item.rebuild.text}`:""}`;
+  return `${item.label}${item.selected?"（当前）":""}：${item.feasibleServers===null?"未形成完整落位；":`数量估算 ${item.estimatedServers} 台；`}资源总量下界 ${item.resourceLowerBoundServers} 台；${item.status}，${item.feasibleServers===null?"可行台数未确认":`已检查落位 ${item.feasibleServers} 台`}。${item.reason}${item.rebuild?` ${item.rebuild.text}`:""}`;
 }
 
 function renderLayoutFeasibility(data) {
@@ -4473,7 +4703,7 @@ function getProductionCnPools(data,servers) {
   return {id:JSON.stringify([getTenantKey(t),w.key,String(azIndex)]),tenantId:getTenantKey(t),workloadKey:w.key,az:String(azIndex),memberIds:members,
    complete:identity.complete&&members.length===expected&&new Set(members).size===expected,required:azIndex<productionSites,
    unit:w.unit==="TPS"?"db-tps":w.unit==="业务单位/秒"?"business-work/s":null,targetRate:w.target,dataTb:t.futureDataTb,
-   window:a?{nominalWork:w.target*a.windowSeconds,retryRatio:a.retryRatio,totalSeconds:a.windowSeconds,pauseSeconds:a.pauseSeconds}:null};
+   window:a?{nominalWork:a.nominalTransactions??w.target*a.windowSeconds,retryRatio:a.retryRatio,totalSeconds:a.windowSeconds,pauseSeconds:a.pauseSeconds}:null};
  })));
 }
 
@@ -4488,13 +4718,13 @@ function getProductionContext(data) {
       || getDnTenantIsolationViolations(servers,data.resourceReduction.dnTenantPlacement).length>0
       || getDnReplicaHostViolations(servers).length>0 || getGtmReplicaHostViolations(servers).length>0
       || getManagementHostViolations(servers).length>0
-      || (data.environment==="production"&&getCnSameTenantHostViolations(servers).length>0)
+      || (data.environment==="production"&&getCnSameTenantHostViolations(servers,data.resourceReduction.maxTenantCnPerServer).length>0)
       || getTenantPlanningAudits(data).some(a=>a.error)
       || getGtmExpansionAudit(data).enabled
       || (data.reverse && getResourceReductionRedlines(data).length>0);
     productionContexts.set(data,{serialized,context:{entry:data.reverse?"reverse":"business",structuralStatus:blocked?"blocked":"passed",
-      cnFailoverStructureStatus:GoldenDBCurrentCandidateAdapter.structural(data).structureStatus,cnPools:getProductionCnPools(data,servers),performanceInstances:servers.flatMap(h=>h.roles.map(role=>{const r=getRoleResourceDemand(role,data.tenantPlans,data);return {instanceId:JSON.stringify([h.id,role]),cpuPhysicalCores:r.cpu,memoryGb:r.memory,diskTb:r.disk,diskKnown:r.diskUnknown!==true,known:r.unknown!==true};})),
-      components:getProductionComponents(data,servers),capabilityFacts:getProductionCapabilityFacts(data,servers),hostIds:servers.map(h=>h.id),demands:servers.map(h=>({id:h.id,complete:h.resourceAudit?.issues?.length===0,cpuPhysicalCores:h.resourceAudit?.used?.cpu??null,memoryValue:h.resourceAudit?.used?.memory??null,diskValue:h.resourceAudit?.used?.disk??null,diskKnown:h.resourceAudit?.diskDemandUnknown===false})),hostZones:servers.map(h=>({id:h.id,zone:String(h.azIndex)})),snapshot:JSON.parse(serialized)}});
+      cnFailoverStructureStatus:GoldenDBCurrentCandidateAdapter.structural(data).structureStatus,cnPools:getProductionCnPools(data,servers),performanceInstances:servers.flatMap(h=>h.roles.map(role=>{const r=getRoleResourceDemand(role,data.tenantPlans,data);return {instanceId:JSON.stringify([h.id,role]),cpuPhysicalCores:r.cpu,memoryGb:r.memory,diskTb:r.disk,diskKnown:r.diskUnknown!==true,known:r.unknown!==true&&r.declared!==false};})),
+      components:getProductionComponents(data,servers),capabilityFacts:getProductionCapabilityFacts(data,servers),hostIds:servers.map(h=>h.id),demands:servers.map(h=>({id:h.id,complete:h.resourceAudit?.issues?.length===0&&!h.resourceAudit?.controlResourceUnknown,cpuPhysicalCores:h.resourceAudit?.used?.cpu??null,memoryValue:h.resourceAudit?.used?.memory??null,diskValue:h.resourceAudit?.used?.disk??null,diskKnown:h.resourceAudit?.diskDemandUnknown===false})),hostZones:servers.map(h=>({id:h.id,zone:String(h.azIndex)})),snapshot:JSON.parse(serialized)}});
   }
   return productionContexts.get(data).context;
 }
@@ -4506,6 +4736,16 @@ function render(options = {}) {
   syncGtmComparisonControls();
   const shouldRenderTenantEditors = options.tenantEditors !== false;
   syncParameterPanels();
+  const reverseDr=["twoSiteThreeDc","threeSiteFiveDc"].includes($("reverseDeploymentMode").value);
+  $("reverseDrCapacityField").hidden=!reverseDr; $("reverseDrCapacityRatio").disabled=!reverseDr;
+  const dual=$("onlineSizingBasis").value==="dual";
+  const needsGlobalCnQps = dual && businessTenantSpecs.some(t=>t.workloadMode!=="split");
+  for(const [id,visible] of [["sqlPerTxn",!dual],["sqlPerTxnSource",!dual],["cnReferenceQpsPerCore",needsGlobalCnQps],["dnReferenceQps",dual]]){const field=$(id);field.disabled=!visible;field.closest("label").hidden=!visible;}
+  if(dual)$("dnCalibrationUnit").value="instanceTps";
+  $("dnCalibrationUnit").disabled=dual;
+  const safeCn=$("cnCalibrationWaterMode").value==="safe";
+  $("cpuLimit").disabled=safeCn; $("cpuLimit").closest("label").hidden=safeCn;
+  for(const prefix of ["business","reverse"]){const field=$(`${prefix}ProductionTenantCnLimit`);field.disabled=$("environmentType").value!=="production";field.closest("label").hidden=field.disabled;}
   syncDnCalibrationFields();
   syncBusinessStorageFields();
   syncReverseStorageFields();
@@ -4766,10 +5006,17 @@ function renderBusinessTenantEditor() {
           <span>租户 SQL QPS</span>
           <input class="tenant-input" data-mode="business" data-index="${index}" data-key="qps" type="number" min="1" value="${tenant.qps}">
         </label>` : ""}
+        ${$("onlineSizingBasis").value==="dual"&&tenant.workloadMode!=="split"?`<label class="field compact-field"><span>峰值数据库事务 TPS</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="transactionTps" type="number" min="0.01" step="any" value="${escapeAttr(tenant.transactionTps??"")}"><small>同一业务峰段，从数据库提交的成功事务增量除以采样秒数。</small></label>
+        <label class="field compact-field"><span>DN 本地事务 TPS（全租户）</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="dnLocalTxnTps" type="number" min="0.01" step="any" value="${escapeAttr(tenant.dnLocalTxnTps??"")}"><small>汇总峰段各主分片的本地事务吞吐，按相同计数口径标定；勿直接复制应用 TPS。</small></label>
+        <label class="field compact-field"><span>DN 本地 SQL QPS（全租户）</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="dnLocalQps" type="number" min="0.01" step="any" value="${escapeAttr(tenant.dnLocalQps??"")}"><small>采集同峰段 DN 执行量；含路由放大，勿直接复制 CN QPS。逐 Group 热点仍需压测。</small></label>`:""}
         <label class="field compact-field">
-          <span>数据量 TB（业务预计体量）</span>
+          <span>当前表数据 TB</span>
           <input class="tenant-input" data-mode="business" data-index="${index}" data-key="dataTb" type="number" min="0.1" step="0.1" value="${tenant.dataTb}">
         </label>
+        <details class="field"><summary>DN 容量细项（索引、日志和备份）</summary>
+          ${[["dnIndexPercent","索引占表数据 %"],["dnTenantLogTb","随副本部署的日志 TB"],["dnExternalBackupTb","独立备份池净容量 TB"]].map(([key,label])=>`<label class="field"><span>${label}</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="${key}" type="number" min="0" step="any" value="${escapeAttr(tenant[key]??"")}"></label>`).join("")}
+          <small>留空只算已知表数据。已在主机净磁盘预留中扣除的索引或日志不要再录。独立备份不算入副本；备份与 DN 同机时，须在主机净空间单独预留。逐 Group 输入须与本口径合计一致。</small>
+        </details>
         <label class="field compact-field"><span>DN负载口径</span><select class="tenant-input" data-mode="business" data-index="${index}" data-key="dnLoadMode"><option value="transaction-share" ${tenant.dnLoadMode!=='local'?'selected':''}>事务分摊假设（旧初算）</option><option value="local" ${tenant.dnLoadMode==='local'?'selected':''}>逐Group本地工作量（高级）</option></select></label>
         ${tenant.dnLoadMode!=='local'?`<label class="field compact-field">
           <span>DN 热点压力倍数（相对平均，1 为均匀假设）</span>
@@ -4809,7 +5056,7 @@ function renderBusinessTenantEditor() {
         ` : ""}
         <label class="field compact-field">
           <span>每分片副本数（含 1 个主副本）</span>
-          <input class="tenant-input" data-mode="business" data-index="${index}" data-key="replicaCount" type="number" min="1" max="7" value="${tenant.replicaCount}">
+          <input class="tenant-input" data-mode="business" data-index="${index}" data-key="replicaCount" type="number" min="1" value="${tenant.replicaCount}">
         </label>
       </div>
     </article>
@@ -4820,13 +5067,17 @@ function renderBusinessTenantEditor() {
 function renderCnPerformanceRows(t, key) {
   const split = t.workloadMode === "split";
   const k = split ? t[`${key}BenchmarkMode`] === "instance" ? Number(t[`${key}BenchmarkRate`]) / Number(t[`${key}BenchmarkCores`]) : Number(t[`${key}CoreTps`]) : numberValue("singleCoreTps");
-  const water = split ? t[`${key}CalibrationMode`] === "safe" ? 1 : Number(t[`${key}CpuLimit`]) : numberValue("cpuLimit");
+  const water = split ? t[`${key}CalibrationMode`] === "safe" ? 1 : Number(t[`${key}CpuLimit`]) : getCnWaterMultiplier();
   const safe = k * water;
-  return instanceCoreTiers.map(c=>`<tr><td>${c}C</td><td>${c*cnMemoryPerCoreGb}</td><td>${Number.isFinite(c*safe)&&safe>0&&water>0&&water<=1?round(c*safe):"待标定"}</td></tr>`).join("");
+  const splitDual = split && $("onlineSizingBasis").value==="dual";
+  const qps = t[`${key}BenchmarkMode`]==="instance"
+    ? Number(t[`${key}BenchmarkQps`]) / Number(t[`${key}BenchmarkCores`]) : Number(t[`${key}CoreQps`]);
+  const showRate = rate => Number.isFinite(rate) && rate>0 && water>0 && water<=1 ? round(rate) : "待标定";
+  return instanceCoreTiers.map(c=>`<tr><td>${c}C</td><td>${c*cnMemoryPerCoreGb}</td><td>${showRate(c*safe)}</td>${splitDual ? `<td>${showRate(c*qps*water)}</td>` : ""}</tr>`).join("");
 }
 
 function renderWorkloadEditor(t, index) {
-  const defaults = {workloadMode:"single",cnSizingMode:"auto",dnSizingMode:"auto",cnCores:8,cnMemoryGb:32,dnCores:16,dnMemoryGb:64,onlineSqlPerTxn:Number($("sqlPerTxn").value)||20,
+  const defaults = {workloadMode:"single",cnSizingMode:"auto",dnSizingMode:"auto",cnCores:8,cnMemoryGb:32,dnCores:16,dnMemoryGb:64,onlineSqlPerTxn:$("sqlPerTxn").value||"",
     cnFailurePolicy:"audit",onlineCalibrationMode:"raw",batchCalibrationMode:"raw",
     onlineBenchmarkMode:"perCore",batchBenchmarkMode:"perCore",onlineBenchmarkRate:"",batchBenchmarkRate:"",
     onlineBenchmarkCores:"",batchBenchmarkCores:"",onlineBenchmarkMemoryGb:"",batchBenchmarkMemoryGb:"",
@@ -4836,7 +5087,9 @@ function renderWorkloadEditor(t, index) {
     batchRateMode:"qps",batchRate:"",batchSqlPerTxn:"",batchCoreTps:"",batchCpuLimit:0.7,batchGrowth:1,batchCount:0,
     batchSizingMode:"auto",batchCores:16,batchMemoryGb:64,batchAmount:"",batchWindow:"",jointDnTps:0};
   Object.entries(defaults).forEach(([k,v])=>{if(t[k]===undefined)t[k]=v;});
+  const splitDual = $("onlineSizingBasis").value === "dual" && t.workloadMode === "split";
   const batchBasis = ["work", "sqlWindow"].includes(t.batchRateMode) ? "volume" : "peak";
+  const dualBatchBasis = t.batchDualBasis ?? batchBasis;
   t.batchInputBasis = batchBasis;
   for (const prefix of ["cn", "batch"]) {
     if (t[`${prefix}Preset`] !== "custom") t[`${prefix}Preset`] = instanceCoreTiers.includes(Number(t[`${prefix}Cores`])) && Number(t[`${prefix}MemoryGb`]) === Number(t[`${prefix}Cores`]) * 4 ? String(t[`${prefix}Cores`]) : "custom";
@@ -4847,7 +5100,7 @@ function renderWorkloadEditor(t, index) {
   const presets = [["custom","自定义"], ...instanceCoreTiers.map(c=>[String(c),`${c}C / ${c*4}GB`])];
   const calibrationOptions=[["raw","未含安全余量"],["safe","已含安全余量"]];
   const performanceTiers = (key, unit) => {
-    return `<details class="workload-options"><summary>CN 规格与性能初算</summary><p class="workload-help">4GB/物理核；按当前标定线性折算，跨规格性能未经验证。超出宿主机可用资源时不能落位。</p><table><thead><tr><th>物理核</th><th>内存 GB</th><th>单 CN 安全初算 ${unit}</th></tr></thead><tbody data-cn-performance="${key}" data-index="${index}">${renderCnPerformanceRows(t,key)}</tbody></table></details>`;
+    return `<details class="workload-options"><summary>CN 规格与性能初算</summary><p class="workload-help">4GB/物理核；按当前标定线性折算，跨规格性能未经验证。超出宿主机可用资源时不能落位。</p><table><thead><tr><th>物理核</th><th>内存 GB</th><th>单 CN 安全初算 ${unit}</th>${splitDual?"<th>单 CN 安全初算 QPS</th>":""}</tr></thead><tbody data-cn-performance="${key}" data-index="${index}">${renderCnPerformanceRows(t,key)}</tbody></table></details>`;
   };
   const advanced = (key, label, content) => {
     const previous = document.querySelector(`details[data-workload-options="${key}"][data-index="${index}"]`);
@@ -4857,6 +5110,9 @@ function renderWorkloadEditor(t, index) {
     ${t[`${key}BenchmarkMode`] === "instance"
       ? input(`${key}BenchmarkRate`,`${label}标定实例吞吐（${unit}）`,0.001)+input(`${key}BenchmarkCores`,`${label}标定实例物理核`,1,"1")+input(`${key}BenchmarkMemoryGb`,`${label}标定实例内存 GB`)
       : input(`${key}CoreTps`,`${label}每核 ${unit}（独立标定）`,0.001)}
+    ${splitDual ? t[`${key}BenchmarkMode`] === "instance"
+      ? input(`${key}BenchmarkQps`,`${label}同规格单实例 SQL QPS`,0.001)
+      : input(`${key}CoreQps`,`${label}每核 SQL QPS（独立标定）`,0.001) : ""}
     <label class="field"><span>${label}标定来源 / 机型 / SQL 模型</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="${key}BenchmarkSource" value="${escapeAttr(t[`${key}BenchmarkSource`] ?? "")}"></label>`;
   return `<div class="workload-settings">
     ${select("workloadMode","CN 业务场景",[["single","单场景（兼容原方案）"],["split","在线 + 跑批（同租户独立CN）"]])}
@@ -4870,21 +5126,31 @@ function renderWorkloadEditor(t, index) {
       ${t.dnSizingMode==="manual"?input("dnCores","单DN物理核",1,"1")+input("dnMemoryGb","单DN内存GB"):""}</div>
     ${performanceTiers("online","TPS")}
     ${t.workloadMode==="split"?`<h4>在线 CN</h4><div class="grid-two">
-      ${input("qps","在线峰值 SQL QPS",1,"1")}${input("onlineSqlPerTxn","在线每数据库事务平均 SQL 执行次数")}
-      </div><p class="workload-help">业务需求：QPS 是每秒 SQL 执行次数，不是 SQL 模板数或处理行数。在线 TPS = 在线 QPS ÷ 在线每事务 SQL 次数；每个生产 AZ 独立满足完整需求。</p>
+      ${input("qps","在线峰值 SQL QPS",1,"1")}
+      ${splitDual ? input("transactionTps","在线峰值数据库事务 TPS",0.001) : input("onlineSqlPerTxn","在线每数据库事务平均 SQL 执行次数")}
+      </div><p class="workload-help">${splitDual ? "从同一峰段采集已提交事务数和 SQL 执行次数，各除采样秒数。每个生产 AZ 独立满足两项需求。"
+        : "在线 TPS = 在线 QPS ÷ 在线每事务 SQL 次数；每个生产 AZ 独立满足完整需求。"}</p>
       <h5>在线处理能力（同业务模型压测）</h5><div class="grid-two">
       ${calibration("online","在线","TPS")}
       ${select("onlineCalibrationMode","在线标定口径",calibrationOptions)}
       ${t.onlineCalibrationMode==="safe"?"":input("onlineCpuLimit","在线CPU水位（0至1）",0.01)}</div>
       ${advanced("online","在线增长与数量设置",input("onlineGrowth","在线年增长倍数（1.5 = 年增50%）")+input("onlineCount","在线CN/生产AZ（0自动）",0,"1"))}
       <h4>跑批 CN</h4><div class="grid-two">
+      ${splitDual ? `<label class="field"><span>跑批主输入口径</span>
+        <select class="tenant-input" data-mode="business" data-index="${index}" data-key="batchDualBasis">
+          <option value="peak" ${dualBatchBasis==="peak"?"selected":""}>同峰段 TPS 与 QPS</option>
+          <option value="volume" ${dualBatchBasis==="volume"?"selected":""}>总次数与总窗口</option>
+        </select></label>
+        ${dualBatchBasis==="volume"
+          ? input("batchTransactionTotal","窗口内需完成的事务次数",1,"1")+input("batchDualSqlTotal","窗口内需完成的 SQL 次数",1,"1")+input("batchDualWindow","目标总窗口（小时）",0.001)
+          : input("batchTargetTps","跑批峰值事务 TPS",0.001)+input("batchTargetQps","跑批峰值 SQL QPS",0.001)}` : `
       ${select("batchInputBasis","跑批主输入口径",[["peak","峰值速率"],["volume","总工作量 + 总窗口"]])}
       ${select("batchRateMode",batchBasis==="peak"?"峰值速率单位":"总工作量单位",batchBasis==="peak"?[["qps","SQL QPS"],["tps","事务 TPS"]]:[["sqlWindow","SQL执行总次数"],["work","业务处理总量"]])}
       ${t.batchRateMode==="sqlWindow"?input("batchSqlTotal","SQL执行总次数（非行数或模板数）")+input("batchSqlWindow","目标总窗口（小时，停顿另计）",0.001):t.batchRateMode==="work"?input("batchAmount","业务处理总量")+input("batchWindow","目标总窗口（小时，停顿另计）",0.001):input("batchRate","跑批目标 "+(t.batchRateMode==="qps"?"SQL QPS":"TPS"))}
-      ${["qps","sqlWindow"].includes(t.batchRateMode)?input("batchSqlPerTxn","跑批每数据库事务平均 SQL 执行次数"):""}
-      </div><p class="workload-help">${t.batchRateMode==="sqlWindow"?"总执行次数 ÷（总窗口小时 × 3600）得到窗口平均 QPS，再除以跑批每事务 SQL 次数得到 TPS；平均值不代表峰值。":t.batchRateMode==="work"?"处理总量与能力标定必须采用相同业务单位，例如笔或户；总量 ÷（总窗口小时 × 3600）得到每秒处理目标，不能直接当作数据库 TPS。":t.batchRateMode==="tps"?"直接使用跑批数据库事务 TPS，不再除以在线或跑批 SQL 次数。":"跑批 TPS = 跑批 QPS ÷ 跑批每事务 SQL 次数。此事务口径独立于在线，不能直接沿用在线参数。"}</p>
+      ${["qps","sqlWindow"].includes(t.batchRateMode)?input("batchSqlPerTxn","跑批每数据库事务平均 SQL 执行次数"):""}`}
+      </div><p class="workload-help">${splitDual ? "TPS 与 QPS 分别按各自标定计算。总次数按批次和任务日志统计，除以总窗口得到平均需求；窗口校验另计效率、停顿和重试。" : t.batchRateMode==="sqlWindow"?"总执行次数 ÷（总窗口小时 × 3600）得到窗口平均 QPS，再除以跑批每事务 SQL 次数得到 TPS；平均值不代表峰值。":t.batchRateMode==="work"?"处理总量与能力标定必须采用相同业务单位，例如笔或户；总量 ÷（总窗口小时 × 3600）得到每秒处理目标，不能直接当作数据库 TPS。":t.batchRateMode==="tps"?"直接使用跑批数据库事务 TPS，不再除以在线或跑批 SQL 次数。":"跑批 TPS = 跑批 QPS ÷ 跑批每事务 SQL 次数。此事务口径独立于在线，不能直接沿用在线参数。"}</p>
       <h5>跑批处理能力（独立压测，不由业务量推算）</h5><div class="grid-two">
-      ${calibration("batch","跑批",t.batchRateMode==="work"?"业务单位/秒":"TPS")}
+      ${calibration("batch","跑批",splitDual||t.batchRateMode!=="work"?"TPS":"业务单位/秒")}
       ${select("batchCalibrationMode","跑批标定口径",calibrationOptions)}
       ${t.batchCalibrationMode==="safe"?"":input("batchCpuLimit","跑批CPU水位（0至1）",0.01)}</div>
       <p class="workload-help">整实例实测折算：实例吞吐 ÷ 物理核数 = 每核能力。CPU 水位 0.7 表示按 70% 规划；已含安全水位时不再乘 0.7。缺少独立标定时不能可靠推算跑批 CN 数量，来源填写不等于实测已核验。</p>
@@ -4892,11 +5158,17 @@ function renderWorkloadEditor(t, index) {
       ${input("batchCount","跑批CN/生产AZ（0自动）",0,"1")}${select("batchSizingMode","跑批单CN规格",modeOptions)}
       ${t.batchSizingMode==="manual"?select("batchPreset","跑批CN规格档位",presets)+input("batchCores","跑批单CN物理核",1,"1")+input("batchMemoryGb","跑批单CN内存GB"):""}
       `)}
-      ${performanceTiers("batch",t.batchRateMode==="work"?"业务单位/秒":"TPS")}
-      <h5>共享 DN 负载</h5><div class="grid-two">${input("jointDnTps","共享DN等效规划TPS（0未评估）",0)}</div>
-      <p class="workload-help">在线和跑批共用 DN/GTM。此值是匹配混合 SQL 模型的规划等效 TPS，不是直接相加两种不同事务口径；0 表示尚未评估共享负载。</p>
-      ${["work","sqlWindow"].includes(t.batchRateMode)?`<label class="toggle"><input type="checkbox" class="tenant-input" data-mode="business" data-index="${index}" data-key="batchWindowCheck" ${t.batchWindowCheck?"checked":""}><span>跑批窗口与故障余量校验</span></label>
-      ${t.batchWindowCheck?`<div class="grid-two">${input("batchEfficiency","线性初算折减系数（0至1）",0.001)}${input("batchLostCn","整个窗口不可用CN数",0,"1")}${input("batchPauseMinutes","窗口内总停顿分钟",0)}${input("batchRetryRatio","额外重试工作量比例",0)}</div>`:""}`:""}`:""}
+      ${performanceTiers("batch",splitDual||t.batchRateMode!=="work"?"TPS":"业务单位/秒")}
+      <h5>共享 DN 负载</h5>
+      ${splitDual ? `<div class="grid-two">${input("jointDnLocalTps","目标期重叠窗口 DN 本地事务 TPS",0.001)}
+        ${input("jointDnLocalQps","目标期重叠窗口 DN 本地 SQL QPS",0.001)}
+        <label class="field"><span>重叠采样来源（报告与时间段）</span><input class="tenant-input" data-mode="business" data-index="${index}" data-key="jointDnSource" value="${escapeAttr(t.jointDnSource??"")}"></label></div>
+        <p class="workload-help">同一重叠窗口内汇总本租户各主 Group 的执行量。填目标期数据，无需再次加增长。缺项时只给容量排布。分布式租户的 GTM 操作量须另按实际 Group 采集。</p>`
+        : `<div class="grid-two">${input("jointDnTps","共享DN等效规划TPS（0未评估）",0)}</div>
+          <p class="workload-help">填写与混合 SQL 标定口径一致的等效规划 TPS。0 表示共享负载待评估。</p>`}
+      ${splitDual && dualBatchBasis==="volume" ? "<h5>跑批窗口与故障余量</h5>"
+        : !splitDual && batchBasis==="volume" ? `<label class="toggle"><input type="checkbox" class="tenant-input" data-mode="business" data-index="${index}" data-key="batchWindowCheck" ${t.batchWindowCheck?"checked":""}><span>跑批窗口与故障余量校验</span></label>` : ""}
+      ${(splitDual ? dualBatchBasis==="volume" : batchBasis==="volume" && t.batchWindowCheck) ? `<div class="grid-two">${input("batchEfficiency","线性初算折减系数（0至1）",0.001)}${input("batchLostCn","整个窗口不可用CN数",0,"1")}${input("batchPauseMinutes","窗口内总停顿分钟",0)}${input("batchRetryRatio","额外重试工作量比例",0)}</div>` : ""}`:""}
     </div>`;
 }
 
@@ -4946,7 +5218,7 @@ function renderReverseTenantEditor() {
         </label>
         <label class="field compact-field">
           <span>每分片副本数</span>
-          <input class="tenant-input" data-mode="reverse" data-index="${index}" data-key="replicaCount" type="number" min="1" max="7" value="${tenant.replicaCount}">
+          <input class="tenant-input" data-mode="reverse" data-index="${index}" data-key="replicaCount" type="number" min="1" value="${tenant.replicaCount}">
         </label>
         <label class="field compact-field">
           <span>CN规格 CPU核</span>
@@ -5038,9 +5310,11 @@ function syncBusinessServerConfigPanel() {
   });
 }
 
+function getPlanShapeLabel(data){return data.distributedTenants>0&&data.distributedTenants<data.businessTenants?"集中式 + 分布式（混合）":shapeLabels[data.shape];}
+
 function renderSummary(data) {
   $("summaryMode").textContent = modeLabels[data.mode];
-  $("summaryShape").textContent = data.reverse ? `${environmentLabels[data.environment]} · ${goalLabels[data.goal]}` : shapeLabels[data.shape];
+  $("summaryShape").textContent = `${data.product.label} · ${data.product.targetVersion} · ${getPlanShapeLabel(data)}`;
   $("summaryCn").textContent = `${data.cnPerAz}/AZ`;
   $("summaryShard").textContent = String(data.shardCount);
   $("excelExportSubtitle").textContent = data.reverse
@@ -5099,7 +5373,7 @@ function renderNodePlan(data) {
   const rows = data.reverse ? [
     ["设计模式", `${environmentLabels[data.environment]} · ${goalLabels[data.goal]} · ${data.componentLayoutLabel}`],
     ["服务器资源", `${data.serverCount} 台 ${getServerTypeLabel(data.serverType)}，每台 ${data.cpuCores}C/${data.memoryGb}GB/${data.diskTb}TB，预留 ${round(data.reserveRatio * 100)}%。`],
-    ["CN 计算节点", `每 AZ ${data.cnPerAz} 个，总计 ${data.totalCn} 个；${data.environment === "production" ? "同一租户按一机一 CN 反亲和部署" : `单机最多 ${data.maxCnPerServer} 个 CN`}。`],
+    ["CN 计算节点", `各中心规划 ${formatSiteCnCounts(data)}，总计 ${data.totalCn} 个；${data.environment === "production" ? "按项目策略限制同租户单机 CN 数；另验故障余量" : `单机最多 ${data.maxCnPerServer} 个 CN`}。`],
     ["CN 租户部署", `${data.resourceReduction.cnTenantPlacementLabel}；${data.resourceReduction.configuredCnTenantPlacement === "auto" ? "由环境自动选择" : "用户手工指定"}。`],
     ["DN 数据节点", `${formatDnInstanceSummary(data)}；Group总数 ${data.shardCount}，最大每Group副本 ${data.replicasPerShard}（最大值不参与总数相乘）；单机最多 ${data.maxDnPerServer} 个 DN。`],
     ["DN 租户部署", `${data.resourceReduction.dnTenantPlacementLabel}；单机同租户上限 ${data.resourceReduction.maxTenantDnPerServer}，同一 Group 副本强制跨主机。`],
@@ -5109,7 +5383,7 @@ function renderNodePlan(data) {
     ["控制面核对", `管理实际落位 ${data.controlPlaneAudit.actualManagementNodes}/${data.controlPlaneAudit.requestedManagementNodes}；GTM 实际落位 ${data.controlPlaneAudit.actualGtmNodes}/${data.controlPlaneAudit.requestedGtmNodes}。`],
     ["资源结论", `${data.resourceState}：当前组合预计需要 ${data.requiredServerCount} 台，当前 ${data.serverCount} 台，可用口径约 ${data.usableServerCount} 台。`]
   ] : [
-    ["CN 计算节点", `按单租户、单 AZ 独立满足性能后汇总：${data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)} ${tenant.cnPerAz}/生产AZ${tenant.cnManual ? "（手工）" : "（自动）"}`).join("；")}；跨站点总计 ${data.totalCn} 个。${data.environment === "production" ? "同一租户按一机一 CN 反亲和部署。" : ""}`],
+    ["CN 计算节点", `按单租户、单 AZ 独立满足性能后汇总：${data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)} ${tenant.cnPerAz}/生产AZ${tenant.cnManual ? "（手工）" : "（自动）"}`).join("；")}；跨站点总计 ${data.totalCn} 个。${data.environment === "production" ? "按项目策略限制同租户单机 CN 数；另验故障余量。" : ""}`],
     ["CN 租户部署", `${data.resourceReduction.cnTenantPlacementLabel}；${data.resourceReduction.configuredCnTenantPlacement === "auto" ? "由环境自动选择" : "用户手工指定"}。`],
     ["DN 数据节点", `${formatDnInstanceSummary(data)}；租户分片汇总 ${data.shardCount} 个 Group，副本实例合计 ${data.dnInstances} 个 DN；${data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)} 为 1 主 + ${Math.max(0, tenant.replicasPerShard - 1)} 从`).join("，")}。`],
     ["DN 规格公式", data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)} ${tenant.dnSpecLabel}：${tenant.dnSpecFormula}`).join("；")],
@@ -5137,10 +5411,10 @@ function getDisasterText(mode) {
     return "本地单机房用于 POC 或演示验证，不具备跨机房容灾能力。";
   }
   if (mode === "local2az") {
-    return "同城两个机房同步/快同步，目标是本地高可用和同城 RPO=0。";
+    return "同城双机房。未绑定该构建的复制确认与选主策略，不能给出 RPO/RTO 保证值。";
   }
   if (mode === "twoSiteThreeDc") {
-    return "同城双中心强一致，异地中心异步灾备，异地 RPO 取决于复制延迟。";
+    return "同城生产与异地灾备分开核验；须按复制确认策略、故障场景和演练确定 RPO/RTO。";
   }
   return "三地五中心按多集群、多灾备域、多级复制规划，不作为单集群简单拉长。";
 }
@@ -5192,9 +5466,9 @@ function renderRisks(data) {
       risks.push(["risk-mid", "生产环境选择了跨租户 CN 混部，必须使用容器/cgroup 等机制设置 CPU、内存资源边界，并验证单机故障时多个租户的接管余量。"]);
     }
     if (data.environment === "production" && data.cnSameTenantHostViolations.length) {
-      risks.push(["risk-high", `生产同租户 CN 反亲和未满足：${data.cnSameTenantHostViolations.map((item) => `${item.serverId}[${displayTenantKey(item.tenant, data.tenantPlans)}×${item.count}]`).join("、")}；每台物理服务器只能承载该租户 1 个 CN。`]);
+      risks.push(["risk-high", `生产同租户 CN 反亲和未满足：${data.cnSameTenantHostViolations.map((item) => `${item.serverId}[${displayTenantKey(item.tenant, data.tenantPlans)}×${item.count}]`).join("、")}；同租户单机 CN 超过项目策略上限 ${data.resourceReduction.maxTenantCnPerServer}。`]);
     } else if (data.environment === "production") {
-      risks.push(["risk-ok", "已校验当前已落位的生产 CN：同一租户按一机一实例分散部署。"]);
+      risks.push(["risk-ok", `已落位 CN 满足项目策略：同租户单机上限 ${data.resourceReduction.maxTenantCnPerServer}；故障后服务能力另验。`]);
     }
     if (!data.cnPlacementAudit.complete) {
       risks.push(["risk-high", `CN 实际落位 ${data.cnPlacementAudit.actual}/${data.cnPlacementAudit.requested}，服务器不足时未突破同租户 CN 反亲和；请增加 CN 主机。`]);
@@ -5283,7 +5557,7 @@ function renderRisks(data) {
     risks.push(["risk-high", "生产环境全混布会放大故障影响面，核心交易建议改为独立部署或 GTM+管理节点合设。"]);
   }
   if (["twoSiteThreeDc", "threeSiteFiveDc"].includes(data.mode) && data.drCapacityRatio < 1) {
-    risks.push(["risk-mid", `异地灾备按 ${round(data.drCapacityRatio * 100)}% 接管容量规划，不能承诺全量业务立即接管；需明确异地降级范围、RTO 和扩容时长。`]);
+    risks.push(["risk-mid", `异地 CN 规划目标按 ${round(data.drCapacityRatio * 100)}% 计算（不调整 DN 数据副本），不能承诺全量业务立即接管；需明确异地降级范围、RTO 和扩容时长。`]);
   }
   if (data.environment === "production" && data.serverSizing.componentLayout === "cnDnMixed") {
     risks.push(["risk-mid", "CN+DN 混合部署可节省服务器，但核心生产需验证 CPU、IO、网络和故障切换互相影响。"]);
@@ -5303,9 +5577,9 @@ function renderRisks(data) {
     risks.push(["risk-mid", "生产环境选择了跨租户 CN 混部。CN 仍归属各自租户，但共享物理故障域；需设置资源配额并完成多租户峰值叠加与故障接管压测。"]);
   }
   if (data.environment === "production" && data.serverSizing.cnSameTenantHostViolations.length) {
-    risks.push(["risk-high", `生产同租户 CN 反亲和未满足：${data.serverSizing.cnSameTenantHostViolations.map((item) => `${item.serverId}[${displayTenantKey(item.tenant, data.tenantPlans)}×${item.count}]`).join("、")}；每台物理服务器只能承载该租户 1 个 CN。`]);
+    risks.push(["risk-high", `生产同租户 CN 反亲和未满足：${data.serverSizing.cnSameTenantHostViolations.map((item) => `${item.serverId}[${displayTenantKey(item.tenant, data.tenantPlans)}×${item.count}]`).join("、")}；同租户单机 CN 超过项目策略上限 ${data.resourceReduction.maxTenantCnPerServer}。`]);
   } else if (data.environment === "production") {
-    risks.push(["risk-ok", "已校验当前已落位的生产 CN：同一租户按一机一实例分散部署。"]);
+    risks.push(["risk-ok", `已落位 CN 满足项目策略：同租户单机上限 ${data.resourceReduction.maxTenantCnPerServer}；故障后服务能力另验。`]);
   }
   if (!data.serverSizing.cnPlacementAudit.complete) {
     risks.push(["risk-high", `CN 实际落位 ${data.serverSizing.cnPlacementAudit.actual}/${data.serverSizing.cnPlacementAudit.requested}，服务器不足时未突破同租户 CN 反亲和；请增加 CN 主机。`]);
@@ -5362,9 +5636,8 @@ function renderRisks(data) {
 }
 
 function renderHaGuide(data) {
-  const teamCount = getRecommendedTeamCount(data);
-  const lowWater = getLowWater(data, teamCount);
-  const highWater = teamCount;
+  const layoutAudit=getReplicaSiteAudit(data);
+  const affected=layoutAudit.filter(r=>r.remaining<r.referenceMajority).length;
   const tenantReplicaText = data.tenantPlans
     .map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)}：${tenant.replicasPerShard} 副本（1 Master + ${Math.max(0, tenant.replicasPerShard - 1)} Slave）`)
     .join("；");
@@ -5379,11 +5652,11 @@ function renderHaGuide(data) {
     </article>
     <article class="ha-item">
       <strong>Team 同步域</strong>
-      <span>把同一 Group 内的主、备 DN 按机房/故障域划入不同 Team；Team 内达到响应阈值才算同步正常，正常 Team 数再与水位比较。</span>
+      <span>当前只核对物理故障域与实际数据副本数。TEAM、参与投票的成员、复制确认、仲裁与提升资格须按所选构建及部署参数另验。</span>
     </article>
     <article class="ha-item">
       <strong>高/低水位</strong>
-      <span>建议高水位=${highWater}，低水位=${lowWater}。高水位表示所有关键 Team 正常；低于低水位时按公开资料会告警并进入只读保护，停止写业务。</span>
+      <span>未评估；不按拓扑名称推断高低水位。需提供该构建的 TEAM 与同步确认配置。</span>
     </article>
     <article class="ha-item">
       <strong>GTM 关系</strong>
@@ -5391,23 +5664,34 @@ function renderHaGuide(data) {
     </article>
     <article class="ha-item">
       <strong>二次校验</strong>
-      <span>已按架构资料核对 CN/DN/GTM/管理节点职责，并按租户管理与安装参数资料核对 Group、Team、M/S/L 角色、GTM 绑定和水位规则。</span>
+      <span>当前只核对布局。实际投票成员和仲裁未配置，选主未评估；仲裁不存数据，不计数据副本或磁盘容量。普通多数参考下有 ${affected} 个 Group / 故障组合票数不足。</span>
     </article>
+    <details><summary>逐 Group 单中心失效检查（数据副本；选主未评估）</summary>${layoutAudit.slice(0,60).map(r=>`<p>${escapeAttr(r.label+" / 失去 "+r.lostSite+"：剩余 "+r.remaining+" 个数据副本，普通多数参考 "+r.referenceMajority+"；实际选主未评估")}</p>`).join("")}${layoutAudit.length>60?"<p>其余见 Excel“单中心副本幸存”。</p>":""}</details>
   `;
 }
 
-function getRecommendedTeamCount(data) {
-  if (data.mode === "local1az") return 1;
-  if (data.mode === "threeSiteFiveDc") return 3;
-  if (data.mode === "twoSiteThreeDc") return 3;
-  return 2;
-}
-
-function getLowWater(data, teamCount) {
-  if (data.mode === "local1az") return 1;
-  if (data.mode === "local2az") return 1;
-  if (data.mode === "twoSiteThreeDc") return 2;
-  return Math.ceil(teamCount / 2);
+function getReplicaSiteAudit(data){
+  const azNames=getAzNames(data.mode,data.azCount), rows=[];
+  const counts=new Map();
+  for(const [role,host] of getPlanRoleIdentityAudit(data).validRoleHosts){
+    const dn=parseDnPlacementRole(role);
+    if(!dn)continue;
+    const k=JSON.stringify([dn.tenant,dn.group]);
+    if(!counts.has(k))counts.set(k,Array(data.azCount).fill(0));
+    counts.get(k)[host.azIndex]++;
+  }
+  for(const tenant of data.tenantPlans){
+    for(let group=1;group<=tenant.shardCount;group++){
+      const replicas=counts.get(JSON.stringify([getTenantKey(tenant),group]))??Array(data.azCount).fill(0);
+      const actual=replicas.reduce((a,b)=>a+b,0),expected=tenant.replicasPerShard;
+      azNames.forEach((lostSite,i)=>rows.push({
+        label:`${tenant.name} Group ${group}`, lostSite,distribution:replicas.join("+"),remaining:actual-replicas[i],
+        expected,referenceMajority:Math.floor(expected/2)+1,
+        electionStatus:"未评估（未绑定实际投票/TEAM/仲裁）",arbitratorDataTb:0
+      }));
+    }
+  }
+  return rows;
 }
 
 function renderFormula(data) {
@@ -5417,19 +5701,22 @@ function renderFormula(data) {
   if (data.tenantPlans.some(t=>t.cnWorkloads)) {
     $("formulaOutput").textContent = [
       "逐租户、逐场景 CN 规划（线性工程估算，非厂商性能保证）：",
-      "输入口径：在线和跑批的 SQL/事务分别换算；QPS ÷ 每事务 SQL 次数 = TPS。SQL总次数 ÷（总窗口小时 × 3600）仅为平均QPS；业务处理量模式使用业务单位/秒，不冒充TPS。",
+      data.dualSizing
+        ? "TPS 与 QPS 独立计算，分别求所需 CN 并取较大值。总窗口模式以两维完成时长的较大值核对时限。"
+        : "换算诊断按独立 SQL/事务口径计算。SQL 总次数除以总秒数得到平均 QPS，业务处理量使用原业务单位。",
       "能力口径：每核能力来自独立标定，或由整实例实测吞吐 ÷ 标定物理核数折算。未含余量的能力乘CPU水位，已含安全水位不重复折减。规划目标按年增长倍数的规划年限次方增长；每个生产AZ独立满足完整目标，不按AZ数均摊。",
       "数量口径：当前规格下，性能所需CN数向上取整（场景规划目标 ÷ 单CN安全能力），并叠加现有高可用与装箱约束；数量填0使用自动值，手动覆盖仍需通过容量、故障余量和资源水位校验。共享DN等效TPS为0时仍未评估，非零也需混合SQL实测支持。",
       data.dnCalibration.description,
       ...data.tenantPlans.flatMap(t=>[
         `${displayTenantKey(getTenantKey(t),data.tenantPlans)}：${t.cnSpecReason}`,
         `各中心 CN：${t.cnByAz.join(" / ")}；总实例 ${t.totalCn}，CPU合计 ${t.cnCpuDemand} 核、内存合计 ${t.cnMemoryDemand}GB。`,
-        `DN：容量维度 ${t.shardByCapacity} / 性能维度 ${t.shardByTps} Group，当前 ${t.shardCount} × ${t.replicasPerShard} 副本 = ${t.dnInstances} 实例。${t.dnSpecFormula}`,
+        `DN：容量维度 ${t.shardByCapacity} / 性能维度 ${t.shardByTps==null?"未评估":t.shardByTps+" Group"}，当前 ${t.shardCount} × ${t.replicasPerShard} 副本 = ${t.dnInstances} 实例。${t.dnSpecFormula}`,
         ...(t.workloadIssues||[])
       ]),
       `租户 ${data.businessTenants}，GTM ${data.gtmNodes} 实例（${data.gtmBinding.groupCount} Group），管理节点 ${data.managementNodes}；未因场景拆分增加租户或复制DN数据。`,
       `实际物理服务器 ${getPlanServers(data).length} 台；同租户生产 CN 仍跨物理机；每实例规格参与 CPU/内存/磁盘水位校验。`,
-      "共享DN负载采用等效规划TPS时必须匹配混合SQL标定，0表示未评估；当前不以错峰或异地缩减替代接管能力验证。",
+      data.dualSizing ? "共享 DN 按同窗本地 TPS、QPS 初筛。分布式租户的 GTM 需按实际 Group 提供同窗操作量和标定。"
+        : "共享 DN 等效规划 TPS 需匹配混合 SQL 标定，0 表示待评估。",
       ...getLayoutFeasibilityAudits(data).map(formatLayoutFeasibility),
       ...getStorageCapacityAudits(data).map(item=>item.text),
       ...getRecoveryWorkspaceAudits(data).map(item=>item.text),
@@ -5444,9 +5731,11 @@ function renderFormula(data) {
   const evenNote = data.forceEven ? "，取偶数" : "";
   const text = [
     "CN 计算节点公式：",
-    `每租户每 AZ CN = Max(2, ROUNDUP((QPS / T) × POWER(交易峰值年增长系数, 年限) / (K × 单台 CN 物理核数 × C)))${evenNote}`,
-    `业务事务量 = ${data.qps} / ${data.sqlPerTxn} = ${round(data.businessTxnTps)} TPS`,
+    data.dualSizing?"每租户每生产 AZ CN：分别向上取整（规划 TPS ÷ 单 CN TPS、规划 SQL QPS ÷ 单 CN QPS），取较大值，再应用 HA 下限和取偶策略。":`每租户每 AZ CN = Max(2, ROUNDUP((QPS / T) × POWER(交易峰值年增长系数, 年限) / (K × 单实例可装入核数 × 标定水位乘数)))${evenNote}`,
+    data.dualSizing?`独立输入合计：${data.qps} SQL QPS，${round(data.businessTxnTps)} 数据库 TPS；不互相换算。`:`诊断换算：${data.qps} / ${data.sqlPerTxn} = ${round(data.businessTxnTps)} TPS；采样来源：${data.sqlPerTxnSource}。非独立 TPS/QPS 指南估算。`,
+    `标定来源：${data.cnCalibrationSource||"未提供（仅工程初算）"}；${data.cnCalibrationWaterMode==="safe"?"已含水位，乘数=1":"原始标定，另乘目标水位"}。`,
     `可装入单 CN 核数 = ${data.cnPlanningCores}（输入上限 ${data.cpuCores}，同时受宿主机 CPU/内存预留约束）；基准安全能力 = ${data.singleCoreTps} × ${data.cnPlanningCores} × ${data.cpuLimit} = ${round(data.cnSingleNodeTps)} TPS`,
+    ...(data.dualSizing?data.tenantPlans.map(t=>`${t.name}：CN 性能 max(TPS ${t.cnCountByTps}, QPS ${t.cnCountByQps})；DN 性能 max(TPS ${t.dnCountByTps}, 本地 QPS ${t.dnCountByQps})。实际单实例规格及故障余量另验。`):[]),
     `交易峰值增长倍数 = POWER(${data.transactionGrowthFactor}, ${data.years}) = ${round(data.transactionGrowthPower)}；基础 CN 合计 = SUM(ROUNDUP(各租户规划 TPS / ${round(data.cnSingleNodeTps)})) = ${round(data.cnRaw)}`,
     ...data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)} CN规格：${tenant.cnSpecReason}；单生产 AZ ${tenant.cnPerAz} × ${round(tenant.cnSafeTpsPerNode)} = ${round(tenant.cnSafeTpsPerAz)} TPS，目标 ${round(tenant.cnTargetTps)} TPS（线性规划，非实测）。`),
     `生产中心 CN = ${data.cnPerAz} / 单 AZ；各站点 = ${getAzNames(data.mode, data.azCount).map((az, index) => `${az}:${data.tenantPlans.reduce((sum, tenant) => sum + tenant.cnByAz[index], 0)}`).join("，")}；总计 ${data.totalCn}`,
@@ -5454,11 +5743,12 @@ function renderFormula(data) {
     "",
     "DN 分片规划（按租户分别计算后汇总）：",
     `规划总数据量 = ${data.dataTb}TB × POWER(${data.growthFactor}, ${data.years}) = ${round(data.futureDataTb)}TB`,
-    `容量维度分片 = SUM(ROUNDUP(租户规划数据量 / 单主分片 ${data.maxShardTb}TB)) = ${data.shardByCapacity}`,
+    `容量维度分片 = SUM(ROUNDUP(租户规划数据量 / 单主分片 ${data.maxShardTb}TB)) = ${data.shardByCapacity}；规划数据含已录表、索引和随副本日志。`,
+    ...data.tenantPlans.map(t=>`${t.name}：当前容量下界 ${t.shardByCapacity} Group，指南容器 0.5 TB 对照 ${t.containerReferenceGroups} Group${data.maxShardTb>0.5?"（当前水位高于该容器建议）":""}；独立备份池另算。`),
     data.dnCalibration.description,
     `DN 单核 TPS 工程值 = 有效整实例 ${data.dnReferenceTps} / ${data.dnReferenceCores} = ${round(data.dnSingleCoreTps)} TPS/物理核`,
     `单主 DN 性能规划上限 = 水位处理后 ${data.safeShardTps} TPS`,
-    `性能维度分片 = SUM(ROUNDUP(租户规划事务 TPS / 标定单主 DN ${data.safeShardTps}TPS)) = ${data.shardByTps}`,
+    `性能维度分片 = ${data.shardByTps??"未评估"}；${data.dualSizing?"逐租户分别计算 TPS 与 DN 本地 QPS，取较大值":"诊断 TPS 换算"}。`,
     `推荐 Group = SUM(Max(容量分片, 性能分片))${evenNote}；手工调整低于推荐值时触发红线；当前 Group 合计 ${data.shardCount}`,
     ...data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)}：容量 ${tenant.shardByCapacity} Group，性能 ${tenant.shardByTps} Group，${data.forceEven ? "应用取偶策略" : "不取偶"}后建议 ${tenant.recommendedShardCount} Group；当前 ${tenant.shardCount} Group × ${tenant.replicasPerShard} 副本 = ${tenant.dnInstances} DN 实例（不是服务器台数）。`),
     `DN 标定点 = ${data.dnReferenceCores}物理核 / ${data.dnReferenceMemoryGb}GB / ${data.dnReferenceTps}TPS；性能分片与 DN 规格均引用该标定点`,
@@ -5499,12 +5789,15 @@ function renderFormula(data) {
   $("formulaOutput").textContent = text;
 }
 
+function formatSiteCnCounts(data){
+  return getAzNames(data.mode,data.azCount).map((az,i)=>az+":"+data.tenantPlans.reduce((sum,t)=>sum+(t.cnByAz?.[i]??t.cnPerAz),0)).join(" / ");
+}
 function renderReverseFormula(data) {
   const text = [
     "资源约束反推公式：",
     `环境类型 = ${environmentLabels[data.environment]}，评分偏好 = ${goalLabels[data.goal]}`,
     `可用服务器口径 = FLOOR(${data.serverCount} × (1 - ${data.reserveRatio})) = ${data.usableServerCount} 台`,
-    `CN 实例 = ${data.cnPerAz}/AZ × ${data.azCount} AZ = ${data.totalCn}`,
+    `CN 实例 = ${formatSiteCnCounts(data)}；总计 ${data.totalCn}。仅异地 CN 按各租户生产 AZ 目标 × 灾备比例向上取整。`,
     `CN 租户部署 = ${data.resourceReduction.cnTenantPlacementLabel}${data.resourceReduction.configuredCnTenantPlacement === "auto" ? "（环境自动）" : "（手工指定）"}`,
     `DN 租户部署 = ${data.resourceReduction.dnTenantPlacementLabel}${data.resourceReduction.configuredDnTenantPlacement === "auto" ? "（环境自动）" : "（手工指定）"}`,
     `DN 实例 = ${formatDnInstanceSummary(data)}；最大每Group副本 ${data.replicasPerShard}，不是所有租户统一副本数`,
@@ -5546,7 +5839,7 @@ function renderReversePlan(data) {
     ["新增租户服务器策略", data.tenantPlans.map((tenant) => `${displayTenantKey(getTenantKey(tenant), data.tenantPlans)}: ${tenant.deploymentStrategyLabel}`).join("；")],
     ["CN 租户部署", data.resourceReduction.cnTenantPlacementLabel],
     ["CN 反亲和核对", data.environment === "production"
-      ? `同租户一机一 CN；实际落位 ${data.cnPlacementAudit.actual}/${data.cnPlacementAudit.requested}`
+      ? `项目策略：同租户单机最多 ${data.resourceReduction.maxTenantCnPerServer} CN；实际落位 ${data.cnPlacementAudit.actual}/${data.cnPlacementAudit.requested}`
       : `POC 按机型密度部署；实际落位 ${data.cnPlacementAudit.actual}/${data.cnPlacementAudit.requested}`],
     ["DN 租户部署", data.resourceReduction.dnTenantPlacementLabel],
     ["GTM Group 副本", `${data.gtmBinding.groupCount} Group × ${data.gtmReplicasPerGroup} 副本 = ${data.gtmNodes} 实例（推荐每组 ${data.recommendedGtmReplicasPerGroup}）`],
@@ -5693,10 +5986,10 @@ function getResourceReductionRedlines(data) {
     redlines.push(`CN 租户隔离冲突：${cnTenantIsolationViolations.map((item) => `${item.serverId}[${item.tenants.map((key) => displayTenantKey(key, data.tenantPlans)).join("+")}]`).join("、")}；请增加 CN 服务器或选择跨租户 CN 混部。`);
   }
   if (data.environment === "production" && cnSameTenantHostViolations.length) {
-    redlines.push(`生产 CN 同租户同机：${cnSameTenantHostViolations.map((item) => `${item.serverId}[${displayTenantKey(item.tenant, data.tenantPlans)}×${item.count}]`).join("、")}；同一租户每台物理服务器最多部署 1 个 CN。`);
+    redlines.push(`生产 CN 同租户同机：${cnSameTenantHostViolations.map((item) => `${item.serverId}[${displayTenantKey(item.tenant, data.tenantPlans)}×${item.count}]`).join("、")}；超过项目设定的同租户单机 CN 上限 ${data.resourceReduction.maxTenantCnPerServer}。`);
   }
   if (!cnPlacementAudit.complete) {
-    redlines.push(`CN 落位不完整：实际 ${cnPlacementAudit.actual}/${cnPlacementAudit.requested}；${cnPlacementAudit.tenants.filter((tenant) => !tenant.complete).map((tenant) => `${displayTenantKey(tenant.tenant, data.tenantPlans)} ${tenant.actual}/${tenant.requested}`).join("、")}。请增加 CN 可用服务器，不能以同租户 CN 同机规避资源不足。`);
+    redlines.push(`CN 落位不完整：实际 ${cnPlacementAudit.actual}/${cnPlacementAudit.requested}；${cnPlacementAudit.tenants.filter((tenant) => !tenant.complete).map((tenant) => `${displayTenantKey(tenant.tenant, data.tenantPlans)} ${tenant.actual}/${tenant.requested}`).join("、")}。请增加可用服务器，或核对已录密度、资源水位和故障余量。`);
   }
   if (dnTenantIsolationViolations.length) {
     redlines.push(`DN 租户隔离冲突：${dnTenantIsolationViolations.map((item) => `${item.serverId}[${item.tenants.map((key) => displayTenantKey(key, data.tenantPlans)).join("+")}]`).join("、")}；请增加 DN 服务器或明确选择跨租户 DN 混部。`);
@@ -5760,7 +6053,7 @@ function getPlannedHostBom(data) {
 function plannedBomRows(data) {
  const b=getPlannedHostBom(data);
  if(b.issues.length)return b.issues.map(i=>["清单异常",i,"",""]);
- return b.rows.map(r=>[r.zone,r.kind,r.spec?`${r.spec.model} / ${r.spec.cpuModel} / ${r.spec.cores}物理核 / ${r.spec.memoryGb}GB / ${r.spec.diskTb}TB / ${r.spec.network} / ${r.spec.archLabel} / ${r.spec.osLabel}`:"规格待配置",r.count]);
+ return b.rows.map(r=>[r.zone,r.kind,r.spec?`${r.spec.model} / ${r.spec.cpuModel || "CPU型号待确认"} / ${r.spec.cores}物理核 / ${r.spec.memoryGb}GB / ${r.spec.diskTb}TB / ${r.spec.network} / ${r.spec.archLabel} / ${r.spec.osLabel}`:"规格待配置",r.count]);
 }
 function renderPlannedHostBom(data) {
  const b=getPlannedHostBom(data);
@@ -5775,7 +6068,7 @@ function renderBusinessServerPlan(data) {
     ["组件组合方式", `${sizing.componentLayoutLabel} · ${sizing.componentLayoutNote}`],
     ["CN 租户部署", data.resourceReduction.cnTenantPlacementLabel],
     ["CN 反亲和核对", data.environment === "production"
-      ? `同租户一机一 CN；实际落位 ${sizing.cnPlacementAudit.actual}/${sizing.cnPlacementAudit.requested}`
+      ? `项目策略：同租户单机最多 ${data.resourceReduction.maxTenantCnPerServer} CN；实际落位 ${sizing.cnPlacementAudit.actual}/${sizing.cnPlacementAudit.requested}`
       : `POC 按机型密度部署；实际落位 ${sizing.cnPlacementAudit.actual}/${sizing.cnPlacementAudit.requested}`],
     ["DN 租户部署", data.resourceReduction.dnTenantPlacementLabel],
     ["GTM 部署亲和", sizing.gtmAffinityLabel],
@@ -6190,16 +6483,14 @@ function isDisasterSite(mode, index) {
 
 function getNetworkLinkText(mode) {
   if (mode === "local1az") return "单机房内部业务网 / 管理网 / 存储网隔离";
-  if (mode === "local2az") return "同城中心间同步/快同步复制，双向业务接入与管理心跳";
-  if (mode === "twoSiteThreeDc") return "同城双中心同步/快同步；异地中心异步复制与灾备接管";
-  return "同城域内同步/快同步；跨地域异步复制，按多集群灾备域规划";
+  return "示意站点链路。未绑定目标构建、实际复制确认策略与故障演练，不能保证 RPO/RTO。";
 }
 
 function renderBusinessTopology(data) {
   const layout = getBusinessLayout(data.mode);
   const svg = renderLinks(layout.links);
   const overview = renderTopologyOverview(data);
-  const sites = layout.sites.map((site) => renderBusinessSite(site, data)).join("");
+  const sites = layout.sites.map((site,i) => renderBusinessSite(site, data,i)).join("");
   const haMatrix = renderBusinessHaMatrix(data);
 
   return `${svg}${overview}${sites}${haMatrix}`;
@@ -6255,14 +6546,13 @@ function getBusinessLayout(mode) {
   };
 }
 
-function renderBusinessSite(site, data) {
-  const cnText = `${data.cnPerAz} CN/AZ`;
+function renderBusinessSite(site, data, azIndex) {
+  const roles=getSitePlacedRoles(data,azIndex);
+  const cnText = `${roles.filter(isCnRole).length} CN`;
   const dnText = site.disaster && data.mode !== "threeSiteFiveDc"
     ? "灾备副本"
     : `${data.shardCount} Group`;
-  const gtmText = data.shape === "distributed"
-    ? `${site.disaster ? "备" : data.gtmPerPrimaryAz} GTM`
-    : "GTM 可选";
+  const gtmText = `${roles.filter(isGtmRole).length} GTM`;
   const mgrText = site.disaster ? "管理备" : "管理节点";
   const tenantBrief = data.tenantPlans
     .slice(0, 3)
@@ -6574,7 +6864,10 @@ function getActualCnCapacityAudits(data) {
     const workloads = tenant.cnWorkloads || [{key:"online", label:"业务", unit:"TPS",
       target:tenant.cnTargetTps, perNode:tenant.cnSafeTpsPerNode, cnByAz:tenant.cnByAz}];
     // Window-enabled batch has its own duration/failure audit, not an average-rate substitute.
-    return workloads.filter(w => !w.windowAudit).flatMap(w => getAzNames(data.mode, data.azCount).map((az, azIndex) => {
+    const byQps = workloads[0]?.targetQps != null
+      ? workloads.filter(w=>w.targetQps != null && !w.windowAudit).map(w=>({...w,label:w.label+" SQL",unit:"QPS",target:w.targetQps,perNode:w.safeQpsPerNode}))
+      : Number.isFinite(tenant.cnTargetQps) ? [{key:"online",label:"业务 SQL",unit:"QPS",target:tenant.cnTargetQps,perNode:tenant.cnSafeQpsPerNode,cnByAz:tenant.cnByAz,failurePolicy:tenant.cnFailurePolicy}] : [];
+    return [...workloads,...byQps].filter(w => !w.windowAudit).flatMap(w => getAzNames(data.mode, data.azCount).map((az, azIndex) => {
       const seen = new Set();
       const hostCounts = servers.filter(h => h.azIndex === azIndex).map(host => {
         if (!host.resourceAudit?.withinWatermark) return 0;
@@ -6638,8 +6931,7 @@ function getActualBatchWindowAudits(data) {
       const largestHost = Math.max(0, ...hostCounts);
       const perNode = w.cores * w.k * w.water * a.efficiency;
       const duration = lost => {
-        const throughput = Math.max(0, actual - lost) * perNode;
-        return throughput > 0 ? a.work / throughput + a.pauseSeconds : null;
+        return batchWindowEstimate(a.work, perNode, Math.max(0, actual-lost), a.pauseSeconds, a.workQps, a.perNodeQps);
       };
       const seconds = duration(a.lost);
       // Compare independent failure scenarios, avoiding double-counting the same outage.
@@ -6653,7 +6945,7 @@ function getActualBatchWindowAudits(data) {
       const name = displayTenantKey(getTenantKey(tenant), data.tenantPlans) + (data.environment === "poc" ? "（POC单机故障余量仅提示）" : failureRequired ? "" : "（仅正常峰值，故障余量仅提示）");
       return {tenant:getTenantKey(tenant), az, azIndex, planned, actual, largestHost, required, failureRequired, error,
         seconds, oneHostSeconds, withinWindow, oneHostWithinWindow,
-        text:`${name} / ${az} 跑批实际落位窗口：有效 CN ${actual}/${planned}；按输入不可用 ${a.lost} CN，预计 ${hours(seconds)} / ${round(a.windowSeconds/3600)}小时，${withinWindow?"窗口算式满足":"窗口不足"}。单台物理机最多承载 ${largestHost} 个本场景 CN；按损失 max(输入不可用数, 单机CN数) 的独立故障场景，预计 ${hours(oneHostSeconds)}，${oneHostWithinWindow?"单机故障窗口算式满足":"单机故障窗口不足"}。${required?"生产容量中心":"灾备中心：仅评估全量接管，不替代容灾目标确认"}；只计已落位且水位通过的实例，线性估算非实测。`};
+        text:`${name} / ${az} 跑批实际落位窗口：有效 CN ${actual}/${planned}；按输入不可用 ${a.lost} CN，预计 ${hours(seconds)} / ${round(a.windowSeconds/3600)}小时，${withinWindow?"窗口算式满足":"窗口不足"}。单台物理机最多承载 ${largestHost} 个本场景 CN；按损失 max(输入不可用数, 单机CN数) 的独立故障场景，预计 ${hours(oneHostSeconds)}，${oneHostWithinWindow?"单机故障窗口算式满足":"单机故障窗口不足"}。${required?"生产容量中心":"灾备中心：仅评估全量接管，不替代容灾目标确认"}；${a.workQps == null ? "" : "完成时长取事务与 SQL 两个维度的较长值。"}只计已落位且水位通过的实例，线性估算需实测。`};
     })));
 }
 
@@ -6861,15 +7153,16 @@ function getLayout(mode) {
   };
 }
 
-function renderSite(site, data) {
-  const cn = `${data.cnPerAz} CN`;
+function getSitePlacedRoles(data,i){return getPlanServers(data).filter(h=>h.azIndex===i).flatMap(h=>h.roles);}
+
+function renderSite(site, data, azIndex) {
+  const roles=getSitePlacedRoles(data,azIndex);
+  const cn = `${roles.filter(isCnRole).length} CN`;
   const dn = site.disaster && data.mode !== "threeSiteFiveDc"
     ? "灾备副本"
     : `${data.shardCount} Group`;
   const dnRole = getDnRoleText(site, data);
-  const gtm = data.shape === "distributed"
-    ? `${site.disaster ? "备" : data.gtmPerPrimaryAz} GTM`
-    : "GTM 可选";
+  const gtm = `${roles.filter(isGtmRole).length} GTM`;
   const mgr = site.disaster ? "管理备" : "管理节点";
 
   return `
@@ -6940,7 +7233,7 @@ function copySummary() {
     `环境/评分偏好：${environmentLabels[data.environment]} · ${goalLabels[data.goal]}`,
     `部署方式：${modeLabels[data.mode]}`,
     `服务器：${data.serverCount} 台，资源状态：${data.resourceState}`,
-    `CN：${data.cnPerAz}/AZ，总计 ${data.totalCn}`,
+    `CN：${formatSiteCnCounts(data)}，总计 ${data.totalCn}`,
     `CN 租户部署：${data.resourceReduction.cnTenantPlacementLabel}`,
     `DN：${formatDnInstanceSummary(data)}`,
     `GTM：${data.gtmBinding.groupCount} Group × ${data.gtmReplicasPerGroup} 副本 = ${data.gtmNodes} 实例，${data.gtmBinding.label}`,
@@ -6963,10 +7256,10 @@ function copySummary() {
     `说明：该结果为预评估建议，生产需结合版本手册、厂商评审和 POC 压测。`
   ].join("\n");
 
-  navigator.clipboard?.writeText(`${summary}\n${getProductionSummary(data)}\n${getGtmExpansionLines(data).join("\n")}\n${getDnPrimaryDistribution(data).map(item => item.text).join("\n")}`).then(() => {
+  navigator.clipboard?.writeText(`${planExportDisposition(data).label} · ${data.product.label} / ${data.product.targetVersion}\n${summary}\n${getProductionSummary(data)}\n${getGtmExpansionLines(data).join("\n")}\n${getDnPrimaryDistribution(data).map(item => item.text).join("\n")}`).then(() => {
     $("copyBtn").textContent = "已复制";
     setTimeout(() => {
-      $("copyBtn").textContent = "复制摘要";
+      syncPlanActionAvailability();
     }, 1200);
   });
 }
@@ -7060,7 +7353,7 @@ function buildNetworkPlanningSheet(data, servers, azNames) {
     }
   };
 
-  let row = addRow(["GoldenDB 架构及组网规划"]);
+  let row = addRow([`GoldenDB ${planExportDisposition(data).label} · 架构及组网规划`]);
   styleRow(row, excelStyles.title);
   merges.push(`A${row}:${excelColumnName(width - 1)}${row}`);
   rowHeights[row] = 32;
@@ -7087,14 +7380,18 @@ function buildNetworkPlanningSheet(data, servers, azNames) {
   });
   rowHeights[row] = 30;
 
-  row = addRow(["中心摘要"], excelStyles.info, 38);
+  row = addRow(["中心摘要"], excelStyles.info, 58);
   setCell(row, 0, "中心摘要", excelStyles.header);
   azNames.forEach((az, azIndex) => {
     const siteServers = servers.filter((server) => server.azIndex === azIndex);
-    const capacityText = data.reverse
-      ? "容量口径：按客户服务器资源反推"
-      : `容量口径：${round((data.siteCapacityFactors?.[azIndex] ?? 1) * 100)}%`;
-    const summary = `${capacityText}\n服务器 ${siteServers.length} 台 · CN ${siteServers.reduce((sum, server) => sum + server.roles.filter(isCnRole).length, 0)} · DN ${siteServers.reduce((sum, server) => sum + server.roles.filter(isDnRole).length, 0)} · GTM ${siteServers.reduce((sum, server) => sum + server.roles.filter(isGtmRole).length, 0)} · 管理 ${siteServers.reduce((sum, server) => sum + server.roles.filter((role) => role === "管理节点").length, 0)}`;
+    const roles=siteServers.flatMap(server=>server.roles);
+    const cnFactor=round((data.siteCapacityFactors?.[azIndex] ?? 1) * 100);
+    const cnPlaced=roles.filter(isCnRole).length;
+    const cnPlanned=data.tenantPlans.reduce((total,tenant)=>total+(tenant.cnByAz?.[azIndex] ?? 0),0);
+    const cnGap=cnPlaced===cnPlanned ? "" : `；目标 ${cnPlanned}`;
+    const dn=roles.map(parseDnPlacementRole).filter(Boolean);
+    const dnGroups=new Set(dn.map(role=>JSON.stringify([role.tenant,role.group])));
+    const summary = `服务器 ${siteServers.length} 台 · GTM ${roles.filter(isGtmRole).length} · 管理 ${roles.filter(r=>r==="管理节点").length}\nCN ${cnPlaced}（实际落位${cnGap}；仅 CN 规划目标按 ${cnFactor}%）\nDN ${dn.length} 个副本，实际落位覆盖 ${dnGroups.size}/${data.shardCount} Group（不按 CN 比例折减）`;
     const start = siteStartColumn(azIndex);
     const end = start + siteWidth - 1;
     setCell(row, start, summary, excelStyles.info);
@@ -7223,14 +7520,17 @@ function buildExcelSheets(data) {
   const redlines = getResourceReductionRedlines(data);
   const identitySummary = getPlanRoleIdentitySummary(data);
   const summaryRows = [
+    ["交付状态",planExportDisposition(data).label,"诊断草稿仅供评审，不得用于采购或生产实施"],
+    ["产品与构建",data.product?.label??"未登记",data.product?.targetVersion??"未登记"],
     ["生产设计门禁",getProductionReport(data).status,getProductionSummary(data)],
+    ...Object.entries(data.controlResources??{}).map(([k,r])=>[k==="gtm"?"GTM 单实例配额":"管理单实例配额",`${r.cpu}C/${r.memory}GB${r.declared?"（项目声明）":"（仅占位，水位未评估）"}`,r.source|| (k==="gtm"?"4C/16GB 仅为指南容器参考，未提供 TPS；物理主机规格见主机清单。":"工具占位；请补管理进程范围、配额及版本来源。")]),
     ["实例身份完整性", identitySummary.complete ? "通过" : "未通过", identitySummary.text],
     ["设计模块", data.reverse ? "资源约束反推架构" : "业务场景性能测算", "与当前页面选择一致"],
     ["环境类型", environmentLabels[data.environment], data.environment === "production" ? "按生产反亲和和资源水位校验" : "POC 规则不等同生产上线标准"],
     ["部署方式", modeLabels[data.mode], getNetworkLinkText(data.mode)],
-    ["数据库形态", data.reverse ? "分布式" : shapeLabels[data.shape], "租户资源包含 CN、DN，分布式租户绑定 GTM"],
+    ["数据库形态", getPlanShapeLabel(data), "租户资源包含 CN、DN，分布式租户绑定 GTM"],
     ["租户数量", data.businessTenants, "租户资源按当前参数逐项生成"],
-    ["CN 总实例", data.totalCn, "按单 AZ、单租户性能需求汇总"],
+    ["CN 总实例", data.totalCn, "各中心规划目标合计；实际落位及差异见组网规划"],
     ["DN Group 总数", data.shardCount, data.reverse ? "按各租户输入的固定Group数汇总；集中式固定1 Group" : "按各租户实际采用Group数汇总；自动由容量/TPS及取偶策略推荐，手动数量保持"],
     ["DN 副本实例", data.dnInstances, formatDnInstanceSummary(data)],
     ["GTM 实例", data.gtmNodes, `${data.gtmBinding.groupCount} Group × ${data.gtmReplicasPerGroup} 副本`],
@@ -7238,6 +7538,7 @@ function buildExcelSheets(data) {
     ["实际服务器", servers.length, "以组网落位后的 Server 清单为准"],
     ["组件组合", data.reverse ? data.componentLayoutLabel : data.serverSizing.componentLayoutLabel, "以当前资源缩减与组件融合配置为准"],
     ["资源预留比例", `${round((data.reverse ? data.reserveRatio : data.serverSizing.reserveRatio) * 100)}%`, "CPU/内存按此比例；磁盘按各主机旧/净容量口径，详见磁盘容量核对"],
+    ...data.tenantPlans.filter(t=>t.capacityInputs).map(t=>[`${t.name} DN 容量对照`,`${t.shardByCapacity} Group（当前） / ${t.containerReferenceGroups} Group（容器 0.5 TB 对照）`,`按表数据×(1+索引比例)+随副本日志，沿用数据增长因子；独立备份池 ${t.capacityInputs.backupDataTb} TB 另核，不计入 DN。0.5 TB 为指南容器建议，非物理机硬限制。`]),
     ["红线结论", redlines.length ? `未通过（${redlines.length} 项）` : "通过", redlines.length ? redlines[0] : "当前落位未触发硬红线"]
   ];
   if (data.dnCalibration) summaryRows.push(["DN 性能标定", data.dnCalibration.unit, data.dnCalibration.description]);
@@ -7281,7 +7582,7 @@ function buildExcelSheets(data) {
   }
   const summarySheet = buildExcelTableSheet({
     name: "方案摘要",
-    title: "GoldenDB 方案摘要",
+    title: `GoldenDB ${planExportDisposition(data).label} · 方案摘要`,
     headers: ["规划字段", "结果", "说明"],
     dataRows: summaryRows,
     widths: [24, 32, 72],
@@ -7319,7 +7620,7 @@ function buildExcelSheets(data) {
     tenant.dnSpecLabel || `${tenant.dnCores}C/${tenant.dnMemoryGb}GB`,
     tenant.cnBelowMinimum || (tenant.shardBelowMinimum && tenant.isDistributed) || getTenantPlanningAudits(data).some(a=>a.tenant===getTenantKey(tenant)&&a.error) ? "未通过" : getTenantPlanningAudits(data).some(a=>a.tenant===getTenantKey(tenant)&&a.status!=="通过") ? "需复核" : data.reverse ? (tenant.storageDemandKnown ? "已计入数据，落位另验" : "数据需求未评估") : tenant.workloadIssues?.length ? "需复核" : "通过",
     tenant.tenantId,
-    tenant.plannedTxnTps === undefined ? "未评估" : Number(round(tenant.plannedTxnTps)),
+    tenant.plannedTxnTps == null ? "未评估" : Number(round(tenant.plannedTxnTps)),
     dnPrimaryLabels[tenant.primaryStrategy || "balanced"]
   ]);
   const tenantSheet = buildExcelTableSheet({
@@ -7337,7 +7638,8 @@ function buildExcelSheets(data) {
 
   const serverHeaders = [
     "服务器", "中心/AZ", "中心角色", "机柜", "资源池", "主机组", "组件组合", "CN数", "DN数", "GTM数",
-    "管理节点数", "实例明细", "CPU水位%", "内存水位%", "磁盘水位%", "水位校验", "服务器规格"
+    "管理节点数", "实例明细", "CPU占物理总量%", "内存占物理总量%", "磁盘占原口径%", "水位校验", "服务器规格",
+    "CPU占预留后可用量%", "内存占预留后可用量%", "磁盘占可用量%", "磁盘占原始盘%"
   ];
   const serverRows = servers.map((server) => {
     const display = getServerResourceDisplay(server);
@@ -7361,7 +7663,11 @@ function buildExcelSheets(data) {
       state.status,
       server.spec
         ? `${server.spec.model}；${server.spec.sockets}路/${server.spec.cores}物理核；${server.spec.memoryGb}GB；${formatHostDiskCapacity(server)}；${server.spec.network}`
-        : "资源反推机型 / 待客户确认"
+        : "资源反推机型 / 待客户确认",
+      typeof display.cpu==="number"?server.resourceAudit.usablePercent?.cpu??"未评估":"未评估",
+      typeof display.memory==="number"?server.resourceAudit.usablePercent?.memory??"未评估":"未评估",
+      typeof display.disk==="number"?server.resourceAudit.usablePercent?.disk??"未评估":"未评估",
+      typeof display.disk==="number"?server.resourceAudit.physicalPercent?.disk??"未评估":"未评估"
     ];
   });
   const serverSheet = buildExcelTableSheet({
@@ -7369,7 +7675,7 @@ function buildExcelSheets(data) {
     title: "机房 / 机柜 / Server / 组件物理落位",
     headers: serverHeaders,
     dataRows: serverRows,
-    widths: [13, 14, 18, 14, 26, 22, 18, 10, 10, 10, 12, 62, 12, 12, 12, 14, 66],
+    widths: [13, 14, 18, 14, 26, 22, 18, 10, 10, 10, 12, 62, 22, 23, 22, 14, 66, 26, 26, 22, 21],
     rowStyle(values, index, defaultStyles) {
       defaultStyles[4] = servers[index]?.tenantPool && servers[index]?.tenantPool !== "shared"
         ? excelStyles.dedicatedServer
@@ -7469,10 +7775,59 @@ function buildExcelSheets(data) {
   });
 
   return [
-    buildNetworkPlanningSheet(data, servers, azNames),
     summarySheet,
+    buildNetworkPlanningSheet(data, servers, azNames),
+    buildExcelTableSheet({name:"单中心副本幸存",title:"真实落位的数据副本计数；普通多数仅作条件对照，实际选主未评估",headers:["租户 / Group","失效中心","实际分布（中心顺序）","剩余数据副本","期望副本","简单多数参考","实际选主","仲裁数据 TB（不计入副本）"],dataRows:getReplicaSiteAudit(data).map(r=>[r.label,r.lostSite,r.distribution,r.remaining,r.expected,r.referenceMajority,r.electionStatus,r.arbitratorDataTb]),widths:[26,18,24,18,18,20,45,28]}),
     buildExcelTableSheet({name:"追赶与服务角色",title:"恒定流体必要条件及服务角色声明（实际追赶/联合容量/RPO/RTO未验证）",headers:["情景/类别/池或组","成功工作积压B","到达速率λ","故障服务速率μ","余量μ−λ","最短清空秒","清空预算秒T","必要速率λ+B/T","模型/服务状态","服务实例/角色","DN目标/安全能力/单位","依据/待补充"],dataRows:recoveryReviewRows(data),widths:[52,22,20,22,20,20,20,24,50,60,50,100]}),
-    ...(getFailoverReview(data).cases.length ? [buildExcelTableSheet({name:"物理网卡区间观测",title:"同次64位计数算区间平均（非瞬时峰值/共享链路/生产认证）",headers:["情景","宿主机/网卡","物理口","区间数","TX最大区间平均Gbps","RX最大区间平均Gbps","声明状态","公式/问题/依据"],dataRows:networkObservationRows(data),widths:[40,50,55,18,30,30,65,110]}),buildExcelTableSheet({name:"DN副本采集核对",title:"全部幸存非服务DN区间与组max核对（原始采集/状态未认证）",headers:["情景","DN组","参考服务DN","幸存副本/主机","区间数","最大延迟秒","声明状态","问题/依据"],dataRows:replicaObservationRows(data),widths:[40,45,45,60,20,24,65,110]}),buildExcelTableSheet({name:"联合资源观测",title:"同次分区间资源极值声明（设备/链路完整性与原始数据未认证）",headers:["情景","主机/服务DN","指标","阈值方向","阈值","观测极值","单位/状态","依据/修正建议"],dataRows:resourceObservationRows(data),widths:[40,50,45,20,20,20,65,110]}),buildExcelTableSheet({name:"故障覆盖矩阵",title:"显式物理主机/整DC场景声明（不等于资源/一致性或生产认证）",headers:["故障类型","物理资产/机房","完整失效主机集合","已列用例","声明状态","容量条件","恢复观测","边界/待办"],dataRows:failureCoverageRows(data),widths:[20,40,80,45,55,25,25,110]}),buildExcelTableSheet({name:"跑批全窗口观测",title:"去重任务全窗口截止账本（非平均速率或短测外推）",headers:["情景/业务池","原始接收任务数","总窗口秒","截止成功","截止剩余","观测状态","问题/边界"],dataRows:batchObservationRows(data),widths:[55,26,24,24,24,55,110]})] : []),
+    ...(getFailoverReview(data).cases.length ? [buildExcelTableSheet({
+      name: "块设备区间观测", title: "同次本地整盘 I/O 计数及区间均值",
+      headers: ["情景", "宿主机", "整盘资产", "内核设备 / major:minor", "区间数", "最大区间平均 IOPS", "最大区间平均 MiB/s", "声明状态", "核对依据"],
+      dataRows: storageObservationRows(data), widths: [30, 30, 36, 30, 14, 26, 27, 52, 94]
+    }), ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.storageReport?.mappingReport) ? [buildExcelTableSheet({
+      name: "存储设备映射", title: "同次设备层次、底层身份与计数范围",
+      headers: ["情景", "宿主机", "节点或 WWID", "层次", "内核设备", "设备号", "直接依赖或路径数", "底层身份", "本地整盘计数", "声明状态"],
+      dataRows: storageMappingRows(data), widths: [26, 26, 38, 24, 25, 17, 46, 65, 23, 46]
+    })] : []),buildExcelTableSheet({name:"物理网卡区间观测",title:"同次64位计数算区间平均（非瞬时峰值/共享链路/生产认证）",headers:["情景","宿主机/网卡","物理口","区间数","TX最大区间平均Gbps","RX最大区间平均Gbps","声明状态","公式/问题/依据"],dataRows:networkObservationRows(data),widths:[40,50,55,18,30,30,65,110]}),buildExcelTableSheet({name:"DN副本采集核对",title:"全部幸存非服务DN区间与组max核对（原始采集/状态未认证）",headers:["情景","DN组","参考服务DN","幸存副本/主机","区间数","最大延迟秒","声明状态","问题/依据"],dataRows:replicaObservationRows(data),widths:[40,45,45,60,20,24,65,110]}),buildExcelTableSheet({name:"联合资源观测",title:"同次分区间资源极值声明（设备/链路完整性与原始数据未认证）",headers:["情景","主机/服务DN","指标","阈值方向","阈值","观测极值","单位/状态","依据/修正建议"],dataRows:resourceObservationRows(data),widths:[40,50,45,20,20,20,65,110]}),buildExcelTableSheet({name:"故障覆盖矩阵",title:"显式物理主机/整DC场景声明（不等于资源/一致性或生产认证）",headers:["故障类型","物理资产/机房","完整失效主机集合","已列用例","声明状态","容量条件","恢复观测","边界/待办"],dataRows:failureCoverageRows(data),widths:[20,40,80,45,55,25,25,110]}),buildExcelTableSheet({name:"跑批全窗口观测",title:"去重任务全窗口截止账本（非平均速率或短测外推）",headers:["情景/业务池","原始接收任务数","总窗口秒","截止成功","截止剩余","观测状态","问题/边界"],dataRows:batchObservationRows(data),widths:[55,26,24,24,24,55,110]})] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.controlledComparisonReport) ? [buildExcelTableSheet({
+      name: "受控对照证据", title: "A/B/A 单因素对照与重复改善声明",
+      headers: ["情景", "轮次", "因素", "A / B / A 运行", "成功请求 P99 ms", "目标资源读数", "总积压变化范围 B", "P99 改善 %", "目标压力下降 %", "状态或待办"],
+      dataRows: controlledComparisonRows(data), widths: [25, 25, 30, 54, 24, 30, 56, 23, 24, 80]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.bottleneckReport) ? [buildExcelTableSheet({
+      name: "多资源同窗核对", title: "资源信号与复制积压的同窗线索，因果待验证",
+      headers: ["情景", "DN 组", "服务源端", "幸存副本", "线缆方向 / 整盘", "区间 ms", "TX 占比 / 阈值 %", "整盘均值 / 阈值", "锁等待 P99 / 阈值 ms", "接收变化 B", "应用变化 B", "总积压变化 B", "状态或待办"],
+      dataRows: bottleneckObservationRows(data), widths: [24, 25, 39, 39, 55, 25, 23, 29, 26, 23, 23, 24, 78]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.replicationBacklogReport) ? [buildExcelTableSheet({
+      name: "DN复制积压核对", title: "同次连续日志字节位置与接收、应用进度",
+      headers: ["情景", "DN 组", "服务源端", "幸存副本", "末点接收积压区间 B", "末点应用积压 B", "末点总积压区间 B", "最大采样总积压上界 B", "末段生成速率区间 B/s", "末段接收 B/s", "末段应用 B/s", "状态或待办"],
+      dataRows: replicationBacklogRows(data), widths: [26, 25, 42, 42, 28, 23, 28, 28, 34, 22, 22, 80]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.shortPeakReport) ? [buildExcelTableSheet({
+      name: "短区间与设备高水位", title: "所列短区间 TX 平均与清理窗口队列水位",
+      headers: ["情景", "线缆 / 发送端", "原区间 ms", "短区间数", "最大短区间均值 Gbps", "最大均值下界 Gbps", "出口队列", "边界样本峰值 B", "硬件高水位 B", "状态或待办"],
+      dataRows: shortPeakObservationRows(data), widths: [26, 42, 26, 16, 30, 30, 22, 25, 25, 82]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.sharedQueueReport) ? [buildExcelTableSheet({
+      name: "端口与出口队列", title: "物理端口包速率、分层丢弃和队列采样占用",
+      headers: ["情景", "物理线缆", "物理端口", "出口队列", "区间最大 TX pps", "区间最大 RX pps", "端口 TX 丢弃", "端口 RX 丢弃", "队列丢弃", "采样占用峰值 B", "状态或待办"],
+      dataRows: sharedQueueObservationRows(data), widths: [26, 26, 32, 28, 22, 22, 22, 22, 22, 25, 80]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.sharedLinkReport) ? [buildExcelTableSheet({
+      name: "共享链路区间计数", title: "交换线缆双端声明及分方向 TX 计数占比",
+      headers: ["情景", "物理线缆", "传输方向", "路径声明", "线速 Mbps", "区间最大 TX Gbps", "对端区间最大 RX Gbps", "TX 计数占比 %", "方向上限 %", "状态或待办"],
+      dataRows: sharedLinkObservationRows(data), widths: [26, 29, 39, 26, 20, 28, 32, 26, 22, 78]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.fieldCollectionReport) ? [buildExcelTableSheet({
+      name: "现场采集核对", title: "同次观测范围与 GTM 进程采集声明",
+      headers: ["情景", "范围或实例", "采集对象或所属组", "宿主机 / 角色", "区间数", "最大区间平均 CPU 核当量", "采样 RSS 峰值 MiB", "状态或待办"],
+      dataRows: fieldCollectionRows(data), widths: [27, 45, 46, 34, 15, 29, 27, 80]
+    })] : []),
+    ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.networkMappingReport) ? [buildExcelTableSheet({
+      name: "网络接口与共享链路", title: "故障情景下的接口映射和同向物理线缆声明",
+      headers: ["情景", "记录类型", "对象", "宿主机或路径", "直接下层或使用项", "物理口或有向端口", "可用出口", "状态或待办"],
+      dataRows: networkMappingRows(data), widths: [26, 22, 34, 32, 52, 52, 52, 72]
+    })] : []),
     ...(jointServiceRows(data).length ? [buildExcelTableSheet({name:"联合服务负载",title:"同次窗口的显式混合工作映射（未认证，不是完整故障联合容量）",headers:["情景/类型/组","服务实例/角色","混合档案","复合工作目标","声明安全能力","单位","目标/能力比","状态","问题/边界"],dataRows:jointServiceRows(data),widths:[50,65,32,24,24,24,22,50,110]}),buildExcelTableSheet({name:"未决事务核对",title:"固定GTID集合计数声明（不认证逐事务/DN/app/外部副作用一致性）",headers:["情景/组","固定集合ID","初始未决","已提交","已回滚","剩余未决","重复提交","缺失提交","状态","边界"],dataRows:jointTransactionRows(data),widths:[50,35,20,20,20,20,20,20,50,100]})] : []),
     ...(recoveryObservationRows(data).length ? [
     buildExcelTableSheet({name:"恢复观测",title:"同次业务账本与采样清空核对（声明未认证，不代表RPO/RTO）",headers:["情景/业务池","观测状态","采样清空上界秒","零积压采样保持秒","样本数","问题/边界"],dataRows:recoveryObservationRows(data),widths:[55,50,24,26,16,110]}),
@@ -7481,7 +7836,7 @@ function buildExcelSheets(data) {
     buildExcelTableSheet({name:"故障负载转移",title:"单份业务守恒及故障CN声明核对（接管/积压恢复/RPO/RTO未评估）",headers:["情景/池","接收原业务份额","目标成功速率","目标原始工作量","测量点","声明安全能力","单位","处理秒/可用秒","CN条件","DN/GTM必要幸存配置","依据/待办"],dataRows:failoverReviewRows(data),widths:[50,20,22,24,30,22,24,26,40,80,100]}),
     buildExcelTableSheet({name:"CN测量环境",title:"测量环境及同次运行声明（未认证，不代表故障接管或生产批准）",headers:["运行ID / 区间","环境条件","保留实例","活动CN","空闲CN","失效主机","后台任务数","同次必需CN池覆盖","问题/待补充"],dataRows:measuredCnEnvironmentRows(data),widths:[60,30,14,14,14,40,16,36,100]}),
     buildExcelTableSheet({name:"实测CN活动池候选",title:"已测活动CN选择（当前环境保持，不是减节点/采购或生产方案）",headers:["请求/CN池","测量点/记录","活动CN数","已测实例规格组合","本池条件","声明安全速率","速率单位","处理秒/可用秒","保留结构 / 同次CN覆盖","边界/补充资料"],dataRows:measuredCnCandidateRows(data),widths:[34,32,16,42,28,20,22,24,28,100]}),
-    buildExcelTableSheet({name:"候选联合核对",title:"现有部署组合只读核对（固定规格/数量/落位；未自动应用，未生产批准）",headers:["部署组合","是否当前","规划主机数","结构与上层门禁","逻辑落位见证主机数","主分布计数","实物身份材料","版本/能力材料","生产准入","问题与边界"],dataRows:getJointCandidateReviews(data).map(r=>[r.label,r.selected?"当前":"备选组合",r.testedServers??"未评估",r.structureStatus,r.logicalHostCount??"未评估",r.primaryStatus,r.physicalStatus,r.capacityStatus,r.productionStatus,r.detail]),widths:[24,16,16,22,22,22,30,30,18,100]}),
+    buildExcelTableSheet({name:"候选联合核对",title:"现有部署组合只读核对（固定规格/数量/落位；未自动应用，未生产批准）",headers:["部署组合","是否当前","规划主机数","结构与上层门禁","逻辑落位见证主机数","主分布计数","实物身份材料","版本/能力材料","生产准入","问题与边界"],dataRows:getJointCandidateReviews(data).map(r=>[r.label,r.selected?"当前":"备选组合",r.structureStatus==="阻断"?"未形成完整落位":r.testedServers??"未评估",r.structureStatus,r.structureStatus==="阻断"?"未形成完整落位":r.logicalHostCount??"未评估",r.primaryStatus,r.physicalStatus,r.capacityStatus,r.productionStatus,r.detail]),widths:[24,16,16,22,22,22,30,30,18,100]}),
     buildExcelTableSheet({name:"部署地址台账",title:"规划主机地址台账（空白待采集；不代表地址已配置或通过校验）",headers:["中心/AZ","规划机柜","规划主机ID","实物资产ID（待核对）","业务IP（待采集）","复制IP（待采集）","管理IP（待采集）","备份IP（待采集）","规划资源池ID","组件实例索引"],dataRows:servers.map(h=>[h.az,h.rack,h.id,"","","","","",h.tenantPool||"shared",`${h.roles.length} 个；逐实例见组件实例表`]),widths:[18,18,18,24,22,22,22,22,30,36]}),
     buildExcelTableSheet({name:"规划主机清单",title:"当前规划主机（规划编号去重，未核实实物资产；非采购批准）",headers:["中心/AZ","承载类型","物理服务器配置","台数"],dataRows:plannedBomRows(data),widths:[20,24,100,12]}),
     tenantSheet,
@@ -7639,7 +7994,6 @@ function downloadExcelPlan() {
   const data = getCurrentPlanForAction();
   if (!data) return;
   const button = $("downloadExcelBtn");
-  const originalLabel = button.textContent;
   button.removeAttribute("title");
   button.disabled = true;
   button.dataset.busy = "true";
@@ -7650,7 +8004,7 @@ function downloadExcelPlan() {
     const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const url = URL.createObjectURL(blob);
     link.href = url;
-    link.download = `goldendb-architecture-plan-${data.mode}-${date}.xlsx`;
+    link.download = `${planExportDisposition(data).label}-GoldenDB-${data.mode}-${date}.xlsx`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -7664,8 +8018,7 @@ function downloadExcelPlan() {
     setTimeout(() => {
       delete button.dataset.busy;
       syncPlanActionAvailability();
-      button.textContent = originalLabel;
-    }, 1400);
+          }, 1400);
   }
 }
 
@@ -7676,7 +8029,6 @@ async function downloadTopologyImage(targetId, buttonId, filePrefix) {
   const button = $(buttonId);
   if (!target || !button) return;
 
-  const originalLabel = button.textContent;
   button.disabled = true;
   button.dataset.busy = "true";
   button.textContent = "正在生成 PNG...";
@@ -7693,7 +8045,7 @@ async function downloadTopologyImage(targetId, buttonId, filePrefix) {
       : $("deploymentMode").value);
     const url = URL.createObjectURL(blob);
     link.href = url;
-    link.download = `${filePrefix}-${mode}-${date}.png`;
+    link.download = `${planExportDisposition(data).label}-${filePrefix}-${mode}-${date}.png`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -7708,8 +8060,7 @@ async function downloadTopologyImage(targetId, buttonId, filePrefix) {
     setTimeout(() => {
       delete button.dataset.busy;
       syncPlanActionAvailability();
-      button.textContent = originalLabel;
-    }, 1600);
+          }, 1600);
   }
 }
 
@@ -7721,7 +8072,6 @@ async function renderElementToPng(target) {
   const staging = document.createElement("div");
   staging.style.cssText = "position:fixed;left:-100000px;top:0;z-index:-1;pointer-events:none;background:#08110f;";
   const layoutClone = target.cloneNode(true);
-  if(latestDesignData){const note=document.createElement("div");note.textContent=getProductionSummary(latestDesignData);note.style.cssText="padding:12px;color:#ffe2a8;background:#263028;line-height:1.6;overflow-wrap:anywhere";layoutClone.prepend(note);}
   if (latestDesignData && (!getPlanRoleIdentityAudit(latestDesignData).complete
     || getPlanServers(latestDesignData).some(server=>getServerAuditStatus(server).blocksDeployment)
     || getTenantPlanningAudits(latestDesignData).some(a=>a.error)
@@ -7767,6 +8117,12 @@ async function renderElementToPng(target) {
     expansionNote.textContent=getGtmExpansionLines(latestDesignData).join("；");
     expansionNote.style.cssText="color:#ead6a4;background:#24271c;padding:10px;margin-bottom:10px;font-size:14px;line-height:1.6;white-space:normal;overflow-wrap:anywhere;";
     layoutClone.prepend(expansionNote);
+  }
+  if (latestDesignData) {
+    const gateNote=document.createElement("div");
+    gateNote.textContent=planExportDisposition(latestDesignData).label+" · "+getProductionSummary(latestDesignData);
+    gateNote.style.cssText="padding:12px;color:#ffe2a8;background:#382b18;border-left:4px solid #efb953;line-height:1.6;overflow-wrap:anywhere";
+    layoutClone.prepend(gateNote);
   }
   layoutClone.style.width = `${preferredWidth}px`;
   layoutClone.style.minWidth = `${preferredWidth}px`;
@@ -7969,6 +8325,14 @@ function bindParameterEvents() {
   const inputPanel = document.querySelector(".input-panel");
   const handleParameterChange = (event) => {
     if(event.target.id==="baselineContractFile")return;
+    if(event.target.id==="planningProduct"){
+      const template=GoldenDBVersionCapabilities.PLANNING_PRODUCTS[event.target.value];
+      if(template?.model){
+        $("dbShape").value=template.mode==="centralized"?"centralized":"distributed";
+        if(template.mode!=="mixed")reverseTenantSpecs.forEach(spec=>spec.type=template.mode);
+      }
+      render();return;
+    }
     if(event.target.id==="planningPurpose") {gtmPlanningContexts[$("designModule").value].intent=event.target.value==="new"?"new":"expansion";render();return;}
     // A hidden field can emit its final change event after switching modules.
     const section = event.target.closest(".parameter-section");
@@ -7984,7 +8348,7 @@ function bindParameterEvents() {
     if (event.target.matches(".tenant-input")) {
       const update = updateTenantSpec(event.target);
       if (!update) return;
-      if (["type", "deploymentStrategy", "storageDemandMode", "dataTimeBasis", "workloadMode", "cnSizingMode", "dnSizingMode", "batchSizingMode", "batchRateMode", "batchInputBasis", "cnFailurePolicy", "cnPreset", "batchPreset", "onlineCalibrationMode", "batchCalibrationMode", "onlineBenchmarkMode", "batchBenchmarkMode", "batchWindowCheck", "dnLoadMode", "onlineEvidenceState", "batchEvidenceState"].includes(update.key)) {
+      if (["type", "deploymentStrategy", "storageDemandMode", "dataTimeBasis", "workloadMode", "cnSizingMode", "dnSizingMode", "batchSizingMode", "batchRateMode", "batchInputBasis", "batchDualBasis", "cnFailurePolicy", "cnPreset", "batchPreset", "onlineCalibrationMode", "batchCalibrationMode", "onlineBenchmarkMode", "batchBenchmarkMode", "batchWindowCheck", "dnLoadMode", "onlineEvidenceState", "batchEvidenceState"].includes(update.key)) {
         render();
         return;
       }
@@ -8099,19 +8463,19 @@ function updateTenantSpec(input) {
 
 function syncBusinessTenantAutoValues(index = null) {
   if (getPlanningInputIssues("business").length) return;
-  const enhanced = businessTenantSpecs.some(hasWorkloadSettings) ? calculate().tenantPlans : null;
+  const enhanced = calculate({previewTenantPlans:true}).tenantPlans;
   const tenants = index === null
     ? businessTenantSpecs.map((tenant, tenantIndex) => ({ tenant, tenantIndex }))
     : [{ tenant: businessTenantSpecs[index], tenantIndex: index }];
   tenants.forEach(({ tenant, tenantIndex }) => {
     if (!tenant) return;
     if (!tenant.cnPerAzManual) {
-      tenant.cnPerAz = enhanced?.[tenantIndex]?.cnPerAz ?? calculateSuggestedCnPerAz(tenant);
+      tenant.cnPerAz = enhanced[tenantIndex].cnPerAz;
       const cnField = document.querySelector(`.tenant-input[data-mode="business"][data-index="${tenantIndex}"][data-key="cnPerAz"]`);
       if (cnField && document.activeElement !== cnField) cnField.value = tenant.cnPerAz;
     }
     if (!tenant.minShardsManual) {
-      tenant.minShards = enhanced?.[tenantIndex]?.shardCount ?? calculateSuggestedMinShards(tenant);
+      tenant.minShards = enhanced[tenantIndex].shardCount;
       const shardField = document.querySelector(`.tenant-input[data-mode="business"][data-index="${tenantIndex}"][data-key="minShards"]`);
       if (shardField && document.activeElement !== shardField) shardField.value = tenant.minShards;
     }
@@ -8154,7 +8518,7 @@ function calculateSuggestedCnPerAz(tenant) {
   const singleCoreTps = Math.max(1, numberValue("singleCoreTps"));
   const specs = getBusinessComponentSpecs({ serverConfigMode: $("businessServerConfigMode").value, cpuCores: numberValue("cpuCores"), serverProfile: $("businessServerProfile").value });
   const physicalCores = getCnFittingCores(specs.cn, numberValue("businessReserveRatio"), numberValue("cpuCores"));
-  const cpuLimit = Math.min(1, Math.max(0.1, numberValue("cpuLimit")));
+  const cpuLimit = getCnWaterMultiplier();
   const transactionGrowthPower = Math.pow(numberValue("transactionGrowthFactor"), numberValue("years"));
   const raw = Math.ceil((qps / sqlPerTxn) * transactionGrowthPower / (singleCoreTps * physicalCores * cpuLimit));
   return maybeEven(Math.max(2, raw), $("forceEven").checked);
@@ -8228,7 +8592,7 @@ function createReverseTenantSpec(index) {
   return {
     tenantId: createTenantIdentity(),
     name: `租户${index}`,
-    type: "distributed",
+    type: getPlanningProduct().mode==="centralized"?"centralized":"distributed",
     deploymentStrategy: index === 1 ? "shared" : "dedicated",
     cnPerAz: $("environmentType").value === "poc" ? 1 : 2,
     shardCount: 2,
@@ -8461,10 +8825,231 @@ function getFailoverReview(data){
 function failoverReviewRows(data){const r=getFailoverReview(data);return r.rows.length?r.rows.map(x=>[x.caseId+' / '+x.poolLabel,x.routedFraction,x.targetRate??'未评估',x.numWork??'不适用',x.pointId??'未评估',x.safeRate??'未评估',x.unit??'未评估',x.window?x.window.processingSeconds+' / '+x.window.availableSeconds:'未评估',x.status,r.cases.find(c=>c.id===x.caseId)?.dependencyGroups.map(g=>g.type+' '+g.group+' '+g.survivors+'/'+g.total).join('；')||'未评估',x.detail]):[['当前设计','','','','','未评估','','',r.status,'未评估',r.issues.map(x=>x.message).join('；')]];}
 function renderFailoverReview(data){const r=getFailoverReview(data),notes=[...new Map(r.issues.map(x=>[x.code+'|'+x.message,x])).values()];return `<details class="failover-review"><summary>故障负载转移：${r.cases.length}个已列情景；完整接管未评估</summary><p>每份业务只计一次，来源路由必须守恒；在线仅检查稳态速率，跑批新增切流时间从原窗口扣除一次。DN/GTM仅列必要幸存配置，仲裁、联合性能及RPO/RTO仍待验证。</p>${notes.slice(0,5).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${notes.length>5?`<details><summary>全部缺口（${notes.length}类）</summary>${notes.map(x=>`<p>${escapeAttr(x.path+'：'+x.message)}</p>`).join('')}</details>`:''}${renderLifecycle(r,data)}${renderResourceObservations(r)}${r.rows.map(x=>`<details><summary>${escapeAttr(x.caseId+' / '+x.poolLabel+'：'+x.status)}</summary><p>${escapeAttr('接收业务份额 '+x.routedFraction+'；目标成功速率 '+(x.targetRate??'未评估')+'；声明安全能力 '+(x.safeRate??'未评估')+' '+(x.unit??''))}</p><p>${escapeAttr(x.window?'处理 '+x.window.processingSeconds+' 秒 / 可用 '+x.window.availableSeconds+' 秒':'')}</p><p>${escapeAttr(x.detail)}</p></details>`).join('')}${r.cases.map(c=>`<details><summary>${escapeAttr(c.id+'：依赖配置、追赶与服务角色')}</summary><p>${escapeAttr(c.dependencyGroups.map(g=>g.type+' '+g.group+'：'+g.survivors+'/'+g.total).join('；'))}</p><p>${escapeAttr(c.dependencyStatus)}</p>${renderRecoveryDetails(c,data)}${renderJointServices(c)}</details>`).join('')}</details>`;}
 
+function controlledComparisonRows(data) {
+  const rows = [];
+  const displayPercent = value => value == null ? '' : value.toFixed(2);
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.controlledComparisonReport;
+    if (!report) continue;
+    for (const row of report.rows) rows.push([scenario.id, row.roundId, row.factorId, row.runIds.join(' / '),
+      row.latencyMs.join(' / '), row.targetValues.join(' / ') + ' ' + row.targetUnit,
+      row.growth.map(x => x.minBytes + ' 至 ' + x.maxBytes).join(' / '), displayPercent(row.latencyImprovementPct),
+      displayPercent(row.pressureReliefPct), row.matched ? '本轮改善声明满足' : '本轮待补或未复现']);
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+  }
+  return rows;
+}
+function renderControlledComparison(scenario) {
+  const report = scenario.resourceReport?.controlledComparisonReport;
+  if (!report) return '';
+  return `<details class="controlled-comparison"><summary>${escapeAttr(scenario.id + ' / 受控对照：' + report.status)}</summary>
+    <p>${report.matchedRounds} 个 A/B/A 轮次满足申报的负载、恢复和改善条件。原始证据和现场因果需独立核验。轮次明细见 Excel 与 JSON。</p>
+    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
+}
+function bottleneckObservationRows(data) {
+  const rows = [];
+  const delta = item => item.minBytes + ' 至 ' + item.maxBytes;
+  const pressure = signal => signal.value + ' / ' + signal.limit + ' ' + signal.unit + (signal.atOrAbove ? '（达阈值）' : '');
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.bottleneckReport;
+    if (!report) continue;
+    for (const row of report.rows) rows.push([scenario.id, row.group, row.serviceInstanceId, row.replicaInstanceId,
+      row.cableId + ' ' + row.fromPortId + ' → ' + row.toPortId + ' / ' + row.diskAssetId, row.startMs + '–' + row.endMs,
+      ...row.signals.map(pressure), delta(row.receiveGrowth), delta(row.applyGrowth), delta(row.totalGrowth),
+      row.coincident ? '压力与明确增长同窗，待对照验证' : '未见明确的同窗线索']);
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+  }
+  return rows;
+}
+function renderBottleneckReview(scenario) {
+  const report = scenario.resourceReport?.bottleneckReport;
+  if (!report) return '';
+  return `<details class="bottleneck-review"><summary>${escapeAttr(scenario.id + ' / 多资源同窗：' + report.status)}</summary>
+    <p>已对齐 ${report.rows.length} 个所列区间，${report.coincidentBuckets} 个区间出现资源达诊断阈值与总积压明确增长。因果需受控对照，逐桶证据见 Excel 和 JSON。</p>
+    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
+}
+function replicationBacklogRows(data) {
+  const rows = [];
+  const range = (min, max) => min == null || max == null ? '' : min + '–' + max;
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.replicationBacklogReport;
+    if (!report) continue;
+    for (const row of report.rows) {
+      const point = row.metrics?.observations.at(-1), interval = row.metrics?.intervals.at(-1);
+      rows.push([scenario.id, row.group, row.referenceInstanceId, row.replicaInstanceId,
+        range(point?.receiveBacklogMinBytes, point?.receiveBacklogMaxBytes), point?.applyBacklogBytes ?? '',
+        range(point?.totalBacklogMinBytes, point?.totalBacklogMaxBytes), row.metrics?.maxTotalBacklogBytes ?? '',
+        range(interval?.generationMinBytesPerSecond, interval?.generationMaxBytesPerSecond),
+        interval?.receiveObservedBytesPerSecond ?? '', interval?.applyObservedBytesPerSecond ?? '',
+        row.matched ? '日志进度声明齐备' : '待补采集']);
+    }
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+  }
+  return rows;
+}
+function renderReplicationBacklog(scenario) {
+  const report = scenario.resourceReport?.replicationBacklogReport;
+  if (!report) return '';
+  return `<details class="replication-backlog"><summary>${escapeAttr(scenario.id + ' / DN 复制积压：' + report.status)}</summary>
+    <p>接收积压和总积压使用源端双读上下界，应用积压使用同一副本快照差值。已有延迟秒数单列，业务一致性及恢复时间需独立验证。</p>
+    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
+}
+function shortPeakObservationRows(data) {
+  const rows = [];
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.shortPeakReport;
+    if (!report) continue;
+    for (const row of report.rows) {
+      const identity = [scenario.id, row.cableId + ' / ' + row.fromPortId, row.windowStartMs + '–' + row.windowEndMs];
+      rows.push([...identity, row.rates?.intervals.length ?? '', row.rates?.maxObservedAverageGbps ?? '',
+        row.rates?.maxAverageLowerBoundGbps ?? '', '', '', '', row.rates ? '短区间平均声明' : '待补采集']);
+      for (const mark of row.watermarks) rows.push([...identity, '', '', '', mark.queueId,
+        mark.boundarySamplePeakBytes, mark.highWaterBytes, mark.aboveBoundarySamples ? '高于边界采样及清理基准' : '清理窗口高水位']);
+    }
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+  }
+  return rows;
+}
+function renderShortPeakObservations(scenario) {
+  const report = scenario.resourceReport?.shortPeakReport;
+  if (!report) return '';
+  return `<details class="short-peak-observations"><summary>${escapeAttr(scenario.id + ' / 短区间：' + report.status)}</summary>
+    <p>短区间平均与清理窗口设备高水位分别核对。更高水位提示边界采样遗漏占用变化，微突发起止需设备事件证据。</p>
+    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
+}
+function sharedQueueObservationRows(data) {
+  const rows = [];
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.sharedQueueReport;
+    if (!report) continue;
+    for (const port of report.portRows) rows.push([scenario.id, port.cableId, port.portId, '',
+      port.metrics?.maxTxPps ?? '', port.metrics?.maxRxPps ?? '', port.metrics?.txDiscards ?? '',
+      port.metrics?.rxDiscards ?? '', '', '', port.status]);
+    for (const queue of report.queueRows) rows.push([scenario.id, queue.cableId, queue.portId, queue.queueId,
+      '', '', '', '', queue.metrics?.droppedPkts ?? '', queue.metrics?.sampledPeakOccupancyBytes ?? '', queue.status]);
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+    if (!report.portRows.length && !report.queueRows.length && !report.issues.length) {
+      rows.push([scenario.id, '', '', '', '', '', '', '', '', '', report.status]);
+    }
+  }
+  return rows;
+}
+function renderSharedQueueObservations(scenario) {
+  const report = scenario.resourceReport?.sharedQueueReport;
+  if (!report) return '';
+  const pending = report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('');
+  return `<details class="shared-queue-observations"><summary>${escapeAttr(scenario.id + ' / 端口与队列：' + report.status)}</summary>
+    <p>端口包速率按实采间隔计算。端口丢弃与出口队列丢弃分开列示，队列峰值仅覆盖采样点。逐项结果见 Excel 和 JSON。</p>
+    ${pending}</details>`;
+}
+function sharedLinkObservationRows(data) {
+  const rows = [];
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.sharedLinkReport;
+    if (!report) continue;
+    for (const link of report.rows) rows.push([scenario.id, link.cableId, link.fromPortId + ' → ' + link.toPortId,
+      link.sharedDirection ? '所列路径同向共享' : '同线缆反向核对', link.speedMbps, link.maxTxGbps ?? '',
+      link.maxPeerRxGbps ?? '', link.maxCounterRatioPct ?? '', link.txLimitPct, link.status]);
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.message]);
+    if (!report.rows.length && !report.issues.length) rows.push([scenario.id, '', '', '', '', '', '', '', '', report.status]);
+  }
+  return rows;
+}
+function renderSharedLinkObservations(scenario) {
+  const report = scenario.resourceReport?.sharedLinkReport;
+  if (!report) return '';
+  return `<details class="shared-link-observations"><summary>${escapeAttr(scenario.id + ' / 共享链路：' + report.status)}</summary>
+    <p>双端按同一申报边界对时。TX 计数占比按方向计算，对端 RX 单独显示。现场线速占用、丢包和瞬时峰值需独立验证。</p>
+    ${report.rows.map(link => `<p>${escapeAttr(link.cableId + ' / ' + link.fromPortId + ' → ' + link.toPortId + '：' +
+      (link.maxCounterRatioPct === null ? link.status : link.maxCounterRatioPct + '% / 上限 ' + link.txLimitPct + '%'))}</p>`).join('')}
+    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.message)}</p>`).join('')}</details>`;
+}
+function fieldCollectionRows(data) {
+  const rows = [];
+  for (const scenario of getFailoverReview(data).cases) {
+    const field = scenario.resourceReport?.fieldCollectionReport;
+    if (!field) continue;
+    for (const scope of field.scopes) rows.push([scenario.id, scope.label, scope.scope, '', '', '', '',
+      scope.matched ? '本范围声明齐备，未认证' : '待补采集']);
+    for (const member of field.members) rows.push([scenario.id, member.instanceId, member.group,
+      member.hostId + ' / ' + (member.selectedService ? '所选服务实例' : '其他幸存实例'),
+      member.bucketCount ?? '', member.cpuPeakAverageCores ?? '', member.sampledRssPeakMiB ?? '',
+      field.gtmMatched ? '声明齐备，未认证' : '未评估']);
+    for (const issue of field.issues) rows.push([scenario.id, issue.code, issue.path, '', '', '', '', issue.message]);
+  }
+  return rows;
+}
+function renderFieldCollection(scenario) {
+  const field = scenario.resourceReport?.fieldCollectionReport;
+  if (!field) return '';
+  return `<details class="field-collection"><summary>${escapeAttr(scenario.id + ' / 现场采集：' + field.status)}</summary>
+    <p>GTM 同次完整声明 ${field.observedMembers} / ${field.expectedMembers ?? '目录未齐'}。进程采样用于诊断，详细范围与数据见 Excel 和 JSON。</p>
+    ${field.scopes.map(scope => `<p>${escapeAttr(scope.label + '：' + (scope.matched ? '声明齐备' : '待补采集'))}</p>`).join('')}
+    ${field.issues.slice(0, 3).map(issue => `<p>${escapeAttr(issue.path + '：' + issue.message)}</p>`).join('')}</details>`;
+}
+function networkMappingRows(data) {
+  const rows = [];
+  const summary = values => values.slice(0, 8).join('、') + (values.length > 8 ? ' 等 ' + values.length + ' 项，完整清单见 JSON' : '');
+  for (const scenario of getFailoverReview(data).cases) {
+    const mapping = scenario.resourceReport?.networkMappingReport;
+    if (!mapping) continue;
+    rows.push([scenario.id, '范围摘要', '', '', '', '', '', mapping.status +
+      (mapping.sharedDirectionCount === null ? '' : '；所列使用项共享方向 ' + mapping.sharedDirectionCount)]);
+    for (const item of mapping.interfaces) rows.push([scenario.id, '接口 / ' + item.kind, item.id,
+      item.hostId, summary(item.lowerIds), summary(item.portIds), summary(item.egressPortIds), mapping.status]);
+    for (const use of mapping.uses) rows.push([scenario.id, '路径使用', use.id, use.pathId,
+      use.interfaceId, use.sourcePortId, '', mapping.status]);
+    for (const link of mapping.sharedLinks) rows.push([scenario.id, '同向共享', link.cableId, '',
+      summary(link.useIds), link.fromPortId + ' → ' + link.toPortId, '', mapping.status]);
+    for (const issue of mapping.issues) rows.push([scenario.id, '异常/待办', issue.code, '', '', '', '', issue.message]);
+  }
+  return rows;
+}
+function renderNetworkMapping(scenario) {
+  const mapping = scenario.resourceReport?.networkMappingReport;
+  if (!mapping) return '';
+  const summary = scenario.id + '：' + mapping.status + (mapping.sharedDirectionCount === null ? '' :
+    '；所列使用项共享方向 ' + mapping.sharedDirectionCount + ' 个');
+  return `<details class="network-mapping"><summary>${escapeAttr(summary)}</summary><p>Excel 和 JSON 可查看接口下层、物理出口及共享线缆方向。路径清单需与现场采集核对，带宽、切换和生产验收待实测。</p>${mapping.issues.map(issue => `<p>${escapeAttr(issue.message)}</p>`).join('')}</details>`;
+}
+function storageMappingRows(data) {
+  const rows = [];
+  const displayList = items => items.slice(0, 8).join('、') +
+    (items.length > 8 ? ' 等 ' + items.length + ' 项，完整清单见 JSON' : '');
+  for (const scenario of getFailoverReview(data).cases) {
+    const mapping = scenario.resourceReport?.storageReport?.mappingReport;
+    if (!mapping) continue;
+    for (const node of mapping.nodes) {
+      rows.push([scenario.id, node.hostId, node.id, node.kind, node.kernelName, node.majorMinor,
+        displayList(node.backingIds), displayList(node.physicalResources), node.countsForHostIo ? '纳入' : '排除', mapping.status]);
+    }
+    for (const lun of mapping.lunGroups) {
+      rows.push([scenario.id, displayList(lun.attachments.map(item => item.hostId)), lun.wwid,
+        lun.shared ? '跨主机同一 LUN' : '单主机 LUN', '', '',
+        displayList(lun.attachments.map(item => item.hostId + ' × ' + item.pathCount)), 'lun:' + lun.wwid, '排除', mapping.status]);
+    }
+    for (const issue of mapping.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.message]);
+    if (!mapping.nodes.length && !mapping.issues.length) rows.push([scenario.id, '', '', '', '', '', '', '', '', mapping.status]);
+  }
+  return rows;
+}
+function storageObservationRows(data) {
+  const rows = [];
+  for (const scenario of getFailoverReview(data).cases) {
+    const report = scenario.resourceReport?.storageReport;
+    for (const disk of report?.rows || []) {
+      rows.push([scenario.id, disk.hostId, disk.assetId, disk.kernelName + ' / ' + disk.majorMinor,
+        disk.intervalCount, disk.maxAverageIops ?? '未评估', disk.maxAverageMiBps ?? '未评估', disk.status, disk.detail]);
+    }
+    if (!report?.rows?.length) rows.push([scenario.id, '', '', '', '', '', '', '未评估', report?.detail || '缺少设备观测']);
+    for (const issue of report?.issues || []) rows.push([scenario.id, '', '', '', '', '', '', '异常/待办', issue.message]);
+  }
+  return rows;
+}
 function networkObservationRows(data){const out=[];for(const c of getFailoverReview(data).cases){const r=c.resourceReport?.networkReport;for(const x of r?.rows||[])out.push([c.id,x.hostId+' / '+x.nic,x.portName+' / '+x.portId,x.intervalCount,x.maxTxIntervalAverageGbps??'未评估',x.maxRxIntervalAverageGbps??'未评估',x.status,x.detail]);if(!r?.rows?.length)out.push([c.id,'','','','','','未评估','应采接口 '+(r?.expectedInterfaces??'未知')+'；'+(r?.detail||'材料未齐')]);for(const x of r?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
 function replicaObservationRows(data){const out=[],context=getProductionContext(data);for(const c of getFailoverReview(data).cases){const r=c.resourceReport?.replicaReport;for(const x of r?.rows||[]){const group=(c.services||[]).find(v=>v.type==='DN'&&v.group===x.group)?.groupLabel||x.group,reference=context.components.find(v=>v.id===x.referenceInstanceId);out.push([c.id,group,(reference?.hostId||'主机待核')+' / '+group+' / 服务DN',x.hostId+' / '+group+' / 副本',x.intervals,x.maxLagSeconds??'未评估',x.status,x.detail]);}if(!r?.rows?.length)out.push([c.id,'','','','','','未评估','待核副本 '+(r?.expectedMembers??'未知')+'；'+(r?.detail||'材料未齐')]);for(const x of r?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
 function resourceObservationRows(data){const r=getFailoverReview(data),out=[];for(const c of r.cases){const rr=c.resourceReport;if(!rr?.rows?.length)out.push([c.id,'待补充','','','','','未评估',(rr?.issues||[]).map(x=>x.message).join('；')]);for(const x of rr?.rows||[])out.push([c.id,x.targetType+' / '+x.targetId,x.label,x.direction==='min'?'下限':'上限',x.limit??'未评估',x.observed??'未评估',x.unit+' / '+x.status,x.detail]);for(const x of rr?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
-function renderResourceObservations(r){return `<details class="resource-observations"><summary>联合资源观测：${r.cases.filter(c=>c.resourceReport?.declarationsMatched).length} / ${r.cases.length}个声明条件满足；未认证</summary><p>逐区间峰值与MemAvailable最低值；TX/RX分别核对。阈值须附依据。设备/链路/全副本采集完整性和原始数据仍待认证，不据此修改规格。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：'+(c.resourceReport?.status||'未评估')+'；DN副本明细：'+(c.resourceReport?.replicaReport?.status||'未评估')+'；物理网卡：'+(c.resourceReport?.networkReport?.status||'未评估'))}</p>${[...(c.resourceReport?.issues||[]),...(c.resourceReport?.replicaReport?.issues||[]),...(c.resourceReport?.networkReport?.issues||[])].slice(0,3).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}`).join('')}<p>异常及全量指标见Excel“联合资源观测”“DN副本采集核对”“物理网卡区间观测”；无阈值或测量时长不足须补充同次演练资料。</p></details>`;}
+function renderResourceObservations(r){return `<details class="resource-observations"><summary>联合资源观测：${r.cases.filter(c=>c.resourceReport?.declarationsMatched).length} / ${r.cases.length}个声明条件满足；未认证</summary><p>逐区间峰值与MemAvailable最低值；TX/RX分别核对。阈值须附依据。设备/链路/全副本采集完整性和原始数据仍待认证，不据此修改规格。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：'+(c.resourceReport?.status||'未评估')+'；DN副本明细：'+(c.resourceReport?.replicaReport?.status||'未评估')+'；物理网卡：'+(c.resourceReport?.networkReport?.status||'未评估')+'；块设备：'+(c.resourceReport?.storageReport?.status||'未评估')+(c.resourceReport?.storageReport?.mappingReport ? '，'+c.resourceReport.storageReport.mappingReport.status : ''))}</p>${[...(c.resourceReport?.issues||[]),...(c.resourceReport?.replicaReport?.issues||[]),...(c.resourceReport?.networkReport?.issues||[]),...(c.resourceReport?.storageReport?.issues||[])].slice(0,3).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}`).join('')}<p>异常及全量指标见Excel“联合资源观测”“DN副本采集核对”“物理网卡区间观测”“块设备区间观测”；无阈值或测量时长不足须补充同次演练资料。</p>${r.cases.map(renderNetworkMapping).join('')}${r.cases.map(renderFieldCollection).join('')}${r.cases.map(renderSharedLinkObservations).join('')}${r.cases.map(renderSharedQueueObservations).join('')}${r.cases.map(renderShortPeakObservations).join('')}${r.cases.map(renderReplicationBacklog).join('')}${r.cases.map(renderBottleneckReview).join('')}${r.cases.map(renderControlledComparison).join('')}</details>`;}
 function failureCoverageRows(data){const f=getFailoverReview(data).failureCoverage,notes=(f?.issues||[]).map(x=>['目录/基线提示','','','','未评估','','',x.message]),rows=(f?.rows||[]).map(x=>[x.scenario==='host-loss'?'单物理主机':'整机房DC',x.targetId,x.hostIds.join('、'),x.caseIds.join('、')||'未列',x.status,x.capacityMatched?'声明条件满足':'未齐',x.recoveryMatched?'观测声明满足':'未齐',x.detail]);return [...notes,...rows].length?[...notes,...rows]:[['未评估','','','','目录/身份未齐','','','材料未齐']];}
 function batchObservationRows(data){const out=[];for(const c of getFailoverReview(data).cases)for(const x of c.batchReport?.rows||[]){const pool=getProductionContext(data).cnPools.find(p=>p.id===x.poolId),tenant=data.tenantPlans.find(t=>getTenantKey(t)===pool?.tenantId);out.push([c.id+' / '+(tenant?.name||'租户待核')+' / 跑批 / '+(getAzNames(data.mode,data.azCount)[Number(pool?.az)]||'中心待核'),x.assignedWork??'未评估',x.totalSeconds??'未评估',x.completedWork??'未评估',x.remainingWork??'未评估',x.status,x.detail]);}return out;}
 function renderLifecycle(r,data){const f=r.failureCoverage;return `<details class="lifecycle-review"><summary>${escapeAttr('故障覆盖：容量声明 '+(f?.capacityCovered??0)+' / '+(f?.expectedHostScenarios!=null&&f?.expectedDcScenarios!=null?f.rows.length:'目录未齐')+'，恢复观测 '+(f?.recoveryObserved??0)+'；未认证')}</summary><p>${escapeAttr(f?.detail||'目录/材料未齐')}</p>${(f?.issues||[]).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${(f?.rows||[]).filter(x=>!x.recoveryMatched).slice(0,5).map(x=>`<p>${escapeAttr((x.scenario==='host-loss'?'物理机 ':'机房 ')+x.targetId+'：'+x.status)}</p>`).join('')}<p>完整场景清单见Excel；资源瓶颈、逐事务及外部副作用一致性仍未认证。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：跑批全窗口 '+(c.batchReport?.status||'未评估'))}</p>`).join('')}</details>`;}

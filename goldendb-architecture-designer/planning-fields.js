@@ -5,6 +5,11 @@ function add(keys,meaning,unit,collect,example){for(const key of keys.split(' ')
 add('onlineEvidenceState batchEvidenceState','是否已经掌握当前业务的匹配能力数值；已有不等于认证','资料状态','没有匹配SQL、规格、数据、并发的压测资料时选待采集；保留数值但暂停规格计算与导出，补齐后切回已有。','不能把业务TPS当作CN处理能力');
 add('tenantInputView','常用视图按当前场景展示；全部参数可调整完整配置','视图','已有手工规格/数量、热点、明细与窗口约束会在常用视图保留；其余值仍参与原计算，切换不会清空。','参数错误定位会展开完整视图');
 add('qps','同一统计范围内每秒实际执行的SQL次数，不是模板数或业务请求数','SQL QPS','从数据库高峰监控取同一采样窗口的SQL执行总次数÷秒数；保留采样周期与读写模型。','10000 表示每秒执行1万次SQL');
+add('batchTargetTps batchTargetQps','同一跑批峰段的独立数据库计数','TPS / QPS','从同一采样区间的事务提交数、SQL执行数分别除以秒数。','同一 60 秒内的两项计数各自换算。');
+add('batchTransactionTotal batchDualSqlTotal batchDualWindow','计划批次的事务总数、SQL总数及完成窗口','次 / 小时','从批次和任务日志按相同批次统计。窗口用总时长，额外停顿单独录入。','72 万次事务、720 万次 SQL，目标 1 小时。');
+add('batchDualBasis','跑批需求的采集口径','选择','峰段用各自TPS/QPS。已知完整批次工作量时，用总次数加总窗口。','有批次完整日志时可选总次数。');
+add('onlineCoreQps batchCoreQps onlineBenchmarkQps batchBenchmarkQps','对应工作负载的SQL吞吐标定','QPS/核或QPS/实例','用同一SQL和事务模型压测，注明机型、构建、时延和安全水位。','16C 实例在同一压测窗口记录两项吞吐。');
+add('jointDnLocalTps jointDnLocalQps jointDnSource','目标期联机与跑批重叠时的DN本地执行量','TPS / QPS / 来源','同一采样窗口汇总租户各主Group；填报告编号、时间段和目标期假设。','联机和跑批同时执行时的各主 Group 数据。');
 add('sqlPerTxn onlineSqlPerTxn batchSqlPerTxn','一个数据库事务平均执行的SQL次数','SQL次/数据库事务','同一业务、同一时段SQL执行总次数÷数据库事务总数；联机与跑批分别统计。不要套用业务请求TPS。','20仅为口径示例，不是推荐默认');
 add('dataTb currentDataTb plannedDataTb','一个逻辑副本的数据量；先明确当前/目标期、是否含索引和压缩','TB（与容量模板一致）','从现库占用统计及容量规划采集；副本空间、日志和备份另按声明口径处理，目标期数据不重复乘增长。','3 表示3TB单份数据，不是所有副本合计');
 add('cnCores batchCores dnCores cpuCores','单实例或整机的CPU规格，以字段标题所指对象为准','总物理核','从实例资源配额/服务器BOM读取；区分CPU路数、总物理核、线程与vCPU，不能混同。','24表示对象合计24个物理核');

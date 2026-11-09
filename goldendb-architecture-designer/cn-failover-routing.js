@@ -1,5 +1,11 @@
 /* Conserved workload routing, current-design measurements only. Never simulate election or grant recovery. */
 (function(root){'use strict';
+const backlog=root.GoldenDBCnReplicationBacklog||(typeof module==='object'&&module.exports?require('./cn-replication-backlog.js'):null);
+const peaks=root.GoldenDBCnShortPeakObservations||(typeof module==='object'&&module.exports?require('./cn-short-peak-observations.js'):null);
+const queue=root.GoldenDBCnSharedQueueObservations||(typeof module==='object'&&module.exports?require('./cn-shared-queue-observations.js'):null);
+const shared=root.GoldenDBCnSharedLinkObservations||(typeof module==='object'&&module.exports?require('./cn-shared-link-observations.js'):null);
+const collection=root.GoldenDBCnFieldCollection||(typeof module==='object'&&module.exports?require('./cn-field-collection.js'):null);
+const storage=root.GoldenDBCnStorageObservations||(typeof module==='object'&&module.exports?require('./cn-storage-observations.js'):null);
 const resources=root.GoldenDBCnResourceObservations||(typeof module==='object'&&module.exports?require('./cn-resource-observations.js'):null);
 const lifecycle=root.GoldenDBCnLifecycleAudit||(typeof module==='object'&&module.exports?require('./cn-lifecycle-audit.js'):null);
 const joint=root.GoldenDBCnJointServices||(typeof module==='object'&&module.exports?require('./cn-joint-services.js'):null);
@@ -14,7 +20,7 @@ function evaluate(input,context,material,usable=[],now=new Date().toISOString(),
  const issues=[],rows=[],cases=[],add=(severity,code,path,message)=>issues.push({severity,code,path,message});
  const finish=()=>{const blocked=issues.some(x=>x.severity==='error');if(blocked){for(const r of rows){r.matched=false;r.safeRate=null;r.window=null;r.status='阻断/未评估';}for(const c of cases){c.cnMatched=false;c.backlogModelStatus='未评估';resources?.withdraw(c.resourceReport,'上层阻断');lifecycle?.withdrawBatch(c.batchReport,'上层阻断');joint?.withdraw(c.jointReport,'上层阻断');for(const x of c.recoveryRows||[]){x.modelPassed=false;x.serviceRate=null;x.spareRate=null;x.drainSeconds=null;x.status='未评估（上层阻断）';recovery.withdrawObservation(x.observation,'上层阻断');}for(const x of c.services||[]){x.localSafeRate=null;x.status='未评估（上层阻断）';recovery.withdrawObservation(x.observation,'上层阻断');}}}const failureCoverage=lifecycle?.coverage(context,material,cases,usable,blocked)??null;return {failureCoverage,schema:SCHEMA,status:blocked?'阻断':'未评估',issues:[...issues,...(failureCoverage?.issues||[])],rows,cases,authenticated:false,canDeploy:false,canRecover:false,appliedToSizing:false,fullFailureCapacityStatus:'未评估',backlogRecoveryStatus:'未评估',rpoRtoStatus:'未评估'};};
  if(input==null){add('unknown','route-missing','failover','缺少正常分流与故障路由账本；不能把每AZ完整负载相加，不能只按剩余CN数判断接管。');return finish();}
- if(!envelope||!environment||!json||!recovery||!joint||!lifecycle||!resources){add('unknown','route-module','failover','故障路由依赖模块未加载');return finish();}
+ if(!envelope||!environment||!json||!recovery||!joint||!lifecycle||!resources||!storage){add('unknown','route-module','failover','故障路由依赖模块未加载');return finish();}
  const fields=(x,allowed,p)=>{if(!obj(x)){add('error','route-type',p,'须为对象');return false;}for(const k of Object.keys(x))if(!allowed.includes(k))add('error','route-field',p+'.'+k,'未知字段，不接受自填通过、容量或丢流抵消');return true;};
  try{if(new TextEncoder().encode(json.canonical(input)).length>LIMITS.bytes)throw Error('size');json.canonical(envelope.binding(context,material));}catch{add('error','route-json','failover','须为不超过4MiB的完整有限JSON');return finish();}
  if(!fields(input,['schema','binding','streams','cases'],'failover'))return finish();if(input.schema!==SCHEMA)add('error','route-schema','failover','路由格式版本不支持');
@@ -22,6 +28,12 @@ function evaluate(input,context,material,usable=[],now=new Date().toISOString(),
  const pools=context?.cnPools,components=context?.components,hosts=material?.topology?.hosts,points=material?.cnEnvelope?.points,requests=material?.cnEnvelope?.requests,records=material?.capacityProfiles?.records,evidence=material?.evidence;
  if(context?.entry!=='business'||![pools,components,hosts,points,requests,records,evidence,usable].every(list)||!pools.length||!unique(pools.map(p=>p?.id))||!unique(components.map(c=>c?.id))||!unique(hosts.map(h=>h?.id))||components.some(c=>!token(c.hostId)||!hosts.some(h=>h.id===c.hostId))){add('unknown','route-context','failover','当前CN池/实例/主机/测量目录不完整或不唯一');return finish();}
  if(!list(input.streams)||input.streams.length>LIMITS.streams||!list(input.cases)||input.cases.length>LIMITS.cases){add('error','route-budget','failover','清单非法或超出2000业务流/100情景的本地预算，不输出部分结果');return finish();}
+ if(input.cases.reduce((total,c)=>total+backlog.sampleCount(c?.replicationBacklog),0)>backlog.MAX_POINTS){add('unknown','backlog-budget','failover','全部情景复制位置读数超过10000点，不输出部分结果');return finish();}
+ if(input.cases.reduce((total,c)=>total+peaks.sampleCount(c?.shortPeakObservations),0)>peaks.MAX_POINTS){add('unknown','peak-budget','failover','全部情景短区间及水位读数超过10000点，不输出部分结果');return finish();}
+ if(input.cases.reduce((total,c)=>total+queue.sampleCount(c?.sharedQueueObservations),0)>queue.MAX_POINTS){add('unknown','queue-obs-budget','failover','全部情景端口和队列采样超过10000点，不输出部分结果');return finish();}
+ if(input.cases.reduce((total,c)=>total+shared.sampleCount(c?.sharedLinkObservations),0)>shared.MAX_POINTS){add('unknown','shared-obs-budget','failover','全部情景共享线缆计数超过10000点，不输出部分结果');return finish();}
+ if(input.cases.reduce((total,c)=>total+collection.sampleCount(c?.fieldCollection),0)>collection.MAX_SAMPLES){add('unknown','field-budget','failover','全部情景 GTM 采集超过 10000 个区间，不输出部分结果');return finish();}
+ if(input.cases.reduce((total,c)=>total+storage.sampleCount(c?.storageObservations),0)>storage.MAX_POINTS){add('unknown','storage-budget','failover','全部情景块设备采样超过 10000 点，未评估');return finish();}
  if(input.cases.reduce((n,c)=>n+(list(c?.resourceObservations?.networkObservations?.interfaces)?c.resourceObservations.networkObservations.interfaces.reduce((v,i)=>v+(list(i?.samples)?i.samples.length:0),0):0),0)>10000){add('unknown','net-observation-budget','failover','全部场景物理网卡计数点超过10000预算，不提供部分覆盖');return finish();}
  if(input.cases.reduce((n,c)=>n+(list(c?.resourceObservations?.replicaObservations?.members)?c.resourceObservations.replicaObservations.members.reduce((v,m)=>v+(list(m?.samples)?m.samples.length:0),0):0),0)>10000){add('unknown','replica-budget','failover','全部场景副本区间总数超过10000预算，不提供部分覆盖');return finish();}
  if(input.cases.reduce((n,c)=>n+(list(c?.resourceObservations?.metrics)?c.resourceObservations.metrics.reduce((v,m)=>v+(list(m?.samples)?m.samples.length:0),0):0),0)>10000){add('unknown','resource-budget','failover','全部场景资源观测区间总数超过10000本地预算，不提供部分结论');return finish();}
@@ -45,7 +57,7 @@ function evaluate(input,context,material,usable=[],now=new Date().toISOString(),
  if(streams.size!==groups.length)add('unknown','route-coverage','failover.streams','须覆盖当前全部租户/工作负载业务流，不把部分业务当完整方案');
  if(context.cnFailoverStructureStatus!=='结构算式满足')add(context.cnFailoverStructureStatus==='阻断'?'error':'unknown','route-structure','failover','当前全部保留配置结构尚未确认；原始JSON同样不提供正向故障容量');
  const header=issues.slice(),env=environment.evaluate(material.cnEnvelope?.environmentRuns,context,material,now),seen=new Set();
- for(const c of input.cases){const start=issues.length,p='case '+(token(c?.id)?c.id:'?');if(!fields(c,['id','scenario','unavailableHostIds','additionalTransitionSeconds','routes','requestIds','evidenceIds','onlineRecovery','dependencyServices','jointServices','batchObservations','resourceObservations'],p))continue;
+ for(const c of input.cases){const start=issues.length,p='case '+(token(c?.id)?c.id:'?');if(!fields(c,['id','scenario','unavailableHostIds','additionalTransitionSeconds','routes','requestIds','evidenceIds','onlineRecovery','dependencyServices','jointServices','batchObservations','resourceObservations','storageObservations','networkMapping','fieldCollection','sharedLinkObservations','sharedQueueObservations','shortPeakObservations','replicationBacklog','bottleneckReview','controlledComparison'],p))continue;
   if(!token(c.id)||seen.has(c.id))add('error','route-case',p,'情景ID非法或重复');seen.add(c.id);
   const lost=c.unavailableHostIds;if(!unique(lost)||!lost.length||lost.some(h=>!hosts.some(x=>x.id===h)))add('error','route-loss',p,'失效主机须为当前非空、不重复的精确清单');
   if(!['host-loss','site-loss'].includes(c.scenario)||c.scenario==='host-loss'&&lost?.length!==1)add('error','route-scenario',p,'仅支持恰好单机或完整单中心失效；城市/组合故障未建模');
@@ -97,12 +109,12 @@ function evaluate(input,context,material,usable=[],now=new Date().toISOString(),
   const extra=recovery.auditCase(c,context,material,caseRows,dnMatches);issues.push(...extra.issues);
   const jointReport=joint.audit(c.jointServices,c,context,material,caseRows,validatedRates);issues.push(...jointReport.issues);
   const batchReport=lifecycle.auditBatch(c,context,material,caseRows);issues.push(...batchReport.issues);
-  const resourceReport=resources.audit(c,context,material,jointReport);issues.push(...resourceReport.issues,...(resourceReport.replicaReport?.issues||[]),...(resourceReport.networkReport?.issues||[]));
+  const resourceReport=resources.audit(c,context,material,jointReport);issues.push(...resourceReport.issues,...(resourceReport.replicaReport?.issues||[]),...(resourceReport.networkReport?.issues||[]),...(resourceReport.storageReport?.issues||[]),...(resourceReport.networkMappingReport?.issues||[]),...(resourceReport.fieldCollectionReport?.issues||[]),...(resourceReport.sharedLinkReport?.issues||[]),...(resourceReport.sharedQueueReport?.issues||[]),...(resourceReport.shortPeakReport?.issues||[]),...(resourceReport.replicationBacklogReport?.issues||[]),...(resourceReport.bottleneckReport?.issues||[]),...(resourceReport.controlledComparisonReport?.issues||[]));
   cases.push({...extra,jointReport,batchReport,resourceReport,unavailableHostIds:unique(lost)?[...lost]:[],id:c.id,scenario:c.scenario,cnMatched:caseRows.length>0&&caseRows.every(r=>r.matched),dependencyGroups:[...dependencyGroups.values()],dependencyStatus:'仅必要幸存配置计数，服务角色/仲裁/容量未评估',canRecover:false,rpoRtoStatus:'未评估'});
  }
  if(!input.cases.length)add('unknown','route-cases','failover.cases','尚未列出故障路由情景及相应测量，不生成默认接管方案');
  add('unknown','route-production-boundary','failover','仅当前逻辑设计的业务守恒、CN声明容量与DN/GTM必要幸存配置；完整故障覆盖、真实切流/HA/积压恢复及生产准入未验证');
  return finish();
 }
-const api={SCHEMA,LIMITS,fraction,template,recoveryTemplate:(context,material)=>{if(!recovery)throw Error('追赶/服务模块未加载');return resources.templateCases(context,lifecycle.templateCases(context,joint.templateCases(context,recovery.templateCases(context,material))));},evaluate};root.GoldenDBCnFailoverRouting=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={SCHEMA,LIMITS,fraction,template,recoveryTemplate:(context,material)=>{if(!recovery)throw Error('追赶/服务模块未加载');return collection.templateCases(context,resources.templateCases(context,lifecycle.templateCases(context,joint.templateCases(context,recovery.templateCases(context,material)))));},evaluate};root.GoldenDBCnFailoverRouting=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

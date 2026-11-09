@@ -13,11 +13,15 @@ function formula(data,hostCount){
    if(t.cnWorkloads){
     for(const w of t.cnWorkloads){
      lines.push(w.label+'CN：目标 '+num(w.target)+' '+w.unit+'；当前 '+num(w.cores)+'C/'+num(w.memoryGb)+'GB，单实例安全初算 '+num(w.k)+' × '+num(w.water)+' × '+num(w.cores)+' = '+num(w.capacity/w.count)+' '+w.unit+'；各中心 '+w.cnByAz.join(' / ')+'。');
+     if(Number.isFinite(w.targetQps))lines.push(w.label+' SQL 目标 '+num(w.targetQps)+' QPS，单 CN '+num(w.safeQpsPerNode)+' QPS。分别计算后取 max('+w.countByTps+', '+w.countByQps+')。');
+     if(w.windowAudit?.nominalSql)lines.push('窗口内 '+num(w.windowAudit.nominalTransactions)+' 次事务、'+num(w.windowAudit.nominalSql)+' 次 SQL。估计 '+num(w.windowAudit.seconds)+' / '+num(w.windowAudit.windowSeconds)+' 秒，取两维中较长时长。');
      if(w.windowSizing)lines.push('窗口反算目标 '+num(w.sizingTarget)+' '+w.unit+'，预留 '+w.sizingReserve+' CN；窗口/重试详见完整依据。');
     }
-   }else lines.push('CN：SQL QPS '+num(t.qps)+' ÷ 每事务SQL数 '+num(data.sqlPerTxn)+' = '+num(t.businessTxnTps)+' TPS；增长后目标 '+num(t.cnTargetTps)+' TPS；单实例安全初算 '+num(t.cnSafeTpsPerNode)+' TPS；当前 '+t.cnCores+'C/'+t.cnMemoryGb+'GB，各中心 '+(t.cnByAz||Array(data.azCount).fill(t.cnPerAz)).join(' / ')+'。');
+   }else if(data.dualSizing)lines.push('CN：MAX(ceil('+num(t.cnTargetTps)+' TPS ÷ 单 CN 标定), ceil('+num(t.cnTargetQps)+' QPS ÷ 单 CN 标定))；原始数量 '+t.cnRaw+'，应用 HA 策略后 '+t.cnPerAz+'/生产 AZ；各中心 '+t.cnByAz.join(' / ')+'。');
+   else lines.push('CN 诊断换算：SQL QPS '+num(t.qps)+' ÷ 每事务SQL数 '+num(data.sqlPerTxn)+' = '+num(t.businessTxnTps)+' TPS；增长后目标 '+num(t.cnTargetTps)+' TPS；单实例安全初算 '+num(t.cnSafeTpsPerNode)+' TPS；当前 '+t.cnCores+'C/'+t.cnMemoryGb+'GB，各中心 '+(t.cnByAz||Array(data.azCount).fill(t.cnPerAz)).join(' / ')+'。');
+   if(data.dualSizing&&t.cnWorkloads&&!Number.isFinite(t.cnWorkloads[0]?.targetQps))lines.push('联机 SQL QPS 目标 '+num(t.cnTargetQps)+'；单 CN 初算 '+num(t.cnSafeQpsPerNode)+' QPS。');
    lines.push('容量分片取 ceil(目标期单份数据 ÷ 单主DN容量水位)，并与适用性能约束联合核对。');
-   lines.push('目标期单份数据 '+num(t.futureDataTb)+'TB；DN容量维度 '+num(t.shardByCapacity)+' Group / 性能维度 '+(t.dnLocalWorkload?'未评估（本地工作量）':num(t.shardByTps)+' Group')+'；当前 '+t.dnCores+'C/'+t.dnMemoryGb+'GB。');
+   lines.push('目标期单份数据 '+num(t.futureDataTb)+'TB；DN容量维度 '+num(t.shardByCapacity)+' Group / 性能维度 '+(t.dnLocalWorkload?'未评估（本地工作量）':t.dnJointUnknown?'未评估（共享负载未提供）':num(t.shardByTps)+' Group')+'；当前 '+t.dnCores+'C/'+t.dnMemoryGb+'GB。');
    if(t.dnLocalWorkload)lines.push('本地工作量 = Σ(类别数据库TPS × 每事务该Group工作量)；单键负载不按分片数摊薄，DN规格仅资源暂定。');
   }
   lines.push('DN实例 = '+t.shardCount+' Group × '+t.replicasPerShard+' 副本 = '+t.dnInstances+'；实例数不等于主机数。');
