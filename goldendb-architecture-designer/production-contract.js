@@ -58,13 +58,18 @@ function evaluate(input,context,now=new Date().toISOString()){
  if(context.structuralStatus==='blocked')error('plan-blocked','$context','当前规划已有身份、落位或资源红线，不能送作可实施方案');
  if(context.structuralStatus==='unknown')missing('$context','当前规划结构尚未验证');
  for(const tenant of Array.isArray(context.snapshot?.tenantPlans)?context.snapshot.tenantPlans:[])if(tenant?.dnLocalWorkload){missing('$.dnLocalWorkload','DN本地工作量尚未匹配可信规格/正常及故障能力，旧TPS声明不能替代');rows.push({category:'dn-local-workload',label:'DN本地工作量 / '+(typeof tenant.tenantId==='string'?tenant.tenantId:'租户'),status:'未评估',detail:'本地工作量已进入当前快照；规格/分片推荐与故障性能未验证，不能使用旧TPS标定补齐'});}
+ const selected=context.snapshot?.product;
+ if(selected?.key && capabilities?.assessPlanningDeployment){
+  const matrix=capabilities.assessPlanningDeployment({key:selected.key,rawBuild:selected.targetVersion,
+   carrier:'physical',topology:context.snapshot.mode});
+  if(!matrix.canPlan||matrix.product.productId!==selected.productId)error('planning-deployment-matrix','$.design','快照的产品、构建或组网与当前物理机诊断模型不匹配。');
+ }
  if(input==null){missing('$','尚未导入与当前规划绑定的生产评审材料');return finish();}
  try{if(new TextEncoder().encode(canonical(input)).length>LIMIT){error('size','$','材料超过4MiB检查上限');return finish();}}catch{error('json','$','材料须为有限、非稀疏的JSON数据');return finish();}
  if(!fields(input,['schema','design','topology','evidence','infrastructure','capabilities','connectivity','capacityProfiles','dnMatching','cnEnvelope'],'$'))return finish();
  if(input.schema!==SCHEMA)error('schema','$.schema','不支持此材料版本');
  if(!fields(input.design,['id','revision','targetVersion','environmentId','entry','snapshot','productId'],'$.design'))return finish();
  const d=input.design;
- const selected=context.snapshot?.product;
  if(selected&&(d.productId!==selected.productId||d.targetVersion!==selected.targetVersion))error('planning-product-mismatch','$.design','材料的产品或构建与当前规划不符；按选定产品和构建重新取证。');
  if(d.productId!=null&&(typeof d.productId!=='string'||!profiles||!Object.hasOwn(profiles.PRODUCTS,d.productId)))error('product','$.design.productId','产品身份未支持，不能由单分片或版本号猜测');
  if(d.productId!=null&&profiles)for(const issue of profiles.productVersionIssues(d.productId,d.targetVersion))add(issue.severity,issue.code,'$.design.'+issue.path,issue.message);

@@ -4,6 +4,12 @@ const definitions=Object.create(null);
 function add(keys,meaning,unit,collect,example){for(const key of keys.split(' '))definitions[key]={meaning,unit,collect,example};}
 add('onlineEvidenceState batchEvidenceState','是否已经掌握当前业务的匹配能力数值；已有不等于认证','资料状态','没有匹配SQL、规格、数据、并发的压测资料时选待采集；保留数值但暂停规格计算与导出，补齐后切回已有。','不能把业务TPS当作CN处理能力');
 add('tenantInputView','常用视图按当前场景展示；全部参数可调整完整配置','视图','已有手工规格/数量、热点、明细与窗口约束会在常用视图保留；其余值仍参与原计算，切换不会清空。','参数错误定位会展开完整视图');
+add('planningBuild','当前设计和证据绑定的完整构建号','文本','从安装包清单或现网版本页复制，保留原有前缀、数字和后缀。仅有速记时向版本交付方核对完整值。','6.1.4 为写法示例；614 不自动转换');
+add('planningCarrier','实际运行实例的资源载体','选择项','从部署标准或平台团队确认。容器需核对配额、节点池与调度约束。','物理机使用物理核和服务器清单');
+add('businessDataBasis','容量时点；决定单份数据是否还要计算增长','选择项','区分数据库现状盘点与目标期容量表；按表数据、索引和随副本日志对齐口径。','已有目标期 3.2 TB 选目标期量');
+add('businessOnlineLoadBasis businessBatchLoadBasis','录入的峰值或总工作量所属时点','选择项','对照同一采样期和容量计划。当前监控量需外推，已外推的需求直接录入；跑批窗口、暂停和重试另外核对。','联机填当前峰值，跑批可填已预算的目标批次总量');
+add('businessPlannedDataTb','目标期单份数据，含索引和随副本日志','TB','汇总同一目标期容量计划中的表、索引和随副本日志，不乘副本数，独立备份另计。','2 TB 表 + 1 TB 索引 + 0.2 TB 日志 = 3.2 TB');
+add('businessDemandSource','需求容量或负载的出处，与处理能力标定分开','文本','记录容量表编号、监控采样时段或批次日志标识。','容量预算 Q4；联机月末峰值 10:00–10:05');
 add('qps','同一统计范围内每秒实际执行的SQL次数，不是模板数或业务请求数','SQL QPS','从数据库高峰监控取同一采样窗口的SQL执行总次数÷秒数；保留采样周期与读写模型。','10000 表示每秒执行1万次SQL');
 add('batchTargetTps batchTargetQps','同一跑批峰段的独立数据库计数','TPS / QPS','从同一采样区间的事务提交数、SQL执行数分别除以秒数。','同一 60 秒内的两项计数各自换算。');
 add('batchTransactionTotal batchDualSqlTotal batchDualWindow','计划批次的事务总数、SQL总数及完成窗口','次 / 小时','从批次和任务日志按相同批次统计。窗口用总时长，额外停顿单独录入。','72 万次事务、720 万次 SQL，目标 1 小时。');
@@ -20,7 +26,7 @@ add('onlineBenchmarkCores batchBenchmarkCores dnReferenceCores','压测时实际
 add('onlineBenchmarkMemoryGb batchBenchmarkMemoryGb dnReferenceMemoryGb','压测时实例实际内存','GB','从同一条压测记录采集，与核数、吞吐和SQL模型绑定。','64表示标定时64GB内存');
 add('cpuLimit onlineCpuLimit batchCpuLimit reserveRatio','水位或资源预留比例，以标题指定含义为准','0至1比例','由容量或压测策略给定；已含安全余量的能力不重复折减，资源预留与性能折减不要混同。','0.7表示70%，不能输入70；预留0.35表示35%');
 add('onlineGrowth batchGrowth growthFactor transactionGrowthFactor dataGrowthFactor','指定规划周期的增长倍数；是否按年累乘以标题为准','倍数','根据业务增长预测填写，核对规划年数；已给目标期数据不得再次增长。','1.5表示原来的1.5倍，即增长50%');
-add('years dataYears plannedDataYears','规划或增长时长，以标题口径为准','年','由容量规划的起止日期计算；与当前/目标期口径一起记录。','3表示3年，不是增长3倍');
+add('years dataYears plannedDataYears businessPlannedDataYears','规划或增长时长，以标题口径为准','年','由容量规划的起止日期计算；与当前/目标期口径一起记录。','3表示3年，不是增长3倍');
 add('onlineCount batchCount','每生产AZ的CN实例数量；字段约定0为自动时可填0','实例/生产AZ','已有数量从部署清单取得；自动数量仍需标定、落位与故障承载验证。','0=自动，正整数=手工保留数量');
 add('cnPerAz','指定租户在每个生产AZ的CN实例数','实例/生产AZ','从当前部署或接管目标确定；物理机故障可能同时损失多个实例。','2表示该AZ内2个CN，不是集群总数');
 add('replicaCount','每个DN Group的总副本数，包含主副本','副本/Group','依据具体产品版本、故障域和复制/仲裁要求确认；不能从奇偶数直接推出HA正确。','6表示1主5从，不表示允许任一机房故障继续写');
@@ -35,7 +41,8 @@ add('batchPauseMinutes','在总作业窗口内额外不可执行的停顿时间'
 add('batchRetryRatio','故障或重试增加的额外工作量比例','非负比例','从作业重试记录统计；已经在总工作量中包含的重试不要再次增加。','0.1表示额外增加10%工作量');
 add('jointDnTps','联机/跑批共享DN的匹配混合负载规划量；0表示未评估','等效TPS（需匹配标定模型）','根据同时运行的SQL和跨片事务混合压测，不能直接相加不同事务/业务单位的吞吐。','0=未评估，不是共享DN无负载');
 add('dnHotspotFactor dnDataSkewFactor','最热负载或最大分片相对平均值的倍数，以标题为准','倍数，至少1','采集逐Group负载/数据；已录逐Group明细时不重复乘倍数，增加分片不一定解除单键热点。','1=均匀假设，2=最大约为平均2倍');
-add('dnGroupDataInput currentDnGroupDataInput','按G1起排列的单份分片数据，不填副本合计','JSON数字数组，TB','从逐Group数据统计采集；核对当前/目标期、长度与合计，缺口不要用均匀数据掩盖。','[1.5,0.5]表示两组各1.5TB和0.5TB');
+add('shardCandidateInput','当前绑定下的另一套候选分片分布；不会替换现行组网','JSON；目标期单份 TB、行数','先载入模板。groups 填候选组数，dataByGroupTb 填 G1 起的单份 TB 数组，mapping 填 {key,source}。table 可填 {name,rows,source,rowsByGroup,limit:{rows,source},keys:{distinct,maxRows,source}}。行数从同一目标期统计和分片键重放结果采集；仅比较本项目确认的行数水位。','两组容量 [1.8,1.2] 合计 3 TB；一条热点键的行必须同组，不能均摊。');
+add('dnGroupDataInput currentDnGroupDataInput businessPlannedDnGroupDataInput','按G1起排列的单份分片数据，不填副本合计','JSON数字数组，TB','从逐Group数据统计采集；核对当前/目标期、长度与合计，缺口不要用均匀数据掩盖。','[1.5,0.5]表示两组各1.5TB和0.5TB');
 add('dnLoadMode','旧事务分摊假设与DN本地工作量是不同口径；跨片本地合计可大于租户TPS','口径选择','仅有租户TPS时保留旧初算；有逐Group或事务类别映射时选择高级本地模型。未知不能硬拆分。','本地模型须固定Group候选，规格暂定；旧值隐藏后不参与本次负载审计');
 add('dnLocalWorkloadInput','当前候选Group的规划期本地工作量，已含增长；不是生产标定','JSON；local-txn/s、local-sql/s或group-work/s','先下载当前租户模板，自动填准确规划TPS和Group数；从同一目标期SQL/事务脚本与分发键映射采集。groups逐组给值，或transactions按dbTps×workPerTxn映射；填写sqlModelId、partitionModelId、source。hotKeyAssessment明确unknown/listed/none-declared，热点rate不能超过所在Group。改变Group或业务TPS须重新映射。完整示例见docs/dn-local-workload-v1.md；没有数据保留未评估，不用旧TPS补齐。','{"schema":"goldendb-dn-local-workload-v1","unit":"local-txn/s","basis":"planned","groupCount":2,"businessDbTps":1000,"sqlModelId":"SQL-r1","partitionModelId":"KEY-r1","source":"报告定位","groups":[1000,1000],"hotKeyAssessment":"unknown","hotKeys":[]} 仅示例，不是实测；Group数和TPS须与页面相同');
 add('dnGroupTpsInput','旧模型的事务分摊假设；不是跨片DN本地实测工作量','JSON数字数组，等效TPS','只能在同事务分摊口径下填写并核对合计；跨片本地读写负载须选择DN本地工作量模型，不能强行归一。','[2000,1000]仅表示两组分摊假设');
@@ -44,7 +51,7 @@ add('name','业务租户显示名称，不是内部稳定身份','文本','使�
 add('designModule','选择业务负载测算或已有资源反推；两个入口含义不同','选择项','有业务吞吐需求用业务测算；已知服务器/实例配置用资源反推，反推不能证明性能。','已有60台只说明资源约束，不自动证明吞吐可达');
 add('environmentType','本次用途为POC或生产规划','选择项','由项目阶段确认；POC通过不替代生产的故障、性能和恢复验收。','生产选项不会自动批准上线');
 add('planningPurpose','新建重算或当前工具支持的扩容诊断','选择项','实施扩容须提供真实基线并保留旧绑定；当前快照诊断不等于已实现增量迁移。','缺现网基线时不能输出可实施扩容');
-add('deploymentMode','业务/复制副本所处的城市与中心范围','选择项','根据业务连续性目标、中心目录及网络条件确认；中心数不能直接推出RPO/RTO。','本地＋同城是两中心，不等于两地灾备');
+add('deploymentMode reverseDeploymentMode','当前诊断的城市、中心及集群范围','选择项','从中心目录、复制拓扑和故障目标收集。两地四中心先区分单集群多 AZ 与 DRSP 双集群，核对各自的构建及复制范围。','同城双中心和两地三中心是不同拓扑；中心数不能直接推出 RPO/RTO');
 add('dbShape type','当前工具中的单分片或分布式租户形态，不等同独立Lite产品','选择项','结合数据、事务和分片需求及准确产品版本确认；Lite独立规则尚待实现。','单分片租户不自动变为GoldenDB Lite V7');
 add('deploymentStrategy','该租户共享规划服务器池或使用独立租户池','选择项','由隔离/合规和资源复用策略确定；复用规划池不代表已核验现网库存。','独立池的空余不能自动借给其他租户');
 add('primaryStrategy','租户主副本的允许中心与均衡策略','选择项','按主站要求及故障域确认；只在允许候选范围均衡，不能为主差≤1打破副本隔离。','主全部本地与跨中心均衡是不同约束');

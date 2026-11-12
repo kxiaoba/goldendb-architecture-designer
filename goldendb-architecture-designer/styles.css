@@ -2569,3 +2569,38 @@ a {
 .measured-cn{margin-top:14px;padding:12px;border:1px solid #315349}.measured-cn summary{cursor:pointer;overflow-wrap:anywhere}.measured-cn p{overflow-wrap:anywhere}.measured-cn>details{margin:10px 0}
 
 .failover-review{margin-top:14px;padding:12px;border:1px solid #315349}.failover-review summary{cursor:pointer;overflow-wrap:anywhere}.failover-review p{overflow-wrap:anywhere}.failover-review>details{margin:10px 0}
+
+#physicalCalibrationInput,
+.planning-json-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 8px;
+  font: inherit;
+}
+#physicalCalibrationRows,
+#shardCandidateReview,
+#tenantIsolationRows,
+#tenantIsolationEvidenceRows,
+#gtmWindowRows,
+#gtmWindowEvidenceRows,
+#gtmNormalCapacityRows,
+#gtmFaultWindowRows,
+#gtmFaultCapacityRows,
+#gtmFaultCapacityEvidenceRows,
+#jointRecoveryPending,
+#jointRecoveryAll,
+#jointRecoveryStatus {
+  overflow-wrap: anywhere;
+}
+
+#planningDeploymentMatrix {
+  margin: 10px 0 16px;
+  overflow-wrap: anywhere;
+}
+#planningDeploymentRows {
+  padding-left: 1.25rem;
+}

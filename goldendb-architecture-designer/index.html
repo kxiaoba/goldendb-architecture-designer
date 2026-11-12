@@ -64,11 +64,25 @@
                 <option value="lite-v7">GoldenDB Lite V7 集中式（暂未建模）</option>
               </select>
             </label>
-            <label class="field"><span>版本与补丁 / 构建号</span>
+            <label class="field"><span>完整版本 / 构建号</span>
               <input id="planningBuild" type="text" maxlength="96" placeholder="从安装包清单或现网版本页复制">
             </label>
           </div>
-          <p class="field-help">构建号用于绑定材料；填写后仍需核对该构建的部署支持和生产证据。</p>
+          <p class="field-help">从安装包或现网版本页复制完整值。评审材料须逐字匹配。</p>
+          <label class="field"><span>部署载体</span><select id="planningCarrier">
+            <option value="physical">物理机</option>
+            <option value="container">容器（概念核对）</option>
+            <option value="unknown">待确认</option>
+          </select><small>按项目部署标准选择。</small></label>
+
+          <section id="planningDeploymentMatrix" aria-label="部署能力矩阵">
+            <p id="planningDeploymentStatus" class="field-help" aria-live="polite"></p>
+            <details>
+              <summary>部署能力矩阵与资料出处</summary>
+              <ul id="planningDeploymentRows"></ul>
+              <p id="planningDeploymentSources" class="field-help"></p>
+            </details>
+          </section>
 
           <details id="controlResourceFields">
             <summary>GTM / 管理实例资源（混部和水位校验）</summary>
@@ -107,12 +121,14 @@
                 <option value="local1az">本地单机房（POC）</option>
                 <option value="local2az">同城本地两机房</option>
                 <option value="twoSiteThreeDc" selected>同城异地两地三中心</option>
+                <option value="twoSiteFourDc">两地四中心 · 单集群（概念）</option>
+                <option value="twoSiteFourDcDrsp">两地四中心 · DRSP 双集群（概念）</option>
                 <option value="threeSiteFiveDc">三地五中心</option>
               </select>
             </label>
 
             <label class="field">
-              <span>数据库形态</span>
+              <span>计算形态（随产品模板设置）</span>
               <select id="dbShape">
                 <option value="distributed" selected>分布式</option>
                 <option value="centralized">集中式</option>
@@ -402,6 +418,8 @@
                 <option value="local1az">本地单机房（POC）</option>
                 <option value="local2az">同城本地两机房</option>
                 <option value="twoSiteThreeDc" selected>同城异地两地三中心</option>
+                <option value="twoSiteFourDc">两地四中心 · 单集群（概念）</option>
+                <option value="twoSiteFourDcDrsp">两地四中心 · DRSP 双集群（概念）</option>
                 <option value="threeSiteFiveDc">三地五中心</option>
               </select>
             </label>
@@ -644,6 +662,80 @@
           </div>
           <section aria-labelledby="placementDetailsTitle">
             <h3 id="placementDetailsTitle">节点落位与主分布</h3>
+            <details id="physicalCalibrationPanel" hidden>
+              <summary>CN / DN 物理机标定核对（可选）</summary>
+              <p class="workload-help">选一个已落位的 CN 或主 DN，载入模板，再从同次压测报告填写构建、机型、实例规格、负载和两项吞吐。核对结果仅供正常场景评审。</p>
+              <label class="field"><span>待核对实例</span><select id="physicalCalibrationTarget"></select><small id="physicalCalibrationTargetInfo"></small></label>
+              <details><summary>填写说明与单位</summary>
+                <p class="workload-help">保留模板的目标和绑定。按报告填写载体 physical、CPU 单位 physicalCores、内存 GB 或 GiB，数据 TB 或 TiB。CN 填数据库事务 TPS 与 SQL QPS，主 DN 填本地事务 TPS 与本地 SQL QPS。两项来自同一窗口。原始吞吐用 raw 并填折减系数 factor；已含目标水位用 safe 且 factor 留 null。source 填报告编号及页码。</p>
+              </details>
+              <button id="physicalCalibrationTemplate" class="ghost-btn compact-btn" type="button" disabled>载入模板（覆盖编辑区）</button>
+              <label class="field"><span>标定资料 JSON</span><textarea id="physicalCalibrationInput" rows="6" maxlength="131072" spellcheck="false"></textarea></label>
+              <button id="physicalCalibrationCheck" class="ghost-btn compact-btn" type="button" disabled>核对标定资料</button>
+              <p id="physicalCalibrationStatus" class="workload-help" aria-live="polite"></p>
+              <ul id="physicalCalibrationRows"></ul>
+            </details>
+            <details id="tenantIsolationPanel" hidden>
+              <summary>租户隔离与合并候选（可选）</summary>
+              <p class="workload-help">先选候选类型与涉及租户，再载入模板。独立服务器资源池只描述主机落位。候选核对不会更改当前租户、集群或主机清单。</p>
+              <label class="field"><span>新模板的候选类型</span><select id="tenantIsolationKind">
+                <option value="host-share">共享物理机，保留租户</option>
+                <option value="cluster-share">共数据库集群，保留租户</option>
+                <option value="tenant-merge">合并为一个租户</option>
+              </select></label>
+              <label class="field"><span>涉及租户（多选 2–16 个）</span><select id="tenantIsolationMembers" multiple size="3"></select></label>
+              <details><summary>资料收集与格式</summary>
+                <p class="workload-help">填业务和来源集群 ID、隔离要求、负责人同意范围，以及授权、事务、变更、资源和目标构建依据。共集群或合并需明确兼容模式与字符集。联机峰值使用同一 UTC 起点与桶宽，或按各租户独立峰值保守相加。</p>
+                <a href="./docs/remediation-rd-b5-tenant-isolation.md" target="_blank" rel="noopener">查看字段与填写示例</a>
+              </details>
+              <button type="button" class="ghost-btn compact-btn" id="tenantIsolationTemplate" disabled>载入候选模板（覆盖编辑区）</button>
+              <label class="field"><span>候选资料 JSON</span><textarea id="tenantIsolationInput" class="planning-json-input" rows="6" maxlength="131072" spellcheck="false"></textarea></label>
+              <button type="button" class="ghost-btn compact-btn" id="tenantIsolationCheck" disabled>核对隔离候选</button>
+              <p id="tenantIsolationStatus" class="workload-help" aria-live="polite"></p>
+              <ul id="tenantIsolationRows"></ul>
+              <details id="tenantIsolationEvidence" hidden><summary>查看成员与证据来源</summary><ul id="tenantIsolationEvidenceRows"></ul></details>
+            </details>
+            <details id="gtmWindowPanel" hidden>
+              <summary>GTM Group 同窗操作量（可选）</summary>
+              <p class="workload-help">按组填写所有绑定租户的联机、跑批及背景流。同一操作模型内，先逐桶汇总再取峰值。可选关联正常压测档案；故障接管另行评审。</p>
+              <label class="field"><span>GTM Group</span><select id="gtmWindowGroup"></select><small id="gtmWindowTargetInfo"></small></label>
+              <details><summary>收集与填写方法</summary>
+                <p class="workload-help">从服务端同次采集或匹配回放报告取得操作计数，先处理计数重置再换算每秒速率。操作定义需互不重复，各流同窗等长，停跑显式填零并注明来源。未知背景流不能填零。主服务实例从模板 instances 选择，确认整个窗口角色稳定；切主时拆分窗口。</p>
+                <a href="./docs/remediation-rd-c1-gtm-window.md" target="_blank" rel="noopener">查看字段和示例</a>
+              </details>
+              <button id="gtmWindowTemplate" class="ghost-btn compact-btn" type="button" disabled>载入当前组模板（覆盖编辑区）</button>
+              <label class="field"><span>GTM 同窗账本 JSON</span><textarea id="gtmWindowInput" class="planning-json-input" rows="6" maxlength="262144" spellcheck="false"></textarea></label>
+              <button id="gtmWindowCheck" class="ghost-btn compact-btn" type="button" disabled>核对当前组账本</button>
+              <p id="gtmWindowStatus" class="workload-help" aria-live="polite"></p>
+              <ul id="gtmWindowRows"></ul>
+              <p id="gtmNormalCapacityStatus" class="workload-help" aria-live="polite"></p>
+              <ul id="gtmNormalCapacityRows"></ul>
+              <details><summary>如何匹配正常能力</summary>
+                <p class="workload-help">在 normalCapacity 中选择生产材料里的压测记录 ID，并填写同口径数据规模、并发及延迟/错误率/时长目标。压测档案 measurement.gtm 须包含操作定义、分操作速率、稳定主角色及计数来源，measurement.run 须有完整起止。逐桶操作比例须一致，安全水位只折减一次；未匹配时暂停能力结论。</p>
+                <a href="./docs/remediation-rd-c2-gtm-capacity.md" target="_blank" rel="noopener">查看字段、计算与示例</a>
+              </details>
+              <details id="gtmFaultWindowDetails"><summary>GTM 故障角色与时间线（可选）</summary>
+                <p class="workload-help">关联已有故障情景，逐桶填写全组联机、跑批和背景流。原主继续服务与备机提升分别核对；固定未决集合引用同次联合服务记录。</p>
+                <button id="gtmFaultWindowTemplate" class="ghost-btn compact-btn" type="button">补充故障衔接字段（覆盖 faultReview）</button>
+                <p id="gtmFaultWindowStatus" class="workload-help" aria-live="polite"></p>
+                <ul id="gtmFaultWindowRows"></ul>
+                <p id="gtmFaultCapacityStatus" class="workload-help" aria-live="polite"></p>
+                <ul id="gtmFaultCapacityRows"></ul>
+                <details id="gtmFaultCapacityEvidence" hidden><summary>查看标定与逐流对账</summary><ul id="gtmFaultCapacityEvidenceRows"></ul></details>
+                <a href="./docs/remediation-rd-c4-gtm-fault-capacity.md" target="_blank" rel="noopener">查看故障标定、共享范围与对账方法</a>
+                <a href="./docs/remediation-rd-c3-gtm-fault-window.md" target="_blank" rel="noopener">查看收集方法与字段</a>
+              </details>
+              <details id="gtmWindowEvidence" hidden><summary>查看成员、窗口与来源</summary><ul id="gtmWindowEvidenceRows"></ul></details>
+            </details>
+            <details id="jointRecoveryPanel" hidden>
+              <summary>联合故障恢复缺项（可选）</summary>
+              <p class="workload-help">汇总接收CN、DN/GTM、跑批截止、积压清空、共同资源与逐GTID结果。目标量和实际观测分别核对，声明齐备仍需独立验收。</p>
+              <button id="jointRecoveryTemplate" class="ghost-btn compact-btn" type="button">下载逐GTID对账模板</button>
+              <p id="jointRecoveryStatus" class="workload-help" aria-live="polite"></p>
+              <ul id="jointRecoveryPending"></ul>
+              <details><summary>查看全部建模项与范围边界</summary><ul id="jointRecoveryAll"></ul></details>
+              <a href="./docs/remediation-rd-c5-joint-recovery.md" target="_blank" rel="noopener">查看采集、对账与续接说明</a>
+            </details>
             <div id="productionReview"></div>
             <div id="placementDetails"></div>
           </section>
@@ -736,7 +828,7 @@
     <script src="./leader-balance.js"></script>
     <script src="./expansion-baseline.js"></script>
     <script src="./incremental-constraints.js"></script>
-    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./capacity-profiles.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./cn-failover-routing.js"></script><script src="./production-contract.js"></script>
+    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./gtm-service-scope.js"></script><script src="./capacity-profiles.js"></script><script src="./physical-calibration.js"></script><script src="./shard-candidate-review.js"></script><script src="./tenant-isolation-review.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./gtm-window-ledger.js"></script><script src="./gtm-normal-capacity.js"></script><script src="./gtm-fault-window.js"></script><script src="./gtm-fault-capacity.js"></script><script src="./joint-recovery-review.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./transaction-result-ledger.js"></script><script src="./cn-failover-routing.js"></script><script src="./production-contract.js"></script>
     <script src="./production-contract-ui.js"></script>
     <script src="./joint-structural-planner.js"></script><script src="./cn-measured-candidates.js"></script><script src="./current-candidate-review.js"></script><script src="./current-candidate-adapter.js"></script><script src="./planning-result-view.js"></script><script src="./tenant-input-view.js"></script><script src="./planned-host-bom.js"></script><script src="./planning-fields.js"></script>
     <script src="./planning-contract.js"></script>
