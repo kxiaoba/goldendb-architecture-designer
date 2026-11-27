@@ -1,0 +1,33 @@
+{
+  "schema": "goldendb-business-intake-v1",
+  "kind": "business-demand",
+  "tenants": [
+    {
+      "tenantId": "tenant-1",
+      "name": "请填写业务名称",
+      "shape": "unspecified",
+      "capacity": {
+        "basis": "unknown",
+        "unit": "TB",
+        "table": null,
+        "indexPercent": null,
+        "replicaLog": null,
+        "plannedTotal": null,
+        "externalBackup": null,
+        "plannedYears": null,
+        "source": null
+      },
+      "online": {
+        "basis": "unknown",
+        "tps": null,
+        "qps": null,
+        "dnLocalTps": null,
+        "dnLocalQps": null,
+        "source": null
+      },
+      "batch": {
+        "state": "unknown"
+      }
+    }
+  ]
+}

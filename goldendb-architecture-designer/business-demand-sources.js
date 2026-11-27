@@ -1,0 +1,6 @@
+/* Preserve source categories. Legacy-only declarations retain their original presentation. */
+(function(root){'use strict';const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),keys=['capacity','online','batch'];
+function read(spec){const structured=!!spec&&own(spec,'businessDemandSources'),raw=spec?.businessDemandSources,legacy=typeof spec?.businessDemandSource==='string'?spec.businessDemandSource:'',issues=[];const values={capacity:null,online:null,batch:null};if(structured){if(!raw||typeof raw!=='object'||Array.isArray(raw))issues.push('分项需求来源须为对象');else{for(const k of Object.keys(raw))if(!keys.includes(k))issues.push('未知分项来源：'+k);for(const k of keys){if(!own(raw,k)||raw[k]===null)continue;if(typeof raw[k]!=='string'||!raw[k].trim()||raw[k].length>2000)issues.push(k+'来源须为非空文本或null，最长2000字符');else values[k]=raw[k];}}}return {structured,values,legacy,issues};}
+function describe(spec){const r=read(spec);if(r.issues.length)return '分项需求来源无效：'+r.issues.join('；');if(!r.structured)return r.legacy?'需求来源（用户填写）：'+r.legacy:'需求来源待补充';return [['容量',r.values.capacity],['联机',r.values.online],['跑批',r.values.batch]].map(([k,v])=>k+'来源：'+(v??'待补')).join('；')+(r.legacy?'；原共用来源（保留未覆盖）：'+r.legacy:'');}
+const api={keys,read,describe};root.GoldenDBBusinessDemandSources=api;if(typeof module==='object'&&module.exports)module.exports=api;
+})(globalThis);

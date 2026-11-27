@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GoldenDB 架构及组网设计工具</title>
     <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./production-contract.css">
+  <link rel="stylesheet" href="./production-contract.css"><link rel="stylesheet" href="./business-intake-mapping.css">
   </head>
   <body>
     <datalist id="instanceCoreTiers">
       <option value="8"></option><option value="16"></option><option value="32"></option>
       <option value="64"></option><option value="96"></option><option value="128"></option><option value="256"></option>
     </datalist>
-    <p style="margin:12px 24px"><a href="./fixed-constraints.html">固定数量约束设计：双机房 / CN与GTM混布 / 单机总组件上限 / 运维CN</a></p>
+    <p style="margin:12px 24px"><a href="./business-intake.html" target="_blank" rel="noopener">业务调研模板与预检</a> · <a href="./drsp-planning.html">DRSP双集群核对</a> · <a href="./fixed-constraints.html">固定数量约束设计：双机房 / CN与GTM混布 / 单机总组件上限 / 运维CN</a></p>
     <main class="shell">
       <header class="topbar">
         <div>
@@ -22,7 +22,7 @@
         <div class="status-strip" aria-label="方案摘要">
           <div><span id="summaryMode">两地三中心</span><small>部署方式</small></div>
           <div><span id="summaryShape">分布式</span><small>数据库形态</small></div>
-          <div><span id="summaryCn">4/AZ</span><small>CN 推荐</small></div>
+          <div><span id="summaryCn">—</span><small>CN 目标合计</small></div>
           <div><span id="summaryShard">2</span><small>分片推荐</small></div>
         </div>
       </header>
@@ -143,6 +143,7 @@
                 </div>
                 <button id="addBusinessTenantBtn" class="ghost-btn compact-btn" type="button">增加租户</button>
               </div>
+              <details id="businessMappingPanel" class="business-mapping-panel"><summary>调研与当前租户对照（只读）</summary><p class="field-help">导入业务调研 XLSX 或 JSON，选择对应租户后查看差异。试算后可确认应用。<a href="./business-intake.html" target="_blank" rel="noopener">模板与字段说明</a></p><label class="field"><span>调研文件 XLSX / JSON</span><input id="businessMappingFile" type="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><div id="businessMappingBindings"></div><div class="business-mapping-actions"><button id="previewBusinessMapping" class="ghost-btn" type="button" disabled>预览字段差异</button><button id="clearBusinessMapping" class="ghost-btn" type="button">清空对照</button><button id="saveBusinessMapping" class="ghost-btn" type="button" disabled>保存只读对照记录</button></div><div class="business-mapping-actions"><button id="runBusinessTrial" class="ghost-btn" type="button" disabled>隔离试算候选参数</button><button id="saveBusinessTrial" class="ghost-btn" type="button" disabled>保存只读试算记录</button></div><div id="businessTrialResult" aria-live="polite"></div><section id="businessDemandWritePanel"><div class="business-mapping-actions"><button id="reviewBusinessDemand" class="ghost-btn" type="button" disabled>核对并确认应用需求</button></div><div id="businessDemandWritePreview"></div><label class="business-demand-confirm"><input id="businessDemandConfirm" type="checkbox"><span>我已核对全部需求差异及方案缺口；应用后仍须核验高级材料和生产条件。</span></label><label id="businessPolicyConfirmRow" class="business-demand-confirm" hidden><input id="businessPolicyConfirm" type="checkbox"><span>我另行确认手工规格、数量及副本策略差异。</span></label><div class="business-mapping-actions"><button id="commitBusinessDemand" class="ghost-btn" type="button" disabled>确认并应用需求</button><button id="saveBusinessDemandRecord" class="ghost-btn" type="button" disabled>保存应用记录</button></div><p id="businessDemandApplyStatus" class="field-help" aria-live="polite"></p></section><p id="businessMappingStatus" class="field-help" aria-live="polite">尚未导入调研；当前参数保持不变。</p><div id="businessMappingIssues"></div><div class="business-mapping-scroll" id="businessMappingRows"></div></details>
               <div id="businessTenantEditor" class="tenant-editor"></div>
             </div>
 
@@ -256,7 +257,11 @@
 
             <label class="toggle">
               <input id="forceEven" type="checkbox" checked>
-              <span>结果自动取偶数，便于双机房/AZ 对称部署</span>
+              <span>自动 CN 建议数取偶</span>
+            </label>
+            <label class="toggle">
+              <input id="forceEvenShards" type="checkbox">
+              <span>自动 DN Group 建议数取偶</span>
             </label>
 
             <div class="divider"></div>
@@ -295,7 +300,8 @@
               <div class="grid-two">
                 <label class="field">
                   <span>管理节点总数</span>
-                  <input id="businessManagementNodes" type="number" min="1" step="1" value="3">
+                  <input id="businessManagementNodes" type="number" min="0" step="1" value="3">
+                  <small>0 跟随部署模式。正整数保留手工设置。</small>
                 </label>
                 <label class="field">
                   <span>每 GTM Group 副本数</span>
@@ -494,7 +500,8 @@
               <div class="grid-two">
                 <label class="field">
                   <span>管理节点总数</span>
-                  <input id="reverseManagementNodes" type="number" min="1" step="1" value="3">
+                  <input id="reverseManagementNodes" type="number" min="0" step="1" value="3">
+                  <small>0 跟随部署模式。正整数保留手工设置。</small>
                 </label>
                 <label class="field">
                   <span>每 GTM Group 副本数</span>
@@ -630,7 +637,7 @@
                 <h3>组网规划-服务器</h3>
                 <span>机房 / 机柜 / Server / 组件物理落位</span>
               </div>
-              <button id="downloadServerTopologyBtn" class="ghost-btn export-btn" type="button">下载服务器规划 PNG</button>
+              <button id="exportClusterPackage" class="ghost-btn export-btn" type="button">导出本集群规划包</button><button id="downloadServerTopologyBtn" class="ghost-btn export-btn" type="button">下载服务器规划 PNG</button>
             </div>
             <div id="serverTopology" class="server-topology" role="img" aria-label="GoldenDB 服务器物理组网拓扑"></div>
           </div>
@@ -644,7 +651,7 @@
               </div>
             </div>
             <div id="excelExportStats" class="excel-export-stats"></div>
-            <button id="downloadExcelBtn" class="primary-btn excel-download-btn" type="button">下载可编辑 Excel</button>
+            <div class="excel-export-actions"><button id="downloadConciseExcelBtn" class="primary-btn excel-download-btn" type="button">下载精简规划 Excel</button><button id="downloadExcelBtn" class="ghost-btn excel-download-btn" type="button">下载完整审计 Excel</button><small>精简版看组网、规格数量和待办；完整审计版保留全部核验依据。两版均须按生产门禁使用。</small></div>
           </div>
 
           <div class="relation-card">
@@ -825,13 +832,14 @@
       </section>
     </main>
 
-    <script src="./leader-balance.js"></script>
+    <script src="./fault-domain-diagnostics.js"></script><script src="./leader-balance.js"></script>
     <script src="./expansion-baseline.js"></script>
     <script src="./incremental-constraints.js"></script>
-    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./gtm-service-scope.js"></script><script src="./capacity-profiles.js"></script><script src="./physical-calibration.js"></script><script src="./shard-candidate-review.js"></script><script src="./tenant-isolation-review.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./gtm-window-ledger.js"></script><script src="./gtm-normal-capacity.js"></script><script src="./gtm-fault-window.js"></script><script src="./gtm-fault-capacity.js"></script><script src="./joint-recovery-review.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./transaction-result-ledger.js"></script><script src="./cn-failover-routing.js"></script><script src="./production-contract.js"></script>
+    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./gtm-service-scope.js"></script><script src="./capacity-profiles.js"></script><script src="./physical-calibration.js"></script><script src="./shard-candidate-review.js"></script><script src="./tenant-isolation-review.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./gtm-window-ledger.js"></script><script src="./gtm-normal-capacity.js"></script><script src="./gtm-fault-window.js"></script><script src="./gtm-fault-capacity.js"></script><script src="./joint-recovery-review.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./transaction-result-ledger.js"></script><script src="./cn-failover-routing.js"></script><script src="./evidence-metadata.js"></script><script src="./shared-fault-scopes.js"></script><script src="./power-conditions.js"></script><script src="./network-failure-conditions.js"></script><script src="./network-routing-snapshots.js"></script><script src="./component-membership.js"></script><script src="./control-resource-bom.js"></script><script src="./control-storage-bom.js"></script><script src="./production-contract.js"></script>
     <script src="./production-contract-ui.js"></script>
-    <script src="./joint-structural-planner.js"></script><script src="./cn-measured-candidates.js"></script><script src="./current-candidate-review.js"></script><script src="./current-candidate-adapter.js"></script><script src="./planning-result-view.js"></script><script src="./tenant-input-view.js"></script><script src="./planned-host-bom.js"></script><script src="./planning-fields.js"></script>
+    <script src="./joint-structural-planner.js"></script><script src="./cn-measured-candidates.js"></script><script src="./current-candidate-review.js"></script><script src="./current-candidate-adapter.js"></script><script src="./planning-result-view.js"></script><script src="./tenant-input-view.js"></script><script src="./planned-host-bom.js"></script><script src="./drsp-replication-scope.js"></script><script src="./drsp-evidence-linkage.js"></script><script src="./drsp-evidence-files.js"></script><script src="./strict-json-source.js"></script><script src="./drsp-content-mapping.js"></script><script src="./drsp-boundary.js"></script><script src="./planning-fields.js"></script>
     <script src="./planning-contract.js"></script>
-    <script src="./app.js"></script>
+    <script src="./business-intake.js"></script><script src="./business-intake-xlsx-zip.js"></script><script src="./business-intake-xlsx-fields.js"></script><script src="./business-intake-xlsx.js"></script><script src="./business-demand-sources.js"></script><script src="./business-intake-mapping.js"></script><script src="./business-intake-trial.js"></script><script src="./business-intake-apply.js"></script>
+    <script src="./app.js"></script><script src="./business-intake-mapping-ui.js"></script><script src="./business-intake-trial-ui.js"></script><script src="./business-intake-apply-ui.js"></script>
   </body>
 </html>

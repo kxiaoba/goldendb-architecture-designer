@@ -1,0 +1,57 @@
+{
+  "scope": "Paper arithmetic from synthetic planning examples. Host totals require placement and benchmark evidence.",
+  "sources": {
+    "report": "工具重测评估与优化建议.md §§4.1–4.3, 6.6",
+    "design": "GoldenDB组网设计工具_重新设计说明书.md §§4.2, 4.5–4.9, 10.1",
+    "guide": "GoldenDB 分布式事务型数据库金融应用指南 §2.3, Tables 5–9, §3.3.1"
+  },
+  "physical": {"groupTb":2,"cnTps":6000,"cnQps":60000,"dnTps":4000,"dnQps":40000},
+  "containers": {"groupTb":0.5,"cnTps":3000,"cnQps":30000,"dnTps":2000,"dnQps":20000},
+  "scenarios": [
+    {
+      "id":"T01-finance", "basis":"physical", "siteCopies":[2,2,1], "controlHosts":[2,2,1], "remoteCnOverride":2,
+      "tenants":[
+        {"id":"ledger","kind":"distributed","dataTb":11,"tps":12000,"qps":150000},
+        {"id":"payments","kind":"distributed","dataTb":3.5,"tps":8000,"qps":60000},
+        {"id":"channels","kind":"centralized","dataTb":0.6,"tps":1500,"qps":15000}
+      ],
+      "expected":{"shards":[6,2,1],"cn":[3,2,2],"dn":[30,10,5],"cnTotal":20,"dnTotal":45,"gtm":10,"hostFormula":70},
+      "gap":"Remote site CN is set explicitly to 2 per tenant. The 0.5 shared factor yields 18 CN total. Exact host specs, pressure budget and GTM+management joint placement are missing."
+    },
+    {
+      "id":"T02-government-containers", "basis":"containers", "siteCopies":[2,2], "controlHosts":null,
+      "tenants":[
+        {"id":"declaration","kind":"distributed","dataTb":5,"tps":4500,"qps":45000},
+        {"id":"risk","kind":"centralized","dataTb":0.8,"tps":1200,"qps":12000},
+        {"id":"inspection","kind":"centralized","dataTb":0.4,"tps":600,"qps":6000},
+        {"id":"statistics","kind":"centralized","dataTb":0.9,"tps":300,"qps":15000},
+        {"id":"administration","kind":"centralized","dataTb":0.2,"tps":200,"qps":2000}
+      ],
+      "expected":{"shards":[10,1,1,1,1],"cn":[2,2,2,2,2],"dn":[40,4,4,4,4],"cnTotal":20,"dnTotal":56,"gtm":4,"hostFormula":null},
+      "gap":"Risk and statistics exceed the 0.5 TB guide reference in their single DN; pod requests, allocatable capacity, affinity and I/O are unspecified."
+    },
+    {
+      "id":"T03-government-physical", "basis":"physical", "siteCopies":[2,2], "controlHosts":[2,2],
+      "tenants":[
+        {"id":"declaration","kind":"distributed","dataTb":5,"tps":4500,"qps":45000},
+        {"id":"risk","kind":"centralized","dataTb":0.8,"tps":1200,"qps":12000},
+        {"id":"inspection","kind":"centralized","dataTb":0.4,"tps":600,"qps":6000},
+        {"id":"statistics","kind":"centralized","dataTb":0.9,"tps":300,"qps":15000},
+        {"id":"administration","kind":"centralized","dataTb":0.2,"tps":200,"qps":2000}
+      ],
+      "expected":{"shards":[3,1,1,1,1],"cn":[2,2,2,2,2],"dn":[12,4,4,4,4],"cnTotal":20,"dnTotal":28,"gtm":4,"hostFormula":52},
+      "gap":"Tenant isolation and dedicated pools, control cohosting and host/failover budgets must be specified."
+    },
+    {
+      "id":"T04-telecom", "basis":"physical", "siteCopies":[2,2], "controlHosts":[2,2],
+      "tenants":[
+        {"id":"billing","kind":"distributed","dataTb":44,"tps":20000,"qps":300000,"overlapExample":{"tps":15000,"qps":200000}},
+        {"id":"crm","kind":"distributed","dataTb":12,"tps":8000,"qps":120000}
+      ],
+      "expected":{"shards":[22,6],"cn":[5,2],"dn":[88,24],"cnTotal":14,"dnTotal":112,"gtm":8,"hostFormula":130},
+      "reportedBatchCandidates":[2,8],
+      "reportedTotals":[132,138],
+      "gap":"130 covers online roles only under 1 CN and 1 DN per host and assumed control cohosting. No telecom job output, bytes/row, effective window, CPU/connection and I/O evidence for either batch CN count. Overlap addition is a report assumption, not same-window measured DN local load."
+    }
+  ]
+}

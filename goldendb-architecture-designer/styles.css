@@ -2604,3 +2604,55 @@ a {
 #planningDeploymentRows {
   padding-left: 1.25rem;
 }
+
+/* RD-D1: contain wide diagnostic tables inside the disclosure at all viewport sizes. */
+.fault-diagnostics { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.fault-diagnostics > p { line-height: 1.7; }
+.fault-diagnostics-scroll { max-width: 100%; overflow: auto; }
+.fault-diagnostics table { min-width: 1200px; border-collapse: collapse; }
+.fault-diagnostics th, .fault-diagnostics td { padding: 8px; border: 1px solid var(--border, #cbd5e1); text-align: left; }
+
+.ha-guide > .fault-diagnostics { grid-column: 1 / -1; }
+
+.membership-review { min-width: 0; overflow-wrap: anywhere; }
+.ha-guide > .membership-review { grid-column: 1 / -1; }
+
+.shared-scope-review { min-width: 0; overflow-wrap: anywhere; }
+.ha-guide > .shared-scope-review { grid-column: 1 / -1; }
+
+.power-condition-review { min-width: 0; overflow-wrap: anywhere; }
+.ha-guide > .power-condition-review { grid-column: 1 / -1; }
+
+.network-failure-review { min-width: 0; overflow-wrap: anywhere; }
+.ha-guide > .network-failure-review { grid-column: 1 / -1; }
+
+.routing-snapshot-review { min-width: 0; overflow-wrap: anywhere; }
+.ha-guide > .routing-snapshot-review { grid-column: 1 / -1; }
+
+.control-bom-review { min-width: 0; overflow-wrap: anywhere; }
+.ha-guide > .control-bom-review { grid-column: 1 / -1; }
+
+.ha-guide > .control-storage-review { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Delivery levels retain one calculation model and explicit review boundaries. */
+.excel-export-actions { display: grid; gap: 10px; min-width: 0; max-width: 340px; }
+.excel-export-actions small { line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .excel-export-actions { max-width: none; width: 100%; } }
+
+.delivery-site-metrics {
+  display: grid;
+  gap: 3px;
+  margin: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: rgba(122, 181, 166, 0.11);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.delivery-placement-note {
+  padding: 0 10px;
+  color: var(--warn);
+  font-size: 13px;
+}

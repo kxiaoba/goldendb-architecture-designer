@@ -46,7 +46,7 @@ function evaluate(input,context,infra,connections,targetVersion,usedAdjacencyIds
  }
  const transferKeys=new Set();
  for(const t of transits.values()){
-  fields(t,['id','switchId','fromPortId','toPortId','networkId','state','ipMtuBytes','source'],t.id);facts(t,t.id);state(t,t.id);checkMtu(t,t.id);const a=ports.get(t.fromPortId),b=ports.get(t.toPortId);
+  fields(t,['id','switchId','fromPortId','toPortId','networkId','state','ipMtuBytes','source','faultDomainIds'],t.id);facts(t,t.id);state(t,t.id);checkMtu(t,t.id);if('faultDomainIds' in t)domainRefs(t,t.id);const a=ports.get(t.fromPortId),b=ports.get(t.toPortId);
   if(!switches.has(t.switchId)||!a||!b||a.id===b.id||[a,b].some(p=>p.owner?.kind!=='switch'||p.owner.id!==t.switchId||p.networkId!==t.networkId))err('physical-transit',t.id,'交换转发须连接同交换设备/网段的两个不同端口');
   const k=JSON.stringify([t.switchId,t.fromPortId,t.toPortId,t.networkId]);if(transferKeys.has(k))err('physical-transit-duplicate',t.id,'同方向交换转发重复');transferKeys.add(k);
  }

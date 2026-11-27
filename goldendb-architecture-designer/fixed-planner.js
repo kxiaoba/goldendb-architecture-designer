@@ -40,6 +40,7 @@ function pack(block,hosts,cap){
 }
 function audit(config,hosts){
  const c=normalize(config),expected=tasks(c),map=new Map(expected.map(t=>[t.id,t])),seen=new Map(),errors=[];
+ const poolById=new Map([0,1].flatMap(site=>blocks(c,expected,site).flatMap(pool=>pool.list.map(item=>[item.id,pool.name]))));
  const fail=(code,detail)=>errors.push({code,detail}),siteCounts=[0,0],safeHosts=Array.isArray(hosts)&&hosts.length<=500?hosts:[];
  const result=()=>({passed:!errors.length,errors,checkedComponents:expected.length,
    actualComponents:safeHosts.reduce((n,h)=>n+(Array.isArray(h?.components)?h.components.length:0),0),
@@ -54,6 +55,7 @@ function audit(config,hosts){
   else{if(ids.has(h.id))fail('duplicate-host',h.id);ids.add(h.id);}
   if(h.site!==0&&h.site!==1){fail('site',h.id);continue;}siteCounts[h.site]++;
   if(!Array.isArray(h.components)){fail('components',h.id);continue;}
+  if(!h.components.length&&h.pool!=='空闲')fail('pool',h.id+'：无实例的主机须标记为空闲');
   if(h.components.length>c.maxComponents)fail('density',h.id);
   const valid=h.components.filter(t=>t&&typeof t==='object'&&!Array.isArray(t));
   if(valid.length!==h.components.length)fail('component-input',h.id+':存在空或非法组件');
@@ -65,6 +67,7 @@ function audit(config,hosts){
   if(!c.shareCn&&!types.has('DN')&&tenants.size>1)fail('cn-tenant-isolation',h.id);
   for(const t of valid){
    const e=map.get(t.id);seen.set(t.id,(seen.get(t.id)||0)+1);if(!e){fail('unexpected',t.id);continue;}
+   if(h.pool!==poolById.get(t.id))fail('pool',h.id+'：'+t.id+'所属组件池应为'+poolById.get(t.id));
    // JSON object property order is not identity. All expected primitive fields and the exact key set still matter.
    if(Object.keys(t).length!==Object.keys(e).length||Object.keys(e).some(k=>!Object.hasOwn(t,k)||t[k]!==e[k]))fail('identity',t.id);
    if(h.site!==e.site)fail('wrong-site',t.id);if(t.role==='主'&&h.site!==e.site)fail('primary-site',t.id);
@@ -106,7 +109,7 @@ function replicaSiteAudit(hosts){
   if(!groups.has(c.group))groups.set(c.group,{group:c.group,type:c.type,sites:[0,0]});
   groups.get(c.group).sites[h.site]++;
  }
- return [...groups.values()].map(({group,type,sites})=>({group,type,sites,referenceMajority:Math.floor((sites[0]+sites[1])/2)+1,remainingAfterLoss:[sites[1],sites[0]],electionStatus:'未评估',arbitratorDataTb:0}));
+ return [...groups.values()].map(({group,type,sites})=>({group,type,sites,referenceMajority:type==='管理'?null:Math.floor((sites[0]+sites[1])/2)+1,remainingAfterLoss:[sites[1],sites[0]],electionStatus:'未评估',arbitratorDataTb:0}));
 }
 function plan(input){const config=normalize(input),all=tasks(config),siteBlocks=[0,1].map(i=>blocks(config,all,i));const requirements=siteBlocks.map(bs=>bs.map(b=>({pool:b.name,components:b.list.length,hosts:minHosts(b,config.maxComponents)})));const requiredBySite=requirements.map(rs=>rs.reduce((n,r)=>n+r.hosts,0));const hosts=Array.from({length:config.serverCount},(_,i)=>({id:(i<config.serverCount/2?'A':'B')+'-'+String(i%(config.serverCount/2)+1).padStart(2,'0'),site:i<config.serverCount/2?0:1,pool:'空闲',components:[]}));
  const result={schema:'goldendb-fixed-v1',config,requiredBySite,requiredServers:requiredBySite[0]*2,requirements,hosts,structuralStatus:'未通过',productionStatus:'未评估',warnings:['本结果为新建部署设计；重新规划可能改变DN副本宿主机，不能直接作为已有集群的迁移或变更清单。','这是固定数量及物理落位校验，不是性能/容量/生产准入证明。','管理6副本及3+3的仲裁、Team、复制/选主规则需按实际GoldenDB版本由厂商核验；不能直接套普通多数派结论。','业务CN是否可供运维跨租户使用、2个共用运维CN的实际授权/连接方式需核验；本结果仅预留2个独立实例。','未提供CPU/内存/净磁盘/IO/网络/数据量/负载/RPO/RTO，均未评估；机柜与真实交换机/地址由项目补齐。','同城两机房不能覆盖城市级灾害。'],missing:[]};
@@ -116,5 +119,13 @@ function plan(input){const config=normalize(input),all=tasks(config),siteBlocks=
  result.audit=audit(config,hosts);result.replicaSiteAudit=replicaSiteAudit(hosts);result.structuralStatus=result.audit.passed?'通过（仅结构）':'未通过';result.summary=Object.fromEntries(['DN','CN','GTM','管理','运维CN'].map(type=>[type,all.filter(t=>t.type===type).length]));result.total=all.length;result.freeHosts=hosts.filter(h=>!h.components.length).length;
  if(!result.freeHosts)result.warnings.push(config.serverCount+'台全部占用，无空闲物理服务器；空组件槽位不等于故障重建或N+1资源。');return result;}
 const defaults={serverCount:60,maxComponents:4,managementReplicas:6,opsCn:2,shareCn:true,mixCnGtm:true,tenants:[24,3,1].map((shards,i)=>({name:'租户'+(i+1),shards,cn:6,dnReplicas:6,gtmReplicas:6}))};
-root.GoldenDBFixed={normalize,plan,audit,balancePrimaries,defaults};
+function componentDirectory(hosts){
+ return hosts.flatMap(h=>h.components.map(c=>({
+  id:c.id,type:({管理:'MGR',运维CN:'OPS'})[c.type]||c.type,tenantId:c.tenant,
+  group:c.group,role:c.role,hostId:h.id,zone:String(h.site)
+ })));
+}
+const api={normalize,plan,audit,balancePrimaries,componentDirectory,defaults};
+root.GoldenDBFixed=api;
+if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

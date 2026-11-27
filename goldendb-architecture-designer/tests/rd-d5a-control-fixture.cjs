@@ -1,0 +1,6 @@
+// Synthetic process budgets; never a GoldenDB default process layout or product minimum.
+const api=require('../control-resource-bom.js'),{make:base}=require('./rd-d3-shared-scopes-fixture.cjs'),member=require('../component-membership.js');
+function fill(c,m){const t=api.template(c,m);Object.assign(t,{source:'synthetic://complete-control-processes-and-physical-core-budgets',coverage:'declared-complete',observedAt:'2026-10-01T00:00:00Z',evidenceIds:['inventory','versionSupport','ha']});const report=member.evaluate(m.replicaMembership,c,m);
+ t.processes=c.components.filter(v=>['MGR','ARBITER'].includes(v.type)).map((unit,i)=>({id:'CONTROL-P'+i,instanceId:unit.id,hostId:unit.hostId,identity:{namespace:'synthetic-pid-start',value:'PID-'+i+'-START'},kind:'member',source:'Synthetic single process hosts declared services; explicit physical-core/memory budgets',bindings:report.groups.flatMap(g=>[...(g.type==='MGR'?g.members:[]),...(g.arbiters||[])].filter(v=>v.instanceId===unit.id).map(v=>({groupId:g.id,runtimeMemberId:v.runtimeMemberId}))),cpuPhysicalCores:4,memoryGiB:16,storageGiB:2,storageSource:'Synthetic local system/log demand only; no actual volume capacity claim'}));return t;}
+function make(){const v=base();v.material.controlResourceBom=fill(v.context,v.material);v.input=v.material.controlResourceBom;return v;}
+module.exports={make,fill};

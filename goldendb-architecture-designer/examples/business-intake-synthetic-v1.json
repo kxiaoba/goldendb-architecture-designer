@@ -1,0 +1,32 @@
+{
+  "schema": "goldendb-business-intake-v1",
+  "kind": "business-demand",
+  "tenants": [
+    {
+      "tenantId": "BUS-001",
+      "name": "合成订单业务（非现场）",
+      "shape": "distributed",
+      "capacity": {
+        "basis": "current",
+        "unit": "TB",
+        "table": 1,
+        "indexPercent": 50,
+        "replicaLog": 0.1,
+        "plannedTotal": null,
+        "externalBackup": 2,
+        "source": "SYNTHETIC capacity inventory: table and indexes separate"
+      },
+      "online": {
+        "basis": "current",
+        "tps": 800,
+        "qps": 9000,
+        "dnLocalTps": 100,
+        "dnLocalQps": 9000,
+        "source": "SYNTHETIC paired counts; no actual GoldenDB calibration"
+      },
+      "batch": {
+        "state": "none"
+      }
+    }
+  ]
+}

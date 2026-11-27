@@ -196,5 +196,21 @@ function evaluate(input,context,infra,targetVersion,evidence,topology,connectivi
  }
  return done();
 }
-const api={SCHEMA,RULES,requirements,template,evaluate,PLANNING_PRODUCTS,resolvePlanningProduct,PRODUCT_MAJORS,assessBuild,assessPlanningDeployment};root.GoldenDBVersionCapabilities=api;if(typeof module==='object'&&module.exports)module.exports=api;
+// This is an availability policy of the designer, separate from product support.
+function productionSiteIssue({ environment, mode }) {
+ return environment==='production'&&mode==='local1az'
+  ? '生产环境仅部署本地单机房，无法覆盖机房级故障；当前工具要求改为同城双机房或更高容灾模式。'
+  : null;
+}
+// Guide §2.2 supplies review thresholds, not the selection of a product template.
+function adviseV6Shape({dataTb,tps,qps}) {
+ const usable=value=>Number.isFinite(value)&&value>=0?value:null;
+ const values=[dataTb,tps,qps].map(usable);
+ const above=(value,limit)=>value!==null&&value-limit>8*Number.EPSILON*Math.max(value,limit);
+ const result=values.some((value,i)=>above(value,[2,4000,40000][i]))?"优先评估分布式"
+  :values.some(value=>value===null)?"补齐容量和独立联机口径后评估"
+  :values.some((value,i)=>above(value,[1,2000,20000][i]))?"集中式与分布式均需评审":"可评估集中式";
+ return {dataTb:values[0],tps:values[1],qps:values[2],result};
+}
+const api={SCHEMA,RULES,requirements,template,evaluate,PLANNING_PRODUCTS,resolvePlanningProduct,PRODUCT_MAJORS,assessBuild,assessPlanningDeployment,productionSiteIssue,adviseV6Shape};root.GoldenDBVersionCapabilities=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

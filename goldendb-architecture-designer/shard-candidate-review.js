@@ -16,6 +16,18 @@
     return {group:values.indexOf(max)+1,value:max};
   };
 
+  function capacityFits(usedTb,limitTb) {
+    // Decimal inputs and growth arithmetic may leave a few representable ticks above an exact boundary.
+    if (![usedTb,limitTb].every(value=>Number.isFinite(value)&&value>=0)) return false;
+    return usedTb<=limitTb || usedTb-limitTb<=8*Number.EPSILON*Math.max(usedTb,limitTb);
+  }
+
+  function capacityLowerBound(plannedTb,limitTb) {
+    const ratio=plannedTb/limitTb;
+    const floor=Math.floor(ratio);
+    return floor>0&&Number.isSafeInteger(floor)&&capacityFits(plannedTb,floor*limitTb)?floor:Math.ceil(ratio);
+  }
+
   function template(context) {
     return {schema:SCHEMA,binding:context.binding,groups:context.groups,
       dataByGroupTb:null,mapping:null,table:null};
@@ -96,8 +108,8 @@
     if (!hasMapping) unknown.push('缺少候选分片键的逐组映射出处');
     if (!context.distributed && groups!==1) gaps.push('当前为集中式单 Group 模板，多分片候选须先完成形态及迁移评审');
     if (context.distributed && groups===1) unknown.push('分布式模板仅一个 Group，未产生跨 Group 的数据分布');
-    const capacityLowerBound=Math.ceil(context.plannedTb/context.limitTb);
-    if (groups<capacityLowerBound) gaps.push(`单份总量至少需要 ${capacityLowerBound} Group，当前候选不足`);
+    const requiredGroups=capacityLowerBound(context.plannedTb,context.limitTb);
+    if (groups<requiredGroups) gaps.push(`单份总量至少需要 ${requiredGroups} Group，当前候选不足`);
     let maxData=null;
     if (dataByGroupTb==null) unknown.push('缺少候选逐组容量，最重组容量待评估');
     else if (!Array.isArray(dataByGroupTb) || dataByGroupTb.length!==groups
@@ -106,12 +118,12 @@
       invalid.push('逐组容量须与候选 Group 数一致，且合计等于目标期单份容量 TB');
     } else if (hasMapping) {
       maxData=largest(dataByGroupTb);
-      if (maxData.value>context.limitTb) gaps.push(`G${maxData.group} 为 ${show(maxData.value)} TB，超过项目容量水位 ${context.limitTb} TB`);
+      if (!capacityFits(maxData.value,context.limitTb)) gaps.push(`G${maxData.group} 为 ${show(maxData.value)} TB，超过项目容量水位 ${context.limitTb} TB`);
     }
     const table=auditTable(input.table,groups,hasMapping,invalid,gaps,unknown);
     if (invalid.length) return result('资料需修正',invalid.join('；')+'。');
     const details=[
-      `${groups} Group，容量下界 ${capacityLowerBound} Group`,
+      `${groups} Group，容量下界 ${requiredGroups} Group`,
       ...(maxData ? [`最大容量 G${maxData.group} = ${show(maxData.value)} / ${context.limitTb} TB`] : []),
       ...(hasMapping ? [`分片键 ${mapping.key}，映射出处 ${mapping.source}`] : []),
       ...(table ? [`表 ${table.name}，目标期 ${table.rows} 行（${table.source}）`] : []),
@@ -122,10 +134,10 @@
       ...gaps,...unknown,'候选性能、完整逐表路由及迁移影响待核验'
     ];
     return result(gaps.length?'候选存在缺口':unknown.length?'候选待补资料':'容量和行数必要条件满足',
-      details.join('；')+'。',{groups,capacityLowerBound,maxData,table,issues:[...gaps,...unknown]});
+      details.join('；')+'。',{groups,capacityLowerBound:requiredGroups,maxData,table,issues:[...gaps,...unknown]});
   }
 
-  const api={template,evaluate};
+  const api={template,evaluate,capacityFits,capacityLowerBound};
   root.GoldenDBShardCandidateReview=api;
   if (typeof module==='object' && module.exports) module.exports=api;
 })(globalThis);
