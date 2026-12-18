@@ -1,0 +1,45 @@
+{
+  "batch": "RD-39",
+  "previous": "RD-38",
+  "date": "2026-12-06",
+  "sha256": "8b107bae4478644f2e1cbee4b746e0ae58810f52e32c66768b118add70de984a",
+  "runtimeFiles": 160,
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 3,
+  "comparison": {
+    "freezeSha256": "0165457e1b34b2fb58f13c00b1c2edb75731a39764a1204fc30675494d5a691c",
+    "roles": {
+      "concise": {
+        "worksheets": 8,
+        "checkedCellPositions": 1275,
+        "invalidOrderBefore": 7,
+        "invalidOrderAfter": 0,
+        "cellChanges": []
+      },
+      "full": {
+        "worksheets": 33,
+        "checkedCellPositions": 3032,
+        "invalidOrderBefore": 32,
+        "invalidOrderAfter": 0,
+        "cellChanges": []
+      }
+    }
+  },
+  "desktop": {
+    "product": "Microsoft Excel for Mac",
+    "version": "16.115.2",
+    "opened": [
+      "concise",
+      "full"
+    ],
+    "firstCell": "GoldenDB 同冻结项目评审件",
+    "nativeResaveVerified": false,
+    "reason": "客户端提示需要订阅才可编辑和保存"
+  },
+  "next": [
+    "用有编辑权限的 Excel 另存两份原件，回读并对照冻结信息和字节身份",
+    "取得真实演练原件与业务方对账签审",
+    "按构建号补 V7 产品支持矩阵"
+  ],
+  "productionApproved": false
+}

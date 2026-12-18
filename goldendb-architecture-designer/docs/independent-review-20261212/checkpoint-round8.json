@@ -1,0 +1,312 @@
+{
+  "date": "2026-12-14",
+  "timezone": "Asia/Shanghai",
+  "status": "第八轮 T14 已完成下载回读、重试和保存确认。双宽度下载及重试已实测，文件选择器导入、取消刷新保留输入和五人计时待验收。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第八轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第八轮验证结果.json",
+  "resultsSha256": "7e693db3c15b665256cfe9b82d80578faabbe7df87a9d1731ac25e7c5321c876",
+  "archive": "GoldenDB-双页组网设计-第八轮-20261214.zip",
+  "archiveSha256": "42b8f8f18aaa2e1f78a178e93ba13e44ec0f92910d0167ecf8f2ef66090bad35",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "101/101",
+    "unpackedFocused": "13/13",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "browserSpotChecks": [
+      1440,
+      390
+    ],
+    "downloadedFilesReadBack": 6,
+    "identicalRetryPairs": 2,
+    "filePickerImportVerified": false,
+    "cancelReloadRetentionVerified": false,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 11,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过",
+    "T13 同版逐实例落位、历史只读与派生工作簿核对，核心和解压包通过",
+    "T14 定位与返回、下载回读和重试、未确认保存时的刷新保护通过核心及解压包回归"
+  ],
+  "next": "从 T14 继续，用离线入口在 1440 和 390 像素下导入样例，取消未确认保存时的刷新，核对输入、修订号和重试链接。",
+  "resume": [
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "line": 12,
+      "anchor": "async function exercise(width)",
+      "scope": "从 T14 继续，用离线入口在 1440 和 390 像素下导入样例，取消未确认保存时的刷新，核对输入、修订号和重试链接。"
+    },
+    {
+      "task": "T14",
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "line": 121,
+      "anchor": "| T14 |",
+      "scope": "五名首次使用者独立计时，至少四人应在两分钟内判断候选和缺口。"
+    },
+    {
+      "task": "T13",
+      "file": "app.js",
+      "line": 9131,
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "scope": "使用可保存的桌面 Excel 另存并重开两份工作簿。"
+    },
+    {
+      "task": "T15",
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "line": 122,
+      "anchor": "| T15 |",
+      "scope": "隔离环境复核实装偏差。"
+    },
+    {
+      "task": "T16",
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "line": 123,
+      "anchor": "| T16 |",
+      "scope": "在获批环境中验证切换、回切和回退。"
+    }
+  ],
+  "pending": [
+    "T14 离线文件选择器导入、取消刷新后保留输入、11 套浏览器自动化复跑和五人计时",
+    "T13 桌面 Excel 原生另存和重读（已验证打开）",
+    "T15、T16 隔离复建、切换回退与审批原件",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round7.json",
+  "changes": [
+    {
+      "task": "T14",
+      "file": "wizard.html",
+      "line": 38,
+      "anchor": "id=\"jumpToAdvice\"",
+      "scope": "快速跳到建议区。"
+    },
+    {
+      "task": "T14",
+      "file": "wizard.html",
+      "line": 119,
+      "anchor": "id=\"firstIssue\"",
+      "scope": "打开首个待修正字段。"
+    },
+    {
+      "task": "T14",
+      "file": "wizard.html",
+      "line": 146,
+      "anchor": "id=\"draftConfirm\"",
+      "scope": "确认向导草稿已经保存。"
+    },
+    {
+      "task": "T14",
+      "file": "wizard.html",
+      "line": 231,
+      "anchor": "id=\"handoffConfirm\"",
+      "scope": "确认完整交接文件已经保存。"
+    },
+    {
+      "task": "T14",
+      "file": "wizard.css",
+      "line": 78,
+      "anchor": ".download-actions {",
+      "scope": "窄屏上重试链接和确认按钮可折行。"
+    },
+    {
+      "task": "T14",
+      "file": "wizard.css",
+      "line": 150,
+      "anchor": "#professionalDesk {",
+      "scope": "按窗口宽度约束专业页容器。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 39,
+      "anchor": "function pendingDownload(",
+      "scope": "下载后保持刷新、清空和替换提醒。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 92,
+      "anchor": "function clearDownload(",
+      "scope": "清除旧版本的文件地址和确认按钮。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 102,
+      "anchor": "function checkedBytes(",
+      "scope": "按导入规则回读并检查文件大小和内容。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 118,
+      "anchor": "function save(",
+      "scope": "保留本次文件供重试。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 148,
+      "anchor": "function confirmDownload(",
+      "scope": "只允许确认当前草稿或完整交接。基础调研不解除提醒。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 160,
+      "anchor": "function focusField(",
+      "scope": "展开并定位到有误字段。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 167,
+      "anchor": "function nextCheck(",
+      "scope": "给出下一步核对入口。"
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "line": 277,
+      "anchor": "const machineIssue",
+      "scope": "切换机型后保留有误的手工规格入口。"
+    },
+    {
+      "task": "T14",
+      "file": "quick-workspace.js",
+      "line": 127,
+      "anchor": "function back(",
+      "scope": "返回原快速设计入口。"
+    },
+    {
+      "task": "T14",
+      "file": "expert-workspace.js",
+      "line": 183,
+      "anchor": "#expertSteps,#verifyActions",
+      "scope": "切换步骤和校验导航不触发编辑提示。"
+    },
+    {
+      "task": "T14",
+      "file": "expert-workspace.css",
+      "line": 15,
+      "anchor": ".expert-brief > *",
+      "scope": "长项目编号换行。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-flow.cjs",
+      "line": 56,
+      "anchor": "q.n.proNav.isConnected",
+      "scope": "核对返回焦点。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/planning-review.cjs",
+      "line": 484,
+      "anchor": "T14 recover a blocked",
+      "scope": "核对下载失败、重试及改值后旧链接失效。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/planning-review.cjs",
+      "line": 528,
+      "anchor": "T14 cancelled and pending",
+      "scope": "模拟无提示取消下载，复核关闭和替换提醒。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/planning-review.cjs",
+      "line": 552,
+      "anchor": "T14 import cannot confirm",
+      "scope": "导入中和替换后过期确认无效。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "line": 118,
+      "anchor": "const pendingDialog",
+      "scope": "单独验证快速页下载未确认时的刷新提醒。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/rd-16b-wizard-ui.mjs",
+      "line": 29,
+      "anchor": "const confirm=field",
+      "scope": "下载落盘并解析后再确认。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/rd-16e-release-ui.mjs",
+      "line": 69,
+      "anchor": "await field('draftConfirm')",
+      "scope": "核对文件后确认并重置。"
+    },
+    {
+      "task": "T14",
+      "file": "docs/independent-review-20261212/recheck.cjs",
+      "line": 213,
+      "anchor": "if(!get('handoffConfirm')",
+      "scope": "回读导出内容后模拟确认。"
+    },
+    {
+      "task": "T14",
+      "file": "README-delivery.md",
+      "line": 13,
+      "anchor": "工具先按导入规则回读",
+      "scope": "补充文件保存确认操作。"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "b0235fde71cc74c77e3a80a1bc22459938bfdbaa5cecb2e4d202b0749cfeda94",
+    "app.js": "7e6ab7d1e4878d1962d818e9bb7c56389732950ffa7035cede9e1373985a61cb",
+    "docs/independent-review-20261212/recheck.cjs": "37c7994f0f7d56933e050c32c368bad44fc264e8ae2bcf6d1de46496a0c113b6",
+    "docs/independent-review-20261212/verify-dual.py": "8b8edd77696632a2ec34e8ed403ec86333617ebef063f765b06b781dcb611b6d",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "docs/independent-review-20261212/第八轮双页验收样例.zip": "5f48527a7aef6342cdd22a6fa167c5406a921b0663e0a333cd4fd511d27b4403",
+    "expert-workspace.css": "571d9a25813dbb701fc3f0e81d7cde23e898a905ddc1b886a48ce400ef0e7818",
+    "expert-workspace.js": "07c9b68540ff832f50dea5aa8ac58e238f0f3e7865a2f111c92b78ddb9354bca",
+    "planning-wizard-ui.js": "3066a25e481b8ca41c3177fd9116df3d4b5ca4a344da28efbc49f7a25f7d45d9",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "tests/design-workspace-flow.cjs": "c381c5167cb9a8cbb9713b77a848e17d5bcc1b42e2b43657e682c2936a0e1cfe",
+    "tests/design-workspace-ui.mjs": "3d077397a6aea892e897170e19896cf182ef2fb527850f418f24b17aacc11c84",
+    "tests/planning-review.cjs": "13c2a6506da76a64b6e250489cd4a20f666a350545e281f7efb288c5bbb68596",
+    "tests/rd-16b-wizard-ui.mjs": "b7d4a4bd50f06b3377237b3787e16a3624aeeca8ead078147d2f972791bc39d4",
+    "tests/rd-16e-release-ui.mjs": "693bea8eaa48fb6bd2acc0459a377acc2003c609d64dd6c7bdd1ed991f58d407",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "wizard.css": "d10b69abbf8e69fc0f18adea0e096810c8a8d7f8aca03399175935d4b5894160",
+    "wizard.html": "cc524708e20311755f6b387a06888537fcda367fb9bf2fc61a7a2b39e1a5de20"
+  },
+  "previousSha256": "11c98ea2a3d167f732844fa8d5c8c25805796061b940352508a059cc776d02ce",
+  "currentSha256": "0b23bf8841306f076a37ccebaa52ec635de773a97f36ac679beede26b223beb7",
+  "observations": "observations-round8.json",
+  "observationsSha256": "1bd76f41f527c74afa03fe3db8d63e54cc29d4d61f2aaea4b3cecf0df3efe05e"
+}

@@ -1,7 +1,13 @@
-import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import{chromium}from'/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const out=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({channel:'chrome',headless:true}),page=await b.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const ck=(name,pass)=>results.push({name,pass:!!pass});
 try{
  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
+ await page.locator('#planningProduct').selectOption('v6-distributed');
+ await page.locator('#planningBuild').fill('6.2.1-test');
+ await page.locator('#onlineSizingBasis').selectOption('converted');
+ await page.locator('#sqlPerTxn').fill('20');
+ await page.locator('#sqlPerTxnSource').fill('Synthetic paired counters for host budget regression');
+ await page.waitForFunction(()=>latestDesignData?.tenantPlans?.length>0);
  results.push(...await page.evaluate(()=>{
   const rows=[],ck=(name,pass)=>rows.push({name,pass}),base=structuredClone(latestDesignData),make=()=>{const d=structuredClone(base),t=d.tenantPlans[0];t.cnRoleSpecs=undefined;t.cnCores=8;t.cnMemoryGb=32;d.serverSizing.reserveRatio=.25;return d;},hosts=d=>getPlanServers(d).filter(h=>h.componentKeys.includes('cn')&&h.azIndex===0&&h.tenantPool===getTenantResourcePoolKey(d.tenantPlans[0])),assessment=d=>getInstanceFitAssessments(d).find(x=>x.component==='cn'&&x.azIndex===0);
   let d=make();hosts(d).forEach(h=>Object.assign(h.spec,{cores:8,memoryGb:32}));let r=assessment(d),c=r.candidates[0];ck('reserve-budget-exact',c.usable.cpu===6&&c.usable.memory===24);ck('reserve-deficit-exact',c.deficits.cpu===2&&c.deficits.memory===8);ck('blocked',r.status==='blocked');
@@ -19,6 +25,11 @@ try{
   return rows;
  }));
  const f=k=>page.locator('.tenant-input[data-mode="business"][data-index="0"][data-key="'+k+'"]');await f('cnSizingMode').selectOption('manual');await f('cnCores').fill('24');await f('cnMemoryGb').fill('384');
+ const manual = await page.evaluate(()=>getInstanceFitGroups(latestDesignData)
+   .filter(group=>group.component==='cn' && group.azIndex===0));
+ ck('manual-24c384g-applied',manual.length>0 && manual.every(group=>group.demand.cpu===24 && group.demand.memory===384));
+ ck('manual-memory-shortfall',manual.length>0 && manual.every(group=>group.status==='blocked' &&
+   group.candidates.length>0 && group.candidates.every(host=>host.usable.memory===166.4 && host.deficits.memory===217.6)));
  ck('budget-details-present',await page.locator('#calculationFeedback').textContent().then(t=>t.includes('候选主机预算及缺口')&&t.includes('可用')&&t.includes('缺口')));
  ck('matching-sheet-present',await page.evaluate(()=>buildExcelSheets(latestDesignData).some(s=>s.name==='实例主机适配')));
  fs.writeFileSync(path.join(out,'expected-fit-rows.json'),JSON.stringify(await page.evaluate(()=>buildExcelSheets(latestDesignData).find(s=>s.name==='实例主机适配').rows)));

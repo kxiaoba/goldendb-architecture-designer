@@ -145,7 +145,7 @@ try {
       cores:businessTenantSpecs[0].cnCores,memory:businessTenantSpecs[0].cnMemoryGb,backup:businessTenantSpecs[0].dnExternalBackupTb,
       cn:latestDesignData.totalCn,dn:latestDesignData.dnInstances,gtm:latestDesignData.gtmNodes,mgr:latestDesignData.managementNodes,
       deploy:getProductionReport(latestDesignData).canDeploy}));
-    assert.deepEqual(summary,{id:target,source:'000001',cores:24,memory:96,backup:0,cn:10,dn:8,gtm:5,mgr:3,deploy:false});
+    assert.deepEqual(summary,{id:target,source:'000001',cores:24,memory:96,backup:0,cn:10,dn:8,gtm:5,mgr:5,deploy:false});
     await download(planner,'#saveBusinessDemandRecord','xlsx-application.json');
     await fs.writeFile(path.join(output,'xlsx-applied-summary.json'),JSON.stringify(summary,null,2));
   });

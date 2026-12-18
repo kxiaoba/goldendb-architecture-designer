@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+const root=path.resolve(process.env.GOLDENDB_RELEASE_DIR||fileURLToPath(new URL('../',import.meta.url)));
 
 const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'test-artifacts/rd-b3');
 await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
-const page=await browser.newPage({viewport:{width:1440,height:950},acceptDownloads:true});
+const page=await browser.newPage({offline:true,viewport:{width:1440,height:950},acceptDownloads:true});
 const results=[],errors=[];
 page.on('pageerror',error=>errors.push(error.message));
 const editor=page.locator('#physicalCalibrationInput');
@@ -25,7 +26,7 @@ async function submit(material){
 }
 let material, originalCounts;
 try{
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(pathToFileURL(path.join(root,'index.html')).href+'?view=expert');
   await page.evaluate(()=>{
     $('planningProduct').value='v6-distributed';
     $('planningBuild').value='V6.1.4-P2';
@@ -50,7 +51,12 @@ try{
     await page.locator('#physicalCalibrationTarget').selectOption(target.id);
     await page.locator('#physicalCalibrationTemplate').click();
     const doc=JSON.parse(await editor.inputValue());
+    assert.equal(doc.schema,'goldendb-physical-calibration-v2');
     assert.equal(doc.records[0].measurement.build,null);
+    for(const key of ['sockets','cores','memoryGb','dataDiskCount','dataDiskTb']){
+      assert.equal(doc.records[0].measurement.host[key],null);
+      assert(target.host[key]>0,key);
+    }
     Object.assign(doc.records[0].measurement,{
       productId:target.productId,build:target.build,carrier:'physical',host:target.host,cores:target.cores,
       cpuUnit:'physicalCores',memory:target.memory,memoryUnit:'GB',component,
@@ -72,6 +78,20 @@ try{
     assert.match(await rows.textContent(),/500 TPS \/ 9000 QPS/);
     assert.deepEqual(await counts(),originalCounts);
     assert.equal(await page.evaluate(()=>getProductionReport(latestDesignData).canDeploy),false);
+  });
+  await check('wrong disk setup invalidates only that host and duplicate build clears the review',async()=>{
+    const edited=structuredClone(material);
+    edited.records[0].measurement.host.dataDiskCount++;
+    await submit(edited);
+    const text=await rows.textContent();
+    assert.match(text,/整机规格未填或不一致/);
+    assert.doesNotMatch(text,/420 TPS/);
+    assert.match(text,/500 TPS/);
+    await editor.fill(JSON.stringify(material).replace('"build":','"build":"V7.0.1","build":'));
+    await page.locator('#physicalCalibrationCheck').click();
+    assert.match(await status.textContent(),/重复键/);
+    assert.doesNotMatch(await rows.textContent(),/单实例初筛/);
+    assert.deepEqual(await counts(),originalCounts);
   });
   await check('unsupported units and changing build revoke prior positive values',async()=>{
     const bad=structuredClone(material);

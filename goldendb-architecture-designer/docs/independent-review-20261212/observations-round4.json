@@ -1,0 +1,4171 @@
+{
+  "scriptSha256": "fc80eb399777bd87cb2d97e9ae498be30d2921e7145459dd383053ca503c76a9",
+  "scope": "合成输入，模块级观测。未测试真实浏览器、实库或生产。",
+  "node": "v22.22.2",
+  "sha256": {
+    "index.html": "ab4fc1e2a178709074da7aac17dab5e737898eb5c5e80e20f44d1a26b55765a1",
+    "wizard.html": "21b13b5b7eb521bf3f135ae3c136a1a96adc96a829b8c54d7e4aae5f61f4f983",
+    "planning-wizard.js": "7111c9411bad3bc5136822142a99436f2bb65fb4c845a60e58dd7b534760cc43",
+    "planning-wizard-ui.js": "780b42c6310a146f51fa928a81b4bc8fdaa92b5bc2485dda8d3dca4172ee8946",
+    "app.js": "8baed38ef14ad4893b2736a2a59f7811a4bfb50447f8080f7af4ab5a35e79c74",
+    "fixed-constraints-ui.js": "e53f419d629855306996e0896e870084b445aab9a5b00baa7f20a9a1de1ca8f2",
+    "fixed-planner.js": "30eaf99a4e78e57b6b4716949e0a568a71de93d0029a248a39b2ca968d24c51d",
+    "version-capabilities.js": "3c336e912354de827f01bbccddb78c89dfe9832dbed6b1ce3ca68e6e93f3aa5b",
+    "implementation-preflight.js": "5c3450a200f2ff4a6ee9b28fa95213714ddef731cbf3a2c7b70cbc32c3181e4d",
+    "business-intake.js": "01e555513b3fcc12b97a0cc2e2738594fe03fec55edd6085848d1ae99735fb4c",
+    "business-intake-mapping.js": "4a61d0b048bda92b93d7622aad3dc7ed68a3066a15030c5b958c092ef505c21f",
+    "project-delivery.js": "a4c8ee98382a2d68d974ec99afbfc1f32444294891052d06c9a7db5cc03c97f3",
+    "project-release-review.js": "baabc086c0e32f560d51648591881af6c3064fcc88807671aa15bce5777cb7d6"
+  },
+  "inputInventory": {
+    "default": [
+      "purpose",
+      "scene",
+      "failureScope",
+      "siteInventory"
+    ],
+    "conditional": [
+      "criticalDependency",
+      "topology",
+      "compatibility",
+      "rpoSeconds",
+      "rtoSeconds",
+      "capacityBasis",
+      "dataTb",
+      "growthPercent",
+      "indexPercent",
+      "replicaLog",
+      "externalBackup",
+      "qps",
+      "tps",
+      "batch",
+      "batchTransactions",
+      "batchSql",
+      "batchWindowSeconds",
+      "batchOverlap",
+      "batchBasis",
+      "batchSource"
+    ],
+    "expertStaticTags": 120
+  },
+  "base": {
+    "purpose": "new",
+    "compatibility": "mysql",
+    "scene": "bankCore",
+    "capacityBasis": "planned",
+    "dataTb": 0.5,
+    "years": 3,
+    "onlineBasis": "planned",
+    "tps": 200,
+    "qps": 5000,
+    "topology": "local2az",
+    "rtoSeconds": 90,
+    "rpoSeconds": 0,
+    "batch": "none",
+    "host": "lab64",
+    "raid": "raid10",
+    "capacitySource": "SYN-CAP",
+    "onlineSource": "SYN-LOAD"
+  },
+  "crossCheck": {
+    "count": 80,
+    "fullHandoffChecks": 80,
+    "shape": {
+      "centralized": 80
+    },
+    "orders": {
+      "": 80
+    },
+    "stages": {
+      "初筛方向／待核验": 80
+    },
+    "policy": {
+      "guide": 80
+    },
+    "deployable": 0,
+    "rows": [
+      {
+        "scene": "bankCore",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "bankPeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financeCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "financePeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "governmentPeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 4,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierCore",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "local1az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "local2az",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 5,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      },
+      {
+        "scene": "carrierPeripheral",
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 30,
+        "rtoSeconds": 3600,
+        "stage": "初筛方向／待核验",
+        "order": "",
+        "shape": "centralized",
+        "policy": "guide",
+        "pending": 6,
+        "canDeploy": false
+      }
+    ]
+  },
+  "probes": {
+    "light": {
+      "patch": {},
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "overlap": {
+      "patch": {
+        "batch": "present",
+        "batchTransactions": 600000,
+        "batchSql": 6000000,
+        "batchWindowSeconds": 60,
+        "batchOverlap": "present"
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。",
+        "待补采样。联机和容量初筛未覆盖批量承载，须在专业页独立复核。",
+        "登记跑批工作量、窗口和采样来源。",
+        "确认跑批工作量时点。"
+      ],
+      "canDeploy": false
+    },
+    "dataOnly": {
+      "patch": {
+        "dataTb": 2.01,
+        "tps": null,
+        "qps": null
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "distributed",
+      "products": [
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 2.01,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "同一峰值窗口的事务计数增量 ÷ 秒数，记录提交与回滚范围。",
+        "同一峰值窗口的 SQL 执行次数增量 ÷ 秒数，记录统计范围。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "unknown": {
+      "patch": {
+        "dataTb": null,
+        "tps": null,
+        "qps": null
+      },
+      "valid": true,
+      "stage": "待补输入",
+      "shape": "unknown",
+      "products": [],
+      "order": [],
+      "volume": null,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "补齐容量口径、数据量与增长，或直接填写已测算的目标期单份净量。",
+        "同一峰值窗口的事务计数增量 ÷ 秒数，记录提交与回滚范围。",
+        "同一峰值窗口的 SQL 执行次数增量 ÷ 秒数，记录统计范围。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "zeros": {
+      "patch": {
+        "dataTb": 0,
+        "tps": 0,
+        "qps": 0
+      },
+      "valid": true,
+      "stage": "待补输入",
+      "shape": "unknown",
+      "products": [],
+      "order": [],
+      "volume": 0,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "已保留零值，请确认空库、只读业务或峰值采样范围，不能据此确认容量和性能。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "negative": {
+      "patch": {
+        "dataTb": -1
+      },
+      "valid": false,
+      "stage": "阻断",
+      "shape": "unknown",
+      "products": [],
+      "order": [],
+      "volume": null,
+      "issues": [
+        "dataTb"
+      ],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "补齐容量口径、数据量与增长，或直接填写已测算的目标期单份净量。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "invalidRto": {
+      "patch": {
+        "rtoSeconds": 0
+      },
+      "valid": false,
+      "stage": "阻断",
+      "shape": "unknown",
+      "products": [],
+      "order": [],
+      "volume": 0.5,
+      "issues": [
+        "rtoSeconds"
+      ],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "noRpo": {
+      "patch": {
+        "rpoSeconds": null
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "登记该故障范围对应的业务 RPO、RTO；缺项不得视为达标。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "unknownYears": {
+      "patch": {
+        "years": null
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "补充目标期年限，已含增长的总量不再重复增长。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "tinyHost": {
+      "patch": {
+        "host": "custom",
+        "cores": 1,
+        "memoryGb": 1,
+        "diskCount": 4,
+        "diskTb": 0.001
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "单份数据量超过单机裸盘总量，请核对分片、可用盘及各主机水位。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "currentTable": {
+      "patch": {
+        "capacityBasis": "current",
+        "dataTb": 0.9,
+        "years": 0,
+        "growthPercent": null
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.9,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "暂按已知项给出容量下界，待补索引占比、随副本日志。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "plannedWithExtras": {
+      "patch": {
+        "dataTb": 2.1,
+        "years": 0
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "distributed",
+      "products": [
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 2.1,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "remoteZero": {
+      "patch": {
+        "topology": "twoSiteThreeDc"
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。",
+        "若零丢失目标包含城市失效，默认异地异步示例不能满足承诺；须提供目标构建写确认机制及实测，不推荐标准实施拓扑。"
+      ],
+      "canDeploy": false
+    },
+    "peripheralLocal": {
+      "patch": {
+        "scene": "carrierPeripheral",
+        "topology": "local1az"
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "核实周边中断是否会阻断核心业务。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "单机房无法覆盖整机房故障；确认项目允许的恢复目标与适用范围。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "ceiling": {
+      "patch": {
+        "dataTb": 2,
+        "qps": 40000,
+        "tps": 4000
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "compare",
+      "products": [
+        "v6-centralized",
+        "lite-v7",
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 2,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "overCeiling": {
+      "patch": {
+        "dataTb": 2.001
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "distributed",
+      "products": [
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 2.001,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    },
+    "unapproved": {
+      "patch": {
+        "policy": "project",
+        "policyRef": null
+      },
+      "valid": false,
+      "stage": "阻断",
+      "shape": "unknown",
+      "products": [],
+      "order": [],
+      "volume": 0.5,
+      "issues": [
+        "policyRef"
+      ],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false
+    }
+  },
+  "networkDecisions": {
+    "count": 64,
+    "rows": [
+      {
+        "scene": "bankCore",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "bankCore",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "bankPeripheral",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "financeCore",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "financePeripheral",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "governmentCore",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "governmentPeripheral",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "carrierCore",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "site",
+        "siteInventory": "metro",
+        "rpoSeconds": 0,
+        "status": "candidate",
+        "recommended": "local2az"
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "site",
+        "siteInventory": "single",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "city",
+        "siteInventory": "metro",
+        "rpoSeconds": 30,
+        "status": "gap",
+        "recommended": null
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 30,
+        "status": "candidate",
+        "recommended": "twoSiteThreeDc"
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "city",
+        "siteInventory": "remote",
+        "rpoSeconds": 0,
+        "status": "review",
+        "recommended": null
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "city",
+        "siteInventory": "dual",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "twoSiteFourDcDrsp"
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "city",
+        "siteInventory": "five",
+        "rpoSeconds": 30,
+        "status": "special",
+        "recommended": "threeSiteFiveDc"
+      },
+      {
+        "scene": "carrierPeripheral",
+        "failureScope": "unknown",
+        "siteInventory": "unknown",
+        "rpoSeconds": null,
+        "status": "unknown",
+        "recommended": null
+      }
+    ]
+  },
+  "business": [
+    {
+      "name": "核心账务",
+      "input": {
+        "scene": "bankCore",
+        "dataTb": 12,
+        "tps": 6200,
+        "qps": 76000,
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "distributed",
+      "products": [
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 12,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。",
+        "若零丢失目标包含城市失效，默认异地异步示例不能满足承诺；须提供目标构建写确认机制及实测，不推荐标准实施拓扑。"
+      ],
+      "canDeploy": false,
+      "reference": "V6 两地三中心参考模板"
+    },
+    {
+      "name": "手机银行登录",
+      "input": {
+        "scene": "bankPeripheral",
+        "dataTb": 0.45,
+        "tps": 650,
+        "qps": 12400,
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 120
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.45,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "核实周边中断是否会阻断核心业务。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false,
+      "reference": "V6 同城双中心参考模板"
+    },
+    {
+      "name": "证券清算",
+      "input": {
+        "scene": "financeCore",
+        "dataTb": 0.5,
+        "tps": 200,
+        "qps": 5000,
+        "topology": "local2az",
+        "rpoSeconds": 0,
+        "rtoSeconds": 90,
+        "batch": "present",
+        "batchTransactions": 600000,
+        "batchSql": 6000000,
+        "batchWindowSeconds": 60,
+        "batchOverlap": "present"
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。",
+        "待补采样。联机和容量初筛未覆盖批量承载，须在专业页独立复核。",
+        "登记跑批工作量、窗口和采样来源。",
+        "确认跑批工作量时点。"
+      ],
+      "canDeploy": false,
+      "reference": "V6 同城双中心参考模板"
+    },
+    {
+      "name": "保单查询",
+      "input": {
+        "scene": "financePeripheral",
+        "dataTb": 1.8,
+        "tps": 320,
+        "qps": 36000,
+        "topology": "local1az",
+        "rpoSeconds": 3600,
+        "rtoSeconds": 14400
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "compare",
+      "products": [
+        "v6-centralized",
+        "lite-v7",
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 1.8,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "核实周边中断是否会阻断核心业务。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "单机房无法覆盖整机房故障；确认项目允许的恢复目标与适用范围。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false,
+      "reference": null
+    },
+    {
+      "name": "统一受理",
+      "input": {
+        "scene": "governmentCore",
+        "dataTb": 3.5,
+        "tps": 2400,
+        "qps": 38500,
+        "topology": "twoSiteThreeDc",
+        "rpoSeconds": 60,
+        "rtoSeconds": 900
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "distributed",
+      "products": [
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 3.5,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false,
+      "reference": "V6 两地三中心参考模板"
+    },
+    {
+      "name": "信息公开",
+      "input": {
+        "scene": "governmentPeripheral",
+        "dataTb": 0.6,
+        "tps": 60,
+        "qps": 4800,
+        "topology": "local1az",
+        "rpoSeconds": 7200,
+        "rtoSeconds": 28800
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "centralized",
+      "products": [
+        "v6-centralized",
+        "lite-v7"
+      ],
+      "order": [],
+      "volume": 0.6,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "核实周边中断是否会阻断核心业务。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "单机房无法覆盖整机房故障；确认项目允许的恢复目标与适用范围。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false,
+      "reference": null
+    },
+    {
+      "name": "在线计费",
+      "input": {
+        "scene": "carrierCore",
+        "dataTb": 18,
+        "tps": 9000,
+        "qps": 180000,
+        "topology": "threeSiteFiveDc",
+        "rpoSeconds": 0,
+        "rtoSeconds": 60
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "distributed",
+      "products": [
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 18,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "此范围走独立专项评审，不生成标准实施模板。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false,
+      "reference": null
+    },
+    {
+      "name": "客服工单",
+      "input": {
+        "scene": "carrierPeripheral",
+        "dataTb": 1.6,
+        "tps": 500,
+        "qps": 21500,
+        "topology": "twoSiteFourDcDrsp",
+        "rpoSeconds": 600,
+        "rtoSeconds": 1800
+      },
+      "valid": true,
+      "stage": "初筛方向／待核验",
+      "shape": "compare",
+      "products": [
+        "v6-centralized",
+        "lite-v7",
+        "v6-distributed",
+        "v7-distributed"
+      ],
+      "order": [],
+      "volume": 1.6,
+      "issues": [],
+      "pending": [
+        "请确认业务需要承受的故障。",
+        "请核对实际可用机房。",
+        "核实周边中断是否会阻断核心业务。",
+        "请单独核对独立备份池。未知留空，确认无需独立备份可填 0。",
+        "此范围走独立专项评审，不生成标准实施模板。",
+        "交接前请确认项目编号。"
+      ],
+      "canDeploy": false,
+      "reference": null
+    }
+  ],
+  "peripheralLocalExpert": "生产环境仅部署本地单机房，无法覆盖机房级故障。需要机房级保障时请改用同城双机房或更高容灾模式。仅要求本地恢复的项目，须线下核验故障范围、RPO/RTO、备份恢复演练及风险接受审批。",
+  "routing": [
+    {
+      "key": "v6-distributed",
+      "rawBuild": "6.2.1-test",
+      "topology": "local1az",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-distributed",
+      "rawBuild": "6.2.1-test",
+      "topology": "local2az",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-distributed",
+      "rawBuild": "6.2.1-test",
+      "topology": "twoSiteThreeDc",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-distributed",
+      "rawBuild": "6.2.1-test",
+      "topology": "threeSiteFiveDc",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-distributed",
+      "rawBuild": "6.2.1-test",
+      "topology": "twoSiteFourDcDrsp",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "两地四中心（DRSP 双集群候选）仅供概念核对。请补部署资料；工具暂无此拓扑的落位模型。"
+    },
+    {
+      "key": "v6-centralized",
+      "rawBuild": "6.2.1-test",
+      "topology": "local1az",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-centralized",
+      "rawBuild": "6.2.1-test",
+      "topology": "local2az",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-centralized",
+      "rawBuild": "6.2.1-test",
+      "topology": "twoSiteThreeDc",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-centralized",
+      "rawBuild": "6.2.1-test",
+      "topology": "threeSiteFiveDc",
+      "canPlan": true,
+      "canDeploy": false,
+      "issue": null
+    },
+    {
+      "key": "v6-centralized",
+      "rawBuild": "6.2.1-test",
+      "topology": "twoSiteFourDcDrsp",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "两地四中心（DRSP 双集群候选）仅供概念核对。请补部署资料；工具暂无此拓扑的落位模型。"
+    },
+    {
+      "key": "lite-v7",
+      "rawBuild": "GoldenDB Lite V7.1.2",
+      "topology": "local1az",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。"
+    },
+    {
+      "key": "lite-v7",
+      "rawBuild": "GoldenDB Lite V7.1.2",
+      "topology": "local2az",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。"
+    },
+    {
+      "key": "lite-v7",
+      "rawBuild": "GoldenDB Lite V7.1.2",
+      "topology": "twoSiteThreeDc",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。"
+    },
+    {
+      "key": "lite-v7",
+      "rawBuild": "GoldenDB Lite V7.1.2",
+      "topology": "threeSiteFiveDc",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。"
+    },
+    {
+      "key": "lite-v7",
+      "rawBuild": "GoldenDB Lite V7.1.2",
+      "topology": "twoSiteFourDcDrsp",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。"
+    },
+    {
+      "key": "v7-distributed",
+      "rawBuild": "7.1.2",
+      "topology": "local1az",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。"
+    },
+    {
+      "key": "v7-distributed",
+      "rawBuild": "7.1.2",
+      "topology": "local2az",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。"
+    },
+    {
+      "key": "v7-distributed",
+      "rawBuild": "7.1.2",
+      "topology": "twoSiteThreeDc",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。"
+    },
+    {
+      "key": "v7-distributed",
+      "rawBuild": "7.1.2",
+      "topology": "threeSiteFiveDc",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。"
+    },
+    {
+      "key": "v7-distributed",
+      "rawBuild": "7.1.2",
+      "topology": "twoSiteFourDcDrsp",
+      "canPlan": false,
+      "canDeploy": false,
+      "issue": "完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。"
+    }
+  ],
+  "tenant": [
+    {
+      "inputs": {
+        "specs": [
+          {
+            "tenantId": "A",
+            "name": "缴费",
+            "type": "distributed",
+            "qps": 24500,
+            "transactionTps": 2300,
+            "dnLocalQps": 30500,
+            "dnLocalTxnTps": 4500,
+            "businessPlannedDataTb": 4.1,
+            "businessDataBasis": "planned",
+            "businessOnlineLoadBasis": "planned",
+            "followReplicaRecommendation": true
+          }
+        ],
+        "mode": "local2az",
+        "shape": "distributed",
+        "environment": "production",
+        "dualSizing": true,
+        "cnCoreSafeQps": 1250,
+        "cpuCores": 8,
+        "singleCoreTps": 250,
+        "cpuLimit": 0.5,
+        "cnSingleNodeTps": 1000,
+        "dnSafeQps": 10000,
+        "safeShardTps": 1500,
+        "dnReferenceTps": 1500,
+        "dnReferenceCores": 16,
+        "dnReferenceMemoryGb": 64,
+        "growthPower": 1,
+        "transactionGrowthPower": 1,
+        "maxShardTb": 2,
+        "forceEven": false,
+        "forceEvenShards": false,
+        "siteCapacityFactors": [
+          1,
+          1
+        ]
+      },
+      "cn": [
+        3,
+        3
+      ],
+      "cnBelow": false,
+      "groups": 4,
+      "shardBelow": false,
+      "dn": 16,
+      "shapeAdvice": "优先评估分布式",
+      "volume": 4.1
+    },
+    {
+      "inputs": {
+        "specs": [
+          {
+            "tenantId": "A",
+            "name": "缴费",
+            "type": "distributed",
+            "qps": 24500,
+            "transactionTps": 2300,
+            "dnLocalQps": 30500,
+            "dnLocalTxnTps": 4500,
+            "businessPlannedDataTb": 4.1,
+            "businessDataBasis": "planned",
+            "businessOnlineLoadBasis": "planned",
+            "followReplicaRecommendation": true
+          }
+        ],
+        "mode": "twoSiteThreeDc",
+        "shape": "distributed",
+        "environment": "production",
+        "dualSizing": true,
+        "cnCoreSafeQps": 1250,
+        "cpuCores": 8,
+        "singleCoreTps": 250,
+        "cpuLimit": 0.5,
+        "cnSingleNodeTps": 1000,
+        "dnSafeQps": 10000,
+        "safeShardTps": 1500,
+        "dnReferenceTps": 1500,
+        "dnReferenceCores": 16,
+        "dnReferenceMemoryGb": 64,
+        "growthPower": 1,
+        "transactionGrowthPower": 1,
+        "maxShardTb": 2,
+        "forceEven": false,
+        "forceEvenShards": false,
+        "siteCapacityFactors": [
+          1,
+          1,
+          0.5
+        ]
+      },
+      "cn": [
+        3,
+        3,
+        2
+      ],
+      "cnBelow": false,
+      "groups": 4,
+      "shardBelow": false,
+      "dn": 20,
+      "shapeAdvice": "优先评估分布式",
+      "volume": 4.1
+    },
+    {
+      "inputs": {
+        "specs": [
+          {
+            "tenantId": "A",
+            "name": "缴费",
+            "type": "distributed",
+            "qps": 24500,
+            "transactionTps": 2300,
+            "dnLocalQps": 30500,
+            "dnLocalTxnTps": 4500,
+            "businessPlannedDataTb": 4.1,
+            "businessDataBasis": "planned",
+            "businessOnlineLoadBasis": "planned",
+            "followReplicaRecommendation": true
+          }
+        ],
+        "mode": "threeSiteFiveDc",
+        "shape": "distributed",
+        "environment": "production",
+        "dualSizing": true,
+        "cnCoreSafeQps": 1250,
+        "cpuCores": 8,
+        "singleCoreTps": 250,
+        "cpuLimit": 0.5,
+        "cnSingleNodeTps": 1000,
+        "dnSafeQps": 10000,
+        "safeShardTps": 1500,
+        "dnReferenceTps": 1500,
+        "dnReferenceCores": 16,
+        "dnReferenceMemoryGb": 64,
+        "growthPower": 1,
+        "transactionGrowthPower": 1,
+        "maxShardTb": 2,
+        "forceEven": false,
+        "forceEvenShards": false,
+        "siteCapacityFactors": [
+          1,
+          1,
+          0.5,
+          0.5,
+          0.5
+        ]
+      },
+      "cn": [
+        3,
+        3,
+        2,
+        2,
+        2
+      ],
+      "cnBelow": false,
+      "groups": 4,
+      "shardBelow": false,
+      "dn": 20,
+      "shapeAdvice": "优先评估分布式",
+      "volume": 4.1
+    },
+    {
+      "inputs": {
+        "specs": [
+          {
+            "tenantId": "A",
+            "name": "缴费",
+            "type": "distributed",
+            "qps": 24500,
+            "transactionTps": 2300,
+            "dnLocalQps": 30500,
+            "dnLocalTxnTps": 4500,
+            "businessPlannedDataTb": 4.1,
+            "businessDataBasis": "planned",
+            "businessOnlineLoadBasis": "planned",
+            "followReplicaRecommendation": true,
+            "cnPerAzManual": true,
+            "cnPerAz": 2,
+            "minShardsManual": true,
+            "minShards": 3
+          }
+        ],
+        "mode": "local2az",
+        "shape": "distributed",
+        "environment": "production",
+        "dualSizing": true,
+        "cnCoreSafeQps": 1250,
+        "cpuCores": 8,
+        "singleCoreTps": 250,
+        "cpuLimit": 0.5,
+        "cnSingleNodeTps": 1000,
+        "dnSafeQps": 10000,
+        "safeShardTps": 1500,
+        "dnReferenceTps": 1500,
+        "dnReferenceCores": 16,
+        "dnReferenceMemoryGb": 64,
+        "growthPower": 1,
+        "transactionGrowthPower": 1,
+        "maxShardTb": 2,
+        "forceEven": false,
+        "forceEvenShards": false,
+        "siteCapacityFactors": [
+          1,
+          1
+        ]
+      },
+      "cn": [
+        2,
+        2
+      ],
+      "cnBelow": true,
+      "groups": 3,
+      "shardBelow": true,
+      "dn": 12,
+      "shapeAdvice": "优先评估分布式",
+      "volume": 4.1
+    },
+    {
+      "inputs": {
+        "specs": [
+          {
+            "tenantId": "A",
+            "name": "缴费",
+            "type": "distributed",
+            "qps": 5000,
+            "transactionTps": 200,
+            "dnLocalQps": 5000,
+            "dnLocalTxnTps": 200,
+            "businessDataBasis": "current",
+            "businessOnlineLoadBasis": "planned",
+            "followReplicaRecommendation": true,
+            "dataTb": 0.9,
+            "dnIndexPercent": 100,
+            "dnTenantLogTb": 0.3
+          }
+        ],
+        "mode": "local2az",
+        "shape": "distributed",
+        "environment": "production",
+        "dualSizing": true,
+        "cnCoreSafeQps": 1250,
+        "cpuCores": 8,
+        "singleCoreTps": 250,
+        "cpuLimit": 0.5,
+        "cnSingleNodeTps": 1000,
+        "dnSafeQps": 10000,
+        "safeShardTps": 1500,
+        "dnReferenceTps": 1500,
+        "dnReferenceCores": 16,
+        "dnReferenceMemoryGb": 64,
+        "growthPower": 1,
+        "transactionGrowthPower": 1,
+        "maxShardTb": 2,
+        "forceEven": false,
+        "forceEvenShards": false,
+        "siteCapacityFactors": [
+          1,
+          1
+        ]
+      },
+      "cn": [
+        2,
+        2
+      ],
+      "cnBelow": false,
+      "groups": 2,
+      "shardBelow": false,
+      "dn": 8,
+      "shapeAdvice": "优先评估分布式",
+      "volume": 2.1
+    }
+  ],
+  "fixedInput": {
+    "productMode": "distributed",
+    "maxComponents": 4,
+    "managementReplicas": 4,
+    "opsCn": 0,
+    "shareCn": false,
+    "mixCnGtm": false,
+    "primaryPolicy": "balanced",
+    "tenants": [
+      {
+        "name": "账务",
+        "cn": 4,
+        "shards": 2,
+        "dnReplicas": 4,
+        "gtmReplicas": 2
+      },
+      {
+        "name": "清算",
+        "cn": 4,
+        "shards": 2,
+        "dnReplicas": 4,
+        "gtmReplicas": 2
+      },
+      {
+        "name": "渠道",
+        "cn": 4,
+        "shards": 2,
+        "dnReplicas": 4,
+        "gtmReplicas": 2
+      },
+      {
+        "name": "消息",
+        "cn": 4,
+        "shards": 2,
+        "dnReplicas": 4,
+        "gtmReplicas": 2
+      }
+    ]
+  },
+  "fixed": [
+    {
+      "serverCount": 34,
+      "patch": {},
+      "required": 36,
+      "structuralStatus": "未通过",
+      "productionStatus": "未评估",
+      "summary": null,
+      "sites": [],
+      "perHost": [
+        {
+          "host": "A-01",
+          "ids": []
+        },
+        {
+          "host": "A-02",
+          "ids": []
+        },
+        {
+          "host": "A-03",
+          "ids": []
+        },
+        {
+          "host": "A-04",
+          "ids": []
+        },
+        {
+          "host": "A-05",
+          "ids": []
+        },
+        {
+          "host": "A-06",
+          "ids": []
+        },
+        {
+          "host": "A-07",
+          "ids": []
+        },
+        {
+          "host": "A-08",
+          "ids": []
+        },
+        {
+          "host": "A-09",
+          "ids": []
+        },
+        {
+          "host": "A-10",
+          "ids": []
+        },
+        {
+          "host": "A-11",
+          "ids": []
+        },
+        {
+          "host": "A-12",
+          "ids": []
+        },
+        {
+          "host": "A-13",
+          "ids": []
+        },
+        {
+          "host": "A-14",
+          "ids": []
+        },
+        {
+          "host": "A-15",
+          "ids": []
+        },
+        {
+          "host": "A-16",
+          "ids": []
+        },
+        {
+          "host": "A-17",
+          "ids": []
+        },
+        {
+          "host": "B-01",
+          "ids": []
+        },
+        {
+          "host": "B-02",
+          "ids": []
+        },
+        {
+          "host": "B-03",
+          "ids": []
+        },
+        {
+          "host": "B-04",
+          "ids": []
+        },
+        {
+          "host": "B-05",
+          "ids": []
+        },
+        {
+          "host": "B-06",
+          "ids": []
+        },
+        {
+          "host": "B-07",
+          "ids": []
+        },
+        {
+          "host": "B-08",
+          "ids": []
+        },
+        {
+          "host": "B-09",
+          "ids": []
+        },
+        {
+          "host": "B-10",
+          "ids": []
+        },
+        {
+          "host": "B-11",
+          "ids": []
+        },
+        {
+          "host": "B-12",
+          "ids": []
+        },
+        {
+          "host": "B-13",
+          "ids": []
+        },
+        {
+          "host": "B-14",
+          "ids": []
+        },
+        {
+          "host": "B-15",
+          "ids": []
+        },
+        {
+          "host": "B-16",
+          "ids": []
+        },
+        {
+          "host": "B-17",
+          "ids": []
+        }
+      ]
+    },
+    {
+      "serverCount": 36,
+      "patch": {},
+      "required": 36,
+      "structuralStatus": "通过（仅结构）",
+      "productionStatus": "未评估",
+      "summary": {
+        "DN": 32,
+        "CN": 16,
+        "GTM": 8,
+        "管理": 4,
+        "运维CN": 0
+      },
+      "sites": [
+        {
+          "site": 0,
+          "dnHosts": 4,
+          "unassignedHosts": 0,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 4
+        },
+        {
+          "site": 1,
+          "dnHosts": 4,
+          "unassignedHosts": 0,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 4
+        }
+      ],
+      "perHost": [
+        {
+          "host": "A-01",
+          "ids": [
+            "T1-DN-G1-R2",
+            "T2-DN-G2-R1",
+            "T3-DN-G1-R1",
+            "T4-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-02",
+          "ids": [
+            "T1-DN-G1-R1",
+            "T1-DN-G2-R1",
+            "T3-DN-G1-R2",
+            "T3-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-03",
+          "ids": [
+            "T1-DN-G2-R2",
+            "T2-DN-G1-R2",
+            "T3-DN-G2-R2",
+            "T4-DN-G1-R1"
+          ]
+        },
+        {
+          "host": "A-04",
+          "ids": [
+            "T2-DN-G1-R1",
+            "T2-DN-G2-R2",
+            "T4-DN-G1-R2",
+            "T4-DN-G2-R2"
+          ]
+        },
+        {
+          "host": "A-05",
+          "ids": [
+            "MGR-R1"
+          ]
+        },
+        {
+          "host": "A-06",
+          "ids": [
+            "MGR-R2"
+          ]
+        },
+        {
+          "host": "A-07",
+          "ids": [
+            "T1-CN1"
+          ]
+        },
+        {
+          "host": "A-08",
+          "ids": [
+            "T1-CN2"
+          ]
+        },
+        {
+          "host": "A-09",
+          "ids": [
+            "T1-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-10",
+          "ids": [
+            "T2-CN1"
+          ]
+        },
+        {
+          "host": "A-11",
+          "ids": [
+            "T2-CN2"
+          ]
+        },
+        {
+          "host": "A-12",
+          "ids": [
+            "T2-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-13",
+          "ids": [
+            "T3-CN1"
+          ]
+        },
+        {
+          "host": "A-14",
+          "ids": [
+            "T3-CN2"
+          ]
+        },
+        {
+          "host": "A-15",
+          "ids": [
+            "T3-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-16",
+          "ids": [
+            "T4-CN1"
+          ]
+        },
+        {
+          "host": "A-17",
+          "ids": [
+            "T4-CN2"
+          ]
+        },
+        {
+          "host": "A-18",
+          "ids": [
+            "T4-GTM-R1"
+          ]
+        },
+        {
+          "host": "B-01",
+          "ids": [
+            "T1-DN-G1-R3",
+            "T2-DN-G2-R4",
+            "T3-DN-G1-R3",
+            "T4-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-02",
+          "ids": [
+            "T1-DN-G1-R4",
+            "T1-DN-G2-R4",
+            "T3-DN-G1-R4",
+            "T3-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-03",
+          "ids": [
+            "T1-DN-G2-R3",
+            "T2-DN-G1-R3",
+            "T3-DN-G2-R4",
+            "T4-DN-G1-R3"
+          ]
+        },
+        {
+          "host": "B-04",
+          "ids": [
+            "T2-DN-G1-R4",
+            "T2-DN-G2-R3",
+            "T4-DN-G1-R4",
+            "T4-DN-G2-R4"
+          ]
+        },
+        {
+          "host": "B-05",
+          "ids": [
+            "MGR-R3"
+          ]
+        },
+        {
+          "host": "B-06",
+          "ids": [
+            "MGR-R4"
+          ]
+        },
+        {
+          "host": "B-07",
+          "ids": [
+            "T1-CN3"
+          ]
+        },
+        {
+          "host": "B-08",
+          "ids": [
+            "T1-CN4"
+          ]
+        },
+        {
+          "host": "B-09",
+          "ids": [
+            "T1-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-10",
+          "ids": [
+            "T2-CN3"
+          ]
+        },
+        {
+          "host": "B-11",
+          "ids": [
+            "T2-CN4"
+          ]
+        },
+        {
+          "host": "B-12",
+          "ids": [
+            "T2-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-13",
+          "ids": [
+            "T3-CN3"
+          ]
+        },
+        {
+          "host": "B-14",
+          "ids": [
+            "T3-CN4"
+          ]
+        },
+        {
+          "host": "B-15",
+          "ids": [
+            "T3-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-16",
+          "ids": [
+            "T4-CN3"
+          ]
+        },
+        {
+          "host": "B-17",
+          "ids": [
+            "T4-CN4"
+          ]
+        },
+        {
+          "host": "B-18",
+          "ids": [
+            "T4-GTM-R2"
+          ]
+        }
+      ]
+    },
+    {
+      "serverCount": 38,
+      "patch": {},
+      "required": 36,
+      "structuralStatus": "通过（仅结构）",
+      "productionStatus": "未评估",
+      "summary": {
+        "DN": 32,
+        "CN": 16,
+        "GTM": 8,
+        "管理": 4,
+        "运维CN": 0
+      },
+      "sites": [
+        {
+          "site": 0,
+          "dnHosts": 4,
+          "unassignedHosts": 1,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 0
+        },
+        {
+          "site": 1,
+          "dnHosts": 4,
+          "unassignedHosts": 1,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 0
+        }
+      ],
+      "perHost": [
+        {
+          "host": "A-01",
+          "ids": [
+            "T1-DN-G1-R2",
+            "T2-DN-G2-R1",
+            "T3-DN-G1-R1",
+            "T4-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-02",
+          "ids": [
+            "T1-DN-G1-R1",
+            "T1-DN-G2-R1",
+            "T3-DN-G1-R2",
+            "T3-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-03",
+          "ids": [
+            "T1-DN-G2-R2",
+            "T2-DN-G1-R2",
+            "T3-DN-G2-R2",
+            "T4-DN-G1-R1"
+          ]
+        },
+        {
+          "host": "A-04",
+          "ids": [
+            "T2-DN-G1-R1",
+            "T2-DN-G2-R2",
+            "T4-DN-G1-R2",
+            "T4-DN-G2-R2"
+          ]
+        },
+        {
+          "host": "A-05",
+          "ids": [
+            "MGR-R1"
+          ]
+        },
+        {
+          "host": "A-06",
+          "ids": [
+            "MGR-R2"
+          ]
+        },
+        {
+          "host": "A-07",
+          "ids": [
+            "T1-CN1"
+          ]
+        },
+        {
+          "host": "A-08",
+          "ids": [
+            "T1-CN2"
+          ]
+        },
+        {
+          "host": "A-09",
+          "ids": [
+            "T1-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-10",
+          "ids": [
+            "T2-CN1"
+          ]
+        },
+        {
+          "host": "A-11",
+          "ids": [
+            "T2-CN2"
+          ]
+        },
+        {
+          "host": "A-12",
+          "ids": [
+            "T2-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-13",
+          "ids": [
+            "T3-CN1"
+          ]
+        },
+        {
+          "host": "A-14",
+          "ids": [
+            "T3-CN2"
+          ]
+        },
+        {
+          "host": "A-15",
+          "ids": [
+            "T3-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-16",
+          "ids": [
+            "T4-CN1"
+          ]
+        },
+        {
+          "host": "A-17",
+          "ids": [
+            "T4-CN2"
+          ]
+        },
+        {
+          "host": "A-18",
+          "ids": [
+            "T4-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-19",
+          "ids": []
+        },
+        {
+          "host": "B-01",
+          "ids": [
+            "T1-DN-G1-R3",
+            "T2-DN-G2-R4",
+            "T3-DN-G1-R3",
+            "T4-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-02",
+          "ids": [
+            "T1-DN-G1-R4",
+            "T1-DN-G2-R4",
+            "T3-DN-G1-R4",
+            "T3-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-03",
+          "ids": [
+            "T1-DN-G2-R3",
+            "T2-DN-G1-R3",
+            "T3-DN-G2-R4",
+            "T4-DN-G1-R3"
+          ]
+        },
+        {
+          "host": "B-04",
+          "ids": [
+            "T2-DN-G1-R4",
+            "T2-DN-G2-R3",
+            "T4-DN-G1-R4",
+            "T4-DN-G2-R4"
+          ]
+        },
+        {
+          "host": "B-05",
+          "ids": [
+            "MGR-R3"
+          ]
+        },
+        {
+          "host": "B-06",
+          "ids": [
+            "MGR-R4"
+          ]
+        },
+        {
+          "host": "B-07",
+          "ids": [
+            "T1-CN3"
+          ]
+        },
+        {
+          "host": "B-08",
+          "ids": [
+            "T1-CN4"
+          ]
+        },
+        {
+          "host": "B-09",
+          "ids": [
+            "T1-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-10",
+          "ids": [
+            "T2-CN3"
+          ]
+        },
+        {
+          "host": "B-11",
+          "ids": [
+            "T2-CN4"
+          ]
+        },
+        {
+          "host": "B-12",
+          "ids": [
+            "T2-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-13",
+          "ids": [
+            "T3-CN3"
+          ]
+        },
+        {
+          "host": "B-14",
+          "ids": [
+            "T3-CN4"
+          ]
+        },
+        {
+          "host": "B-15",
+          "ids": [
+            "T3-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-16",
+          "ids": [
+            "T4-CN3"
+          ]
+        },
+        {
+          "host": "B-17",
+          "ids": [
+            "T4-CN4"
+          ]
+        },
+        {
+          "host": "B-18",
+          "ids": [
+            "T4-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-19",
+          "ids": []
+        }
+      ]
+    },
+    {
+      "serverCount": 36,
+      "patch": {
+        "shareCn": true
+      },
+      "required": 18,
+      "structuralStatus": "通过（仅结构）",
+      "productionStatus": "未评估",
+      "summary": {
+        "DN": 32,
+        "CN": 16,
+        "GTM": 8,
+        "管理": 4,
+        "运维CN": 0
+      },
+      "sites": [
+        {
+          "site": 0,
+          "dnHosts": 4,
+          "unassignedHosts": 9,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 0
+        },
+        {
+          "site": 1,
+          "dnHosts": 4,
+          "unassignedHosts": 9,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 0
+        }
+      ],
+      "perHost": [
+        {
+          "host": "A-01",
+          "ids": [
+            "T1-DN-G1-R2",
+            "T2-DN-G2-R1",
+            "T3-DN-G1-R1",
+            "T4-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-02",
+          "ids": [
+            "T1-DN-G1-R1",
+            "T1-DN-G2-R1",
+            "T3-DN-G1-R2",
+            "T3-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-03",
+          "ids": [
+            "T1-DN-G2-R2",
+            "T2-DN-G1-R2",
+            "T3-DN-G2-R2",
+            "T4-DN-G1-R1"
+          ]
+        },
+        {
+          "host": "A-04",
+          "ids": [
+            "T2-DN-G1-R1",
+            "T2-DN-G2-R2",
+            "T4-DN-G1-R2",
+            "T4-DN-G2-R2"
+          ]
+        },
+        {
+          "host": "A-05",
+          "ids": [
+            "MGR-R1"
+          ]
+        },
+        {
+          "host": "A-06",
+          "ids": [
+            "MGR-R2"
+          ]
+        },
+        {
+          "host": "A-07",
+          "ids": [
+            "T1-CN1",
+            "T2-CN1",
+            "T3-CN1",
+            "T4-CN1"
+          ]
+        },
+        {
+          "host": "A-08",
+          "ids": [
+            "T1-CN2",
+            "T2-CN2",
+            "T3-CN2",
+            "T4-CN2"
+          ]
+        },
+        {
+          "host": "A-09",
+          "ids": [
+            "T1-GTM-R1",
+            "T2-GTM-R1",
+            "T3-GTM-R1",
+            "T4-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-10",
+          "ids": []
+        },
+        {
+          "host": "A-11",
+          "ids": []
+        },
+        {
+          "host": "A-12",
+          "ids": []
+        },
+        {
+          "host": "A-13",
+          "ids": []
+        },
+        {
+          "host": "A-14",
+          "ids": []
+        },
+        {
+          "host": "A-15",
+          "ids": []
+        },
+        {
+          "host": "A-16",
+          "ids": []
+        },
+        {
+          "host": "A-17",
+          "ids": []
+        },
+        {
+          "host": "A-18",
+          "ids": []
+        },
+        {
+          "host": "B-01",
+          "ids": [
+            "T1-DN-G1-R3",
+            "T2-DN-G2-R4",
+            "T3-DN-G1-R3",
+            "T4-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-02",
+          "ids": [
+            "T1-DN-G1-R4",
+            "T1-DN-G2-R4",
+            "T3-DN-G1-R4",
+            "T3-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-03",
+          "ids": [
+            "T1-DN-G2-R3",
+            "T2-DN-G1-R3",
+            "T3-DN-G2-R4",
+            "T4-DN-G1-R3"
+          ]
+        },
+        {
+          "host": "B-04",
+          "ids": [
+            "T2-DN-G1-R4",
+            "T2-DN-G2-R3",
+            "T4-DN-G1-R4",
+            "T4-DN-G2-R4"
+          ]
+        },
+        {
+          "host": "B-05",
+          "ids": [
+            "MGR-R3"
+          ]
+        },
+        {
+          "host": "B-06",
+          "ids": [
+            "MGR-R4"
+          ]
+        },
+        {
+          "host": "B-07",
+          "ids": [
+            "T1-CN3",
+            "T2-CN3",
+            "T3-CN3",
+            "T4-CN3"
+          ]
+        },
+        {
+          "host": "B-08",
+          "ids": [
+            "T1-CN4",
+            "T2-CN4",
+            "T3-CN4",
+            "T4-CN4"
+          ]
+        },
+        {
+          "host": "B-09",
+          "ids": [
+            "T1-GTM-R2",
+            "T2-GTM-R2",
+            "T3-GTM-R2",
+            "T4-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-10",
+          "ids": []
+        },
+        {
+          "host": "B-11",
+          "ids": []
+        },
+        {
+          "host": "B-12",
+          "ids": []
+        },
+        {
+          "host": "B-13",
+          "ids": []
+        },
+        {
+          "host": "B-14",
+          "ids": []
+        },
+        {
+          "host": "B-15",
+          "ids": []
+        },
+        {
+          "host": "B-16",
+          "ids": []
+        },
+        {
+          "host": "B-17",
+          "ids": []
+        },
+        {
+          "host": "B-18",
+          "ids": []
+        }
+      ]
+    },
+    {
+      "serverCount": 38,
+      "patch": {
+        "opsCn": 2
+      },
+      "required": 38,
+      "structuralStatus": "通过（仅结构）",
+      "productionStatus": "未评估",
+      "summary": {
+        "DN": 32,
+        "CN": 16,
+        "GTM": 8,
+        "管理": 4,
+        "运维CN": 2
+      },
+      "sites": [
+        {
+          "site": 0,
+          "dnHosts": 4,
+          "unassignedHosts": 0,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 4
+        },
+        {
+          "site": 1,
+          "dnHosts": 4,
+          "unassignedHosts": 0,
+          "cases": 4,
+          "existingGapCases": 4,
+          "maxExistingGap": 4,
+          "maxConditionalGap": 4
+        }
+      ],
+      "perHost": [
+        {
+          "host": "A-01",
+          "ids": [
+            "T1-DN-G1-R2",
+            "T2-DN-G2-R1",
+            "T3-DN-G1-R1",
+            "T4-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-02",
+          "ids": [
+            "T1-DN-G1-R1",
+            "T1-DN-G2-R1",
+            "T3-DN-G1-R2",
+            "T3-DN-G2-R1"
+          ]
+        },
+        {
+          "host": "A-03",
+          "ids": [
+            "T1-DN-G2-R2",
+            "T2-DN-G1-R2",
+            "T3-DN-G2-R2",
+            "T4-DN-G1-R1"
+          ]
+        },
+        {
+          "host": "A-04",
+          "ids": [
+            "T2-DN-G1-R1",
+            "T2-DN-G2-R2",
+            "T4-DN-G1-R2",
+            "T4-DN-G2-R2"
+          ]
+        },
+        {
+          "host": "A-05",
+          "ids": [
+            "MGR-R1"
+          ]
+        },
+        {
+          "host": "A-06",
+          "ids": [
+            "MGR-R2"
+          ]
+        },
+        {
+          "host": "A-07",
+          "ids": [
+            "OPS-CN1"
+          ]
+        },
+        {
+          "host": "A-08",
+          "ids": [
+            "T1-CN1"
+          ]
+        },
+        {
+          "host": "A-09",
+          "ids": [
+            "T1-CN2"
+          ]
+        },
+        {
+          "host": "A-10",
+          "ids": [
+            "T1-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-11",
+          "ids": [
+            "T2-CN1"
+          ]
+        },
+        {
+          "host": "A-12",
+          "ids": [
+            "T2-CN2"
+          ]
+        },
+        {
+          "host": "A-13",
+          "ids": [
+            "T2-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-14",
+          "ids": [
+            "T3-CN1"
+          ]
+        },
+        {
+          "host": "A-15",
+          "ids": [
+            "T3-CN2"
+          ]
+        },
+        {
+          "host": "A-16",
+          "ids": [
+            "T3-GTM-R1"
+          ]
+        },
+        {
+          "host": "A-17",
+          "ids": [
+            "T4-CN1"
+          ]
+        },
+        {
+          "host": "A-18",
+          "ids": [
+            "T4-CN2"
+          ]
+        },
+        {
+          "host": "A-19",
+          "ids": [
+            "T4-GTM-R1"
+          ]
+        },
+        {
+          "host": "B-01",
+          "ids": [
+            "T1-DN-G1-R3",
+            "T2-DN-G2-R4",
+            "T3-DN-G1-R3",
+            "T4-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-02",
+          "ids": [
+            "T1-DN-G1-R4",
+            "T1-DN-G2-R4",
+            "T3-DN-G1-R4",
+            "T3-DN-G2-R3"
+          ]
+        },
+        {
+          "host": "B-03",
+          "ids": [
+            "T1-DN-G2-R3",
+            "T2-DN-G1-R3",
+            "T3-DN-G2-R4",
+            "T4-DN-G1-R3"
+          ]
+        },
+        {
+          "host": "B-04",
+          "ids": [
+            "T2-DN-G1-R4",
+            "T2-DN-G2-R3",
+            "T4-DN-G1-R4",
+            "T4-DN-G2-R4"
+          ]
+        },
+        {
+          "host": "B-05",
+          "ids": [
+            "MGR-R3"
+          ]
+        },
+        {
+          "host": "B-06",
+          "ids": [
+            "MGR-R4"
+          ]
+        },
+        {
+          "host": "B-07",
+          "ids": [
+            "OPS-CN2"
+          ]
+        },
+        {
+          "host": "B-08",
+          "ids": [
+            "T1-CN3"
+          ]
+        },
+        {
+          "host": "B-09",
+          "ids": [
+            "T1-CN4"
+          ]
+        },
+        {
+          "host": "B-10",
+          "ids": [
+            "T1-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-11",
+          "ids": [
+            "T2-CN3"
+          ]
+        },
+        {
+          "host": "B-12",
+          "ids": [
+            "T2-CN4"
+          ]
+        },
+        {
+          "host": "B-13",
+          "ids": [
+            "T2-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-14",
+          "ids": [
+            "T3-CN3"
+          ]
+        },
+        {
+          "host": "B-15",
+          "ids": [
+            "T3-CN4"
+          ]
+        },
+        {
+          "host": "B-16",
+          "ids": [
+            "T3-GTM-R2"
+          ]
+        },
+        {
+          "host": "B-17",
+          "ids": [
+            "T4-CN3"
+          ]
+        },
+        {
+          "host": "B-18",
+          "ids": [
+            "T4-CN4"
+          ]
+        },
+        {
+          "host": "B-19",
+          "ids": [
+            "T4-GTM-R2"
+          ]
+        }
+      ]
+    }
+  ],
+  "html": {
+    "summary": {
+      "DN": 32,
+      "CN": 16,
+      "GTM": 8,
+      "管理": 4,
+      "运维CN": 0
+    },
+    "rows": 36,
+    "instances": 60,
+    "managerText": "管理副本共 4 个（本地 2、同城 2）。TEAM、仲裁及复制选主规则须按目标构建核验，不能仅凭数量推断可写性。",
+    "opsText": "未独立部署运维 CN。另核查运维接入方式与跨租户授权。",
+    "warnings": [
+      "本结果为新建部署设计；重新规划可能改变DN副本宿主机，不能直接作为已有集群的迁移或变更清单。",
+      "这是固定数量及物理落位校验，不是性能/容量/生产准入证明。",
+      "未提供CPU/内存/净磁盘/IO/网络/数据量/负载/RPO/RTO，均未评估；机柜与真实交换机/地址由项目补齐。",
+      "同城两机房不能覆盖城市级灾害。",
+      "管理副本共 4 个（本地 2、同城 2）。TEAM、仲裁及复制选主规则须按目标构建核验，不能仅凭数量推断可写性。",
+      "未独立部署运维 CN。另核查运维接入方式与跨租户授权。",
+      "36台全部占用，无空闲物理服务器；空组件槽位不等于故障重建或N+1资源。"
+    ],
+    "sha256": "bfee8c2835be035aeb10926c5edaae53fe165e67930989d4c576b74ad63b73e5"
+  },
+  "replacementTargets": [
+    "host-loss",
+    "site-a-loss",
+    "site-b-loss",
+    "network-partition",
+    "backup-restore",
+    "rollback-before-write",
+    "rollback-after-write"
+  ],
+  "missingEvidenceControl": {
+    "mode": "local2az",
+    "staticStatus": "阻断",
+    "issues": [
+      "physical-asset",
+      "build-support",
+      "rebuild",
+      "capacity"
+    ],
+    "canDeploy": false
+  },
+  "handoff": {
+    "start": {
+      "message": "",
+      "disabled": false,
+      "stage": "初筛方向／待核验 · 不可采购或实施",
+      "projectCodes": [],
+      "originalProjectId": null,
+      "tenantId": null,
+      "scene": "bankCore",
+      "topology": "local2az",
+      "rpo": 0,
+      "rto": 90,
+      "basis": "planned",
+      "dataTb": 0.5,
+      "capacitySource": "SYN-CAP",
+      "onlineSource": "SYN-LOAD",
+      "qps": 5000,
+      "policy": "guide",
+      "policyRef": null
+    },
+    "changed": {
+      "message": "",
+      "disabled": false,
+      "stage": "初筛方向／待核验 · 不可采购或实施",
+      "projectCodes": [],
+      "originalProjectId": null,
+      "tenantId": null,
+      "scene": "bankCore",
+      "topology": "local2az",
+      "rpo": 0,
+      "rto": 90,
+      "basis": "current",
+      "dataTb": 9,
+      "capacitySource": null,
+      "onlineSource": null,
+      "qps": 65000,
+      "policy": "guide",
+      "policyRef": null
+    },
+    "relabelled": {
+      "message": "",
+      "disabled": false,
+      "stage": "初筛方向／待核验 · 不可采购或实施",
+      "projectCodes": [],
+      "originalProjectId": null,
+      "tenantId": null,
+      "scene": "bankCore",
+      "topology": "local2az",
+      "rpo": 0,
+      "rto": 90,
+      "basis": "planned",
+      "dataTb": null,
+      "capacitySource": null,
+      "onlineSource": null,
+      "qps": 65000,
+      "policy": "guide",
+      "policyRef": null
+    },
+    "sourceFiles": [
+      {
+        "id": "PRJ-X",
+        "tenants": [
+          "X"
+        ]
+      },
+      {
+        "id": "PRJ-YZ",
+        "tenants": [
+          "Y",
+          "Z"
+        ]
+      },
+      {
+        "id": "PRJ-Y",
+        "tenants": [
+          "Y"
+        ]
+      }
+    ],
+    "projectX": {
+      "message": "已带入 合成-X 的初筛字段。完整调研可在专家页继续对照。",
+      "disabled": false,
+      "stage": "初筛方向／待核验 · 不可采购或实施",
+      "projectCodes": [
+        "PRJ-X"
+      ],
+      "originalProjectId": "PRJ-X",
+      "tenantId": "X",
+      "scene": "bankCore",
+      "topology": "twoSiteThreeDc",
+      "rpo": 0,
+      "rto": 90,
+      "basis": "planned",
+      "dataTb": 4,
+      "capacitySource": "SYN-X",
+      "onlineSource": "SYN-X",
+      "qps": 1900,
+      "policy": "project",
+      "policyRef": "SYN-X-ONLY"
+    },
+    "beforeSelection": {
+      "message": "PRJ-YZ · 已读取 2 个业务，请明确选择其中一个。切换将替换当前工作内容。",
+      "disabled": true,
+      "stage": "初筛方向／待核验 · 不可采购或实施"
+    },
+    "afterSelectingZ": {
+      "message": "已带入 合成-Z 的初筛字段。完整调研可在专家页继续对照。",
+      "disabled": false,
+      "stage": "初筛方向／待核验 · 不可采购或实施",
+      "projectCodes": [
+        "PRJ-YZ"
+      ],
+      "originalProjectId": "PRJ-YZ",
+      "tenantId": "Z",
+      "scene": "unknown",
+      "topology": "unknown",
+      "rpo": null,
+      "rto": null,
+      "basis": "planned",
+      "dataTb": 1,
+      "capacitySource": "SYN-Z",
+      "onlineSource": "SYN-Z",
+      "qps": 1900,
+      "policy": "guide",
+      "policyRef": null
+    },
+    "newFileY": {
+      "message": "已带入 合成-Y 的初筛字段。完整调研可在专家页继续对照。",
+      "disabled": false,
+      "stage": "初筛方向／待核验 · 不可采购或实施",
+      "projectCodes": [
+        "PRJ-Y"
+      ],
+      "originalProjectId": "PRJ-Y",
+      "tenantId": "Y",
+      "scene": "unknown",
+      "topology": "unknown",
+      "rpo": null,
+      "rto": null,
+      "basis": "planned",
+      "dataTb": 1,
+      "capacitySource": "SYN-Y",
+      "onlineSource": "SYN-Y",
+      "qps": 1900,
+      "policy": "guide",
+      "policyRef": null
+    }
+  },
+  "observations": {
+    "oldExportWhileAwaitingSelection": false,
+    "lostProjectId": false,
+    "previousScopeOnZ": false,
+    "previousSourceAfterChange": false,
+    "staleNumbersInHtml": false,
+    "largeBatchNoPending": false,
+    "allZeroCandidate": false
+  }
+}

@@ -38,7 +38,7 @@ async function setup(overrides={}) {
 const volume={batchDualBasis:'volume',batchTransactionTotal:720000,batchDualSqlTotal:7200000,
   batchDualWindow:1,batchEfficiency:.8,batchPauseMinutes:10,batchRetryRatio:.1,cnFailurePolicy:'required'};
 try {
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
   await check('peak split uses independent per-pool quantities and retains a capacity-only DN candidate',async()=>{
     await setup();
     assert(await field('transactionTps').isVisible());
@@ -50,6 +50,19 @@ try {
     }),[[[2,3,3,3200],[1,3,3,2000]],6,null,null]);
     assert.deepEqual(await read(()=>getActualCnCapacityAudits(latestDesignData).filter(x=>x.unit==='QPS').map(x=>[x.key,x.actual,x.planned,x.failureCapacity,x.oneHostWithinCapacity])),
       [['online',3,3,6400,false],['batch',3,3,4000,false]]);
+  });
+  await check('missing joint benchmark still reports the maximum Group and every replica uses that data',async()=>{
+    await setup({dataTb:4,dnDataSkewFactor:2});
+    await page.locator('#maxShardTb').fill('3');
+    const checked=await read(()=>{
+      const d=latestDesignData,t=d.tenantPlans[0],r=getDnTakeoverCapacity(d)[0];
+      const hot=getPlanServers(d).flatMap(h=>h.roles.filter(role=>role.includes('-DN-G1-'))
+        .map(role=>getRoleResourceDemand(role,d.tenantPlans,d).disk));
+      return [t.recommendedShardCount,r.dataTb,r.storageEnough,r.performanceEnough,r.error,hot,
+        getResourceReductionRedlines(d).some(line=>line.includes('超过容量水位'))];
+    });
+    assert.deepEqual(checked,[null,4,false,null,true,[4,4,4,4],true]);
+    await setup();
   });
   await check('same-window DN uses the larger dimension and keeps GTM separate',async()=>{
     await field('jointDnLocalTps').fill('1300');

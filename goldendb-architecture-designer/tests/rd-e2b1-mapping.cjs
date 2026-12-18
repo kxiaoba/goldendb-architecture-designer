@@ -42,3 +42,73 @@ check('XML-incompatible control/name/source characters remain gaps, never silent
 check('paired supplementary Unicode and line breaks remain literal compatible text',()=>{const x=make();x.input.tenants[0].name='订单😀';x.input.tenants[0].capacity.source='容量报告\n2026';const r=run(x);assert(r.mappingComplete);assert.equal(spec(r).name,'订单😀');assert.equal(spec(r).businessDemandSources.capacity,'容量报告\n2026');});
 check('100 explicit one-to-one mappings preserve every current tenant and original record',()=>{const x=make(),decl=structuredClone(x.input.tenants[0]),base=structuredClone(x.context.tenants[0]);x.input.tenants=Array.from({length:100},(_,i)=>({...structuredClone(decl),tenantId:'B'+i}));x.context.tenants=Array.from({length:100},(_,i)=>({...structuredClone(base),tenantId:'T'+i}));x.bindings=Array.from({length:100},(_,i)=>({sourceTenantId:'B'+i,targetTenantId:'T'+i}));const r=run(x);assert(r.mappingComplete);assert.equal(r.candidateSpecs.length,100);assert.equal(r.candidateSpecs[99].tenantId,'T99');assert.equal(r.candidateSpecs[99].businessIntakeOrigin.sourceTenantId,'B99');assert.deepEqual(r.candidateSpecs[99].advancedEvidence,{original:'KEEP-UNCHANGED'});});
 const out=process.env.REMEDIATION_TEST_OUTPUT||'test-artifacts/rd-e2b1-core';fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results},null,2));console.log(JSON.stringify({total:results.length,passed:results.filter(r=>r.pass).length}));assert(results.every(r=>r.pass));
+
+{
+ const fs=require('node:fs'),vm=require('node:vm'),wiz=require('../planning-wizard.js'),trial=require('../business-intake-trial.js');
+ const fx=make();fx.context.inputs.years='3';fx.context.inputs.growthFactor='1';
+ fx.input.tenants[0].capacity.table=3;fx.input.tenants[0].capacity.plannedYears=3;
+ fx.input.tenants[0].capacity.indexPercent=0;fx.input.tenants[0].capacity.replicaLog=0;
+ const other={...structuredClone(fx.context.tenants[0]),tenantId:'OTHER',name:'独立租户',dataTb:2,dnIndexPercent:0,dnTenantLogTb:0};
+ fx.context.tenants.push(other);
+ const makeTransfer=(growthPercent,shape='distributed',otherOptions={})=>{
+  const data={...wiz.fromIntake(fx.input.tenants[0]),growthPercent,topology:fx.context.inputs.deploymentMode,...otherOptions};
+  const file=wiz.projectHandoff(wiz.assess(data),fx.input.tenants[0]);
+  const doc=wiz.readProjectHandoff(JSON.stringify(file)).document;
+  return api.evaluate(JSON.stringify(doc),fx.context,fx.bindings,{file,shape});
+ };
+ const twenty=makeTransfer(20),forty=makeTransfer(40);
+ assert(twenty.mappingComplete,JSON.stringify(twenty.issues));assert(forty.mappingComplete,JSON.stringify(forty.issues));
+ assert.deepEqual(twenty.intake,forty.intake);
+ assert.deepEqual(twenty.candidateSpecs[0].businessCapacityProjection,{years:3,growthPercent:20});
+ assert.deepEqual(forty.candidateSpecs[0].businessCapacityProjection,{years:3,growthPercent:40});
+ assert.deepEqual(twenty.candidateSpecs[1],other);assert.deepEqual(forty.candidateSpecs[1],other);
+ assert(!makeTransfer(20,'').mappingComplete);
+ assert(!makeTransfer(20,'centralized').mappingComplete);
+ assert(!makeTransfer(null).mappingComplete);
+ assert(!makeTransfer(20,'distributed',{topology:fx.context.inputs.deploymentMode==='local2az'?'twoSiteThreeDc':'local2az'}).mappingComplete);
+ assert.deepEqual(trial.prepare(twenty,fx.context).candidateSpecs,twenty.candidateSpecs);
+ const tampered=structuredClone(twenty);tampered.handoff.file.inputs.growthPercent=40;
+ assert.throws(()=>trial.prepare(tampered,fx.context),/候选副本/);
+ const file=wiz.projectHandoff(wiz.assess({dataTb:3,growthPercent:20,years:3,tps:800,qps:9000,batch:'none',topology:fx.context.inputs.deploymentMode}));
+ const doc=wiz.readProjectHandoff(JSON.stringify(file)).document,bind=[{sourceTenantId:doc.tenants[0].tenantId,targetTenantId:fx.context.tenants[0].tenantId}];
+ const bare=api.evaluate(JSON.stringify(doc),fx.context,bind,{file,shape:''});
+ assert(!bare.mappingComplete&&bare.rows.some(r=>r.field==='dataTb'));
+ const supplement={indexPercent:0,replicaLog:0,externalBackup:0,dnLocalTps:100,dnLocalQps:9000,capacitySource:'test capacity',onlineSource:'test online'};
+ const supplemented=api.evaluate(JSON.stringify(doc),fx.context,bind,{file,shape:'distributed',supplement});
+ assert(supplemented.mappingComplete,JSON.stringify(supplemented.issues));
+ assert.equal(supplemented.intake.tenants[0].capacity.indexPercent,null);
+ assert.equal(supplemented.candidateSpecs[0].dnIndexPercent,0);
+ const rejected=api.evaluate(JSON.stringify(twenty.intake),fx.context,fx.bindings,{...twenty.handoff,supplement:{indexPercent:99}});
+ assert(rejected.issues.some(issue=>issue.message.includes('不能覆盖原字段')));
+ // Execute the actual tenant engine with deterministic, orthogonal deployment/math collaborators.
+ const app=fs.readFileSync(require('node:path').resolve(__dirname,'../app.js'),'utf8');
+ const source=app.slice(app.indexOf('function buildBusinessTenantPlans('),app.indexOf('function readReverseDataTime('));
+ const sandbox={
+  data:null,GoldenDBBusinessIntakeMapping:api,
+  GoldenDBShardCandidateReview:require('../shard-candidate-review.js'),
+  GoldenDBVersionCapabilities:require('../version-capabilities.js'),
+  GoldenDBBusinessDemandSources:require('../business-demand-sources.js'),
+  ensureTenantIdentities(){},numericInputError(){},getTenantDeploymentStrategy:()=> 'shared',tenantDeploymentStrategyLabels:{shared:'test'},
+  maybeEven:n=>n,getReplicaCount:()=>3,getCnCountsBySite:(n,f)=>f.map(()=>n),recommendCnNodeSpec:()=>({safeTps:10000,cores:16,memoryGb:64}),
+  recommendDnNodeSpec:({futureDataTb,shardCount})=>({cores:16,memoryGb:64,perShardTb:futureDataTb/shardCount}),
+  normalizeTenantName:n=>n,workloadNumber:Number,hasWorkloadSettings:()=>false,tenantFieldTarget:()=>null,
+  withInputTargets:(_,fn)=>fn(),parseDnGroupData:()=>null,parseDnGroupTps:()=>null,assertPlanningScale(){},
+ };
+ const data={shape:'distributed',dualSizing:true,cnCoreSafeQps:1000,dnSafeQps:10000,siteCapacityFactors:[1,1],cnSingleNodeTps:1000,
+  growthPower:1,transactionGrowthPower:1,maxShardTb:2,safeShardTps:1000,cpuCores:8,forceEven:false,forceEvenShards:false};
+ const run=r=>{sandbox.data={...data,specs:r.candidateSpecs.map(t=>({...t,dnDataSkewFactor:1}))};return vm.runInNewContext(source+'\nbuildBusinessTenantPlans(data);',sandbox);};
+ const low=run(twenty),high=run(forty),nearly=(a,b)=>assert(Math.abs(a-b)<1e-12);
+ nearly(low[0].futureDataTb,5.184);nearly(high[0].futureDataTb,8.232);
+ assert.equal(low[0].shardByCapacity,3);assert.equal(high[0].shardByCapacity,5);
+ assert.equal(low[1].futureDataTb,2);assert.equal(high[1].futureDataTb,2);
+ assert.equal(low[0].plannedTxnTps,high[0].plannedTxnTps);
+ assert.equal(fx.context.inputs.growthFactor,'1');
+ const detail=makeTransfer(10,'distributed',{years:2,dataTb:.9,indexPercent:100,replicaLog:.3,externalBackup:7});
+ assert(detail.mappingComplete,JSON.stringify(detail.issues));
+ const full=run(detail);
+ nearly(full[0].futureDataTb,2.541);
+ nearly(full[0].futureDataTb,wiz.assess(detail.handoff.file.inputs).observed.volume);
+ assert.equal(full[1].futureDataTb,2);
+ console.log('PASS T07 compiled planning engine agrees on 2.541 TB with separate 7 TB backup');
+ console.log('PASS confirmed handoff/supplements, compiled tenant engine 5.184/8.232 TB and 3/5 Group, no other tenant/global change');
+}

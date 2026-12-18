@@ -4,15 +4,22 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GoldenDB 架构及组网设计工具</title>
+    <script>
+      // Keep explicit expert and legacy all-input links stable.
+      const entry = new URLSearchParams(location.search);
+      if (entry.get("view") !== "expert" && !entry.has("inputs")) location.replace("./wizard.html");
+    </script>
     <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./production-contract.css"><link rel="stylesheet" href="./business-intake-mapping.css">
+    <link rel="stylesheet" href="./expert-workspace.css">
   </head>
   <body>
     <datalist id="instanceCoreTiers">
       <option value="8"></option><option value="16"></option><option value="32"></option>
       <option value="64"></option><option value="96"></option><option value="128"></option><option value="256"></option>
     </datalist>
-    <p style="margin:12px 24px"><a href="./business-intake.html" target="_blank" rel="noopener">业务调研模板与预检</a> · <a href="./drsp-planning.html">DRSP双集群核对</a> · <a href="./fixed-constraints.html">固定数量约束设计：双机房 / CN与GTM混布 / 单机总组件上限 / 运维CN</a></p>
+    <p id="expertLinks" style="margin:12px 24px"><a href="./wizard.html">快速推荐</a> · <a href="./business-intake.html" target="_blank" rel="noopener">业务调研模板与预检</a> · <a href="./drsp-planning.html">DRSP双集群核对</a> · <a href="./fixed-constraints.html">固定数量约束设计：双机房 / CN与GTM混布 / 单机总组件上限 / 运维CN</a> · <a href="./lite-v7-planning.html">GoldenDB Lite V7 集中式规划</a></p>
+    <p role="alert" id="expertLoadError" hidden>专业页资源加载失败，请确认已完整解压，并重新打开入口后再核对数据。</p>
     <main class="shell">
       <header class="topbar">
         <div>
@@ -20,6 +27,7 @@
           <h1>架构及组网设计工具</h1>
         </div>
         <div class="status-strip" aria-label="方案摘要">
+          <div><span id="summaryDeliveryStage">待补输入</span><small>交付阶段</small></div>
           <div><span id="summaryMode">两地三中心</span><small>部署方式</small></div>
           <div><span id="summaryShape">分布式</span><small>数据库形态</small></div>
           <div><span id="summaryCn">—</span><small>CN 目标合计</small></div>
@@ -27,6 +35,18 @@
         </div>
       </header>
 
+      <div id="summaryReview" class="summary-review" role="status" hidden>
+        <strong id="summaryChecks"></strong>
+        <span id="summarySpecial" hidden></span>
+      </div>
+      <section id="expertBrief" class="expert-brief" hidden aria-label="快速设计资料">
+        <div><strong id="briefProject"></strong><p id="briefScope"></p><p id="briefDemand"></p></div>
+        <div class="brief-controls">
+          <button type="button" id="alignMode" class="ghost-btn" hidden>对齐组网</button>
+          <button type="button" id="viewHandoff" class="ghost-btn">核对租户与交接</button>
+        </div>
+        <p id="briefDecision" role="status"></p>
+      </section>
       <section class="workspace">
         <aside class="panel input-panel" aria-label="参数配置">
           <div class="panel-head">
@@ -34,6 +54,20 @@
             <button id="resetBtn" class="ghost-btn" type="button">全部重置</button>
           </div>
 
+          <nav id="expertSteps" class="expert-steps" aria-label="专业设计步骤" hidden>
+            <button type="button" data-step="project">1 版本与组网</button>
+            <button type="button" data-step="tenant">2 租户与交接</button>
+            <button type="button" data-step="load">3 性能标定</button>
+            <button type="button" data-step="host">4 主机与部署</button>
+            <button type="button" data-step="verify">5 校验与交付</button>
+            <button type="button" data-step="all">全部输入</button>
+          </nav>
+          <p id="expertStepHint" class="field-help" hidden></p>
+          <div class="verify-actions" id="verifyActions" hidden>
+            <button type="button" id="goDrawing">查看落位图</button>
+            <button type="button" id="goRisks">查看风险</button>
+            <button type="button" id="goReview">实施交接</button>
+          </div>
           <div id="planningInputStatus" class="planning-input-status" role="alert" hidden></div>
 
           <div class="grid-two">
@@ -61,7 +95,7 @@
                 <option value="v6-centralized">GoldenDB V6 集中式</option>
                 <option value="v6-mixed">GoldenDB V6 混合部署</option>
                 <option value="v7-distributed">GoldenDB V7 分布式（模板待核验）</option>
-                <option value="lite-v7">GoldenDB Lite V7 集中式（暂未建模）</option>
+                <option value="lite-v7">GoldenDB Lite V7 集中式（使用独立规划页）</option>
               </select>
             </label>
             <label class="field"><span>完整版本 / 构建号</span>
@@ -106,12 +140,58 @@
 
           <details class="baseline-contract-panel">
             <summary>基线／增量候选约束检查（不应用到方案）</summary>
-            <p>选择基线或增量约束JSON，核对身份、归属、站点、反亲和、资源预算；增量文件另核对既有对象锁定与新增清单。未知项单列；文件声明不等于现网核验，不执行增量落位或数据库操作。</p>
-            <label class="field"><span>基线JSON（最多2MiB）</span><input id="baselineContractFile" type="file" accept=".json,application/json"></label>
+            <p>选择基线或增量约束 JSON，核对身份、站点、反亲和与资源预算。只有新增实例可以试排，结果留在本区供复核。</p>
+            <label class="field"><span>基线或新增租户约束 JSON（最多 2 MiB）</span><input id="baselineContractFile" type="file" accept=".json,application/json"></label>
             <a href="./examples/expansion-baseline-60-synthetic.json" download>下载60台结构用例JSON（合成样例）</a>
             <a href="./examples/incremental-add-tenant-synthetic.json" download>下载新增租户约束JSON（合成样例）</a>
             <pre id="baselineContractResult" class="baseline-contract-result" role="status">尚未选择基线文件；此处仅做独立检查，不载入当前方案。</pre>
             <button id="downloadBaselineReportBtn" class="ghost-btn" type="button" disabled>下载结构检查报告</button>
+            <div id="incrementalPlacementPanel" hidden>
+              <h3>新增租户增量试排</h3>
+              <p>使用文件中的库存和站点配额。资产号从 CMDB 取，主机预算填扣除预留后可用的物理核、内存 GB 和数据盘 TB。实例需求填当前监控或目标压测得到的配额。</p>
+              <div class="gtm-baseline-actions"><button id="runIncrementalPlacementBtn" class="ghost-btn" type="button" disabled>试排新增实例</button><button id="downloadIncrementalPlacementBtn" class="ghost-btn" type="button" disabled>下载试排草稿</button></div>
+              <p id="incrementalPlacementStatus" class="field-help" role="status"></p>
+              <div id="incrementalPlacementResult"></div>
+            </div>
+            <section id="incrementalDeliveryPanel" aria-labelledby="incrementalDeliveryTitle" hidden>
+              <h3 id="incrementalDeliveryTitle">扩容评审包</h3>
+              <p>完成试排后下载评审包，并与上方的原约束文件一起保存。回读时先选原件，再选择评审包核对。</p>
+              <div class="gtm-baseline-actions"><button id="incrementalDeliverySave" class="ghost-btn" type="button" disabled>下载扩容评审包</button></div>
+              <label class="field"><span>回读扩容评审包（JSON，最多 8 MiB）</span><input id="incrementalDeliveryFile" type="file" accept=".json,application/json"></label>
+              <p id="incrementalDeliveryStatus" class="field-help" role="status"></p>
+              <div id="incrementalDeliveryResult"></div>
+              <details id="incrementalWindowPanel" hidden>
+                <summary>核算变更窗口内的回退时间</summary>
+                <p>输入带时区的时间，例如 2026-11-28T22:00+08:00。本区只作时长核算，正式窗口与演练记录另行审批存档。</p>
+                <div class="grid-two">
+                  <label class="field"><span>窗口开始</span><input id="incrementalWindowStart" maxlength="35" type="text"></label>
+                  <label class="field"><span>窗口结束</span><input id="incrementalWindowEnd" maxlength="35" type="text"></label>
+                  <label class="field"><span>最晚回退决策时间</span><input id="incrementalWindowDecision" maxlength="35" type="text"></label>
+                  <label class="field"><span>已演练回退耗时（分钟）</span><input id="incrementalWindowMinutes" min="1" step="1" type="number"></label>
+                </div>
+                <p id="incrementalWindowStatus" class="field-help" role="status"></p>
+              </details>
+              <details id="expansionChangeEvidencePanel" hidden>
+                <summary>核对变更单、演练和专项原件</summary>
+                <p>按变更系统登记的目标环境填写 ID。下载清单并填入来源、时间和摘要，再选回清单及原件。环境 ID 与演练实际环境分别记录。</p>
+                <label class="field"><span>登记的目标环境 ID</span><input id="expansionChangeEnvironment" type="text" maxlength="128"></label>
+                <div class="gtm-baseline-actions"><button id="expansionChangeTemplate" type="button" class="ghost-btn" disabled>下载证据清单模板</button><button id="expansionFieldChecklist" type="button" class="ghost-btn" disabled>下载现场取证清单</button></div>
+                <label class="field"><span>已填写的证据清单 JSON</span><input id="expansionChangeManifest" type="file" accept=".json,application/json"></label>
+                <label class="field"><span>变更单、演练和专项原件（可多选）</span><input id="expansionChangeOriginals" type="file" multiple></label>
+                <div class="gtm-baseline-actions"><button id="expansionChangeRun" type="button" class="ghost-btn" disabled>核对材料</button><button id="expansionChangeSave" type="button" class="ghost-btn" disabled>下载材料核对记录</button><button id="expansionHandoffSave" type="button" class="ghost-btn" disabled>下载交付核对清单（HTML）</button></div>
+                <p id="expansionChangeStatus" class="field-help" role="status"></p>
+                <div id="expansionChangeResult"></div>
+              </details>
+            </section>
+            <section id="expansionEvidencePanel" aria-labelledby="expansionEvidenceTitle">
+              <h3 id="expansionEvidenceTitle">扩容前后证据对照</h3>
+              <p>在「新建／重新规划」分别打开原方案和候选方案，从「高级校验材料」下载门禁检查记录后选入。两份记录须对应同一设计、环境、构建和规划入口。此处核对表级分片与同城 RTT 证据。</p>
+              <label class="field"><span>现网基线门禁记录（JSON，最多 8 MiB）</span><input id="expansionEvidenceBaseline" type="file" accept=".json,application/json"></label>
+              <label class="field"><span>扩容候选门禁记录（JSON，最多 8 MiB）</span><input id="expansionEvidenceCandidate" type="file" accept=".json,application/json"></label>
+              <p id="expansionEvidenceStatus" class="field-help" role="status">请选择两份门禁检查记录。</p>
+              <div id="expansionEvidenceResult"></div>
+              <div class="gtm-baseline-actions"><button id="expansionEvidenceSave" class="ghost-btn" type="button" disabled>下载证据对照诊断</button><button id="expansionEvidenceClear" class="ghost-btn" type="button">清除对照</button></div>
+            </section>
           </details>
 
           <section id="businessParams" class="parameter-section">
@@ -143,7 +223,7 @@
                 </div>
                 <button id="addBusinessTenantBtn" class="ghost-btn compact-btn" type="button">增加租户</button>
               </div>
-              <details id="businessMappingPanel" class="business-mapping-panel"><summary>调研与当前租户对照（只读）</summary><p class="field-help">导入业务调研 XLSX 或 JSON，选择对应租户后查看差异。试算后可确认应用。<a href="./business-intake.html" target="_blank" rel="noopener">模板与字段说明</a></p><label class="field"><span>调研文件 XLSX / JSON</span><input id="businessMappingFile" type="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><div id="businessMappingBindings"></div><div class="business-mapping-actions"><button id="previewBusinessMapping" class="ghost-btn" type="button" disabled>预览字段差异</button><button id="clearBusinessMapping" class="ghost-btn" type="button">清空对照</button><button id="saveBusinessMapping" class="ghost-btn" type="button" disabled>保存只读对照记录</button></div><div class="business-mapping-actions"><button id="runBusinessTrial" class="ghost-btn" type="button" disabled>隔离试算候选参数</button><button id="saveBusinessTrial" class="ghost-btn" type="button" disabled>保存只读试算记录</button></div><div id="businessTrialResult" aria-live="polite"></div><section id="businessDemandWritePanel"><div class="business-mapping-actions"><button id="reviewBusinessDemand" class="ghost-btn" type="button" disabled>核对并确认应用需求</button></div><div id="businessDemandWritePreview"></div><label class="business-demand-confirm"><input id="businessDemandConfirm" type="checkbox"><span>我已核对全部需求差异及方案缺口；应用后仍须核验高级材料和生产条件。</span></label><label id="businessPolicyConfirmRow" class="business-demand-confirm" hidden><input id="businessPolicyConfirm" type="checkbox"><span>我另行确认手工规格、数量及副本策略差异。</span></label><div class="business-mapping-actions"><button id="commitBusinessDemand" class="ghost-btn" type="button" disabled>确认并应用需求</button><button id="saveBusinessDemandRecord" class="ghost-btn" type="button" disabled>保存应用记录</button></div><p id="businessDemandApplyStatus" class="field-help" aria-live="polite"></p></section><p id="businessMappingStatus" class="field-help" aria-live="polite">尚未导入调研；当前参数保持不变。</p><div id="businessMappingIssues"></div><div class="business-mapping-scroll" id="businessMappingRows"></div></details>
+              <details id="businessMappingPanel" class="business-mapping-panel"><summary>调研与当前租户对照（只读）</summary><p class="field-help">导入完整项目交接 JSON 或业务调研 XLSX/JSON。项目口径只读核对；租户数据经差异预览、试算后才可应用。<a href="./business-intake.html" target="_blank" rel="noopener">模板与字段说明</a></p><label class="field"><span>项目交接或调研文件 XLSX / JSON</span><input id="businessMappingFile" type="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><section id="projectHandoffContext" hidden aria-live="polite"></section><div id="businessMappingBindings"></div><div class="business-mapping-actions"><button id="previewBusinessMapping" class="ghost-btn" type="button" disabled>预览字段差异</button><button id="clearBusinessMapping" class="ghost-btn" type="button">清空对照</button><button id="saveBusinessMapping" class="ghost-btn" type="button" disabled>保存只读对照记录</button></div><div class="business-mapping-actions"><button id="runBusinessTrial" class="ghost-btn" type="button" disabled>隔离试算候选参数</button><button id="saveBusinessTrial" class="ghost-btn" type="button" disabled>保存只读试算记录</button></div><div id="businessTrialResult" aria-live="polite"></div><section id="businessDemandWritePanel"><div class="business-mapping-actions"><button id="reviewBusinessDemand" class="ghost-btn" type="button" disabled>核对并确认应用需求</button></div><div id="businessDemandWritePreview"></div><label class="business-demand-confirm"><input id="businessDemandConfirm" type="checkbox"><span>我已核对全部需求差异及方案缺口；应用后仍须核验高级材料和生产条件。</span></label><label id="businessPolicyConfirmRow" class="business-demand-confirm" hidden><input id="businessPolicyConfirm" type="checkbox"><span>我另行确认手工规格、数量及副本策略差异。</span></label><div class="business-mapping-actions"><button id="commitBusinessDemand" class="ghost-btn" type="button" disabled>确认并应用需求</button><button id="saveBusinessDemandRecord" class="ghost-btn" type="button" disabled>保存应用记录</button></div><p id="businessDemandApplyStatus" class="field-help" aria-live="polite"></p></section><p id="businessMappingStatus" class="field-help" aria-live="polite">尚未导入调研；当前参数保持不变。</p><div id="businessMappingIssues"></div><div class="business-mapping-scroll" id="businessMappingRows"></div></details>
               <div id="businessTenantEditor" class="tenant-editor"></div>
             </div>
 
@@ -177,8 +257,8 @@
                 <input id="cpuCores" type="number" min="1" value="64">
               </label>
               <label class="field">
-                <span>CPU 上限 C</span>
-                <input id="cpuLimit" type="number" min="0.1" max="1" step="0.05" value="0.7">
+                <span>原始 CN 标定吞吐折减系数</span>
+                <input id="cpuLimit" type="number" min="0.1" max="1" step="0.05" value="0.7"><small>0.7 为历史试算值。输入吞吐已含安全水位时系数取 1；主机资源预留另算。</small>
               </label>
               <label class="field">
                 <span>规划年限</span>
@@ -217,8 +297,8 @@
                   <label class="field" hidden><span>DN 标定 CPU 水位</span><input id="dnCalibrationCpuLimit" type="number" min="0.01" max="1" step="0.01" value="0.7" disabled></label>
                   <label class="field"><span>DN 标定来源 / 压测记录</span><input id="dnCalibrationSource" type="text" value="" maxlength="1000" placeholder="机型、版本、SQL模型、压测记录"></label>
                   <label class="field">
-                    <span>单主 DN 容量水位 TB</span>
-                    <input id="maxShardTb" type="number" min="0.1" step="0.1" value="2">
+                    <span>项目单 DN 容量水位（TB）</span>
+                    <input id="maxShardTb" type="number" min="0.1" step="0.1" value="2"><small>2 TB 为工具初算默认值。修改前核对项目机型、数据分布、容量依据与故障恢复预算。</small>
                   </label>
                   <label class="field">
                     <span>DN 标定物理核数</span>
@@ -264,7 +344,7 @@
               <span>自动 DN Group 建议数取偶</span>
             </label>
 
-            <div class="divider"></div>
+            <div class="divider" id="businessHostStart"></div>
 
             <div class="section-label">服务器配置推算</div>
             <div class="grid-two">
@@ -300,8 +380,8 @@
               <div class="grid-two">
                 <label class="field">
                   <span>管理节点总数</span>
-                  <input id="businessManagementNodes" type="number" min="0" step="1" value="3">
-                  <small>0 跟随部署模式。正整数保留手工设置。</small>
+                  <input id="businessManagementNodes" type="number" min="0" step="1" value="0">
+                  <small>0 按部署模式建议部署单元数。正整数保留手工值。实际投票成员另验。</small>
                 </label>
                 <label class="field">
                   <span>每 GTM Group 副本数</span>
@@ -394,11 +474,11 @@
               </div>
               <div class="resource-redline-rules">
                 <strong>实时红线</strong>
-                <span>生产同租户多个 CN 同机、同一 DN/GTM Group 副本同机、生产全混布、管理节点不足或服务器资源不足时，方案判定为不通过。</span>
+                <span>生产同租户单机 CN 数超项目上限、同一 DN/GTM Group 副本同机、生产全混布、管理节点不足或服务器资源不足时，方案判定为不通过。</span>
               </div>
               <div class="parameter-advisory">
                 <strong>生产部署边界</strong>
-                <span>生产环境同一租户固定一机一 CN，不受机型单机 CN 上限影响。跨租户 CN 混部仅共享物理服务器，仍须配置 CPU/内存配额、容量余量和故障接管能力；核心租户建议使用独立 CN 服务器。</span>
+                <span>默认生产同租户一机一 CN。提高项目上限仍受机型密度及水位约束，须复核例外审批与故障接管。跨租户 CN 混部仅共享物理服务器，仍须配置 CPU/内存配额、容量余量和故障接管能力；核心租户建议使用独立 CN 服务器。</span>
               </div>
             </div>
 
@@ -500,8 +580,8 @@
               <div class="grid-two">
                 <label class="field">
                   <span>管理节点总数</span>
-                  <input id="reverseManagementNodes" type="number" min="0" step="1" value="3">
-                  <small>0 跟随部署模式。正整数保留手工设置。</small>
+                  <input id="reverseManagementNodes" type="number" min="0" step="1" value="0">
+                  <small>0 按部署模式建议部署单元数。正整数保留手工值。实际投票成员另验。</small>
                 </label>
                 <label class="field">
                   <span>每 GTM Group 副本数</span>
@@ -603,11 +683,11 @@
               </div>
               <div class="resource-redline-rules">
                 <strong>实时红线</strong>
-                <span>生产同租户多个 CN 同机、同一 DN/GTM Group 副本同机、生产全混布、管理节点不足或服务器资源不足时，方案判定为不通过。</span>
+                <span>生产同租户单机 CN 数超项目上限、同一 DN/GTM Group 副本同机、生产全混布、管理节点不足或服务器资源不足时，方案判定为不通过。</span>
               </div>
               <div class="parameter-advisory">
                 <strong>资源缩减边界</strong>
-                <span>生产环境同一租户固定一机一 CN；跨租户 CN 混部只共享物理服务器，不共享租户实例。服务器不足时不突破该约束，未落位 CN 将触发高风险并要求增加主机。</span>
+                <span>默认生产同租户一机一 CN；提高项目上限须复核例外审批和故障接管。跨租户 CN 混部只共享物理服务器，不共享租户实例。服务器不足时不突破该约束，未落位 CN 将触发高风险并要求增加主机。</span>
               </div>
             </div>
           </section>
@@ -634,7 +714,7 @@
           <div class="server-topology-card">
             <div class="relation-head">
               <div>
-                <h3>组网规划-服务器</h3>
+                <h3 id="placementHeading">组网规划-服务器</h3>
                 <span>机房 / 机柜 / Server / 组件物理落位</span>
               </div>
               <button id="exportClusterPackage" class="ghost-btn export-btn" type="button">导出本集群规划包</button><button id="downloadServerTopologyBtn" class="ghost-btn export-btn" type="button">下载服务器规划 PNG</button>
@@ -651,8 +731,55 @@
               </div>
             </div>
             <div id="excelExportStats" class="excel-export-stats"></div>
-            <div class="excel-export-actions"><button id="downloadConciseExcelBtn" class="primary-btn excel-download-btn" type="button">下载精简规划 Excel</button><button id="downloadExcelBtn" class="ghost-btn excel-download-btn" type="button">下载完整审计 Excel</button><small>精简版看组网、规格数量和待办；完整审计版保留全部核验依据。两版均须按生产门禁使用。</small></div>
+            <div class="excel-export-actions"><button id="downloadConciseExcelBtn" class="primary-btn excel-download-btn" type="button">下载精简规划 Excel</button><button id="downloadExcelBtn" class="ghost-btn excel-download-btn" type="button">下载完整审计 Excel</button><a id="preparedConciseExcel" hidden>手动下载已生成的精简规划 Excel</a><a id="preparedFullExcel" hidden>手动下载已生成的完整审计 Excel</a><small>精简版看组网、规格数量和待办；完整审计版保留全部核验依据。两版均须按生产门禁使用。</small></div>
           </div>
+
+          <p><a href="./storage-specialty.html">行存、列存与 HTAP 专项取证（不改变当前方案）</a></p>
+          <details class="formula-card" id="implementationReview">
+            <summary>实施交接与证据核对（V6 新建／替换）</summary>
+            <p>A/B 首期覆盖 V6 分布式行存物理机同城双中心。两地三中心及其他形态保留历史规划诊断，不套用试点结论。项目签审仍走正式变更流程。</p>
+            <label class="field"><span>实施用途</span><select id="implementationScope"><option value="">请选择</option><option value="new">新建</option><option value="replacement">数据库替换</option></select></label>
+            <button class="ghost-btn" type="button" id="loadImplementationCriteria" disabled>载入验收标准空白模板</button>
+            <label class="field"><span>已批准的验收标准 JSON（冻结时绑定）</span><textarea id="implementationCriteria" rows="7" maxlength="524288" spellcheck="false"></textarea><small>按批准原件填写变更单号、批准记录编号及原件 SHA-256、DN 重建要求和各场景 RPO/RTO 秒数。导入证据时只填实测。</small></label>
+            <button class="ghost-btn" type="button" id="freezeImplementation" disabled>冻结当前方案并下载</button>
+            <button class="ghost-btn" type="button" id="saveImplementationPreflight" disabled>下载静态实施清单和现场预检</button>
+            <div class="field"><label><input type="checkbox" id="includeTransactionRegisters">附应用确认和协调器参与分片两份原始摘录（v2）</label><p>应用侧按批准窗口导出总数、请求 ID、幂等键、确认时间与租户。协调器侧按同批请求关联事务 ID、租户、GTM 组和实际参与 DN 组。保留两份查询的原件引用。</p><small>applicationRegister.rows 每行填写 requestId、idempotencyKey、confirmedAt、tenantId。participantRegister.rows 每行填写 requestId、tenantId、gtid、gtmGroup、dnGroups（数组）。编号以文本填写。</small></div>
+            <div class="field"><label><input type="checkbox" id="includePostingRegister">附外部入账流水（v3，含上述两份摘录）</label><p>适用于每笔请求应在同一外部账本入账一次的业务。按请求 ID 和幂等键查询，在与恢复记录相同的 UTC 时点，填写实际入账编号及已冲正的原入账编号。使用账本业务流水号。重复投递的通知按同一入账归并。</p><small>postingRegister 填 sourceRef、runId。rows 每行填 requestId、idempotencyKey、checkedAt、postingIds、reversedPostingIds。查实无记录填 []，未查填 null。多次合法入账或跨账本场景请另行对账。</small></div>
+            <button class="ghost-btn" type="button" id="saveRecoveryTemplate" disabled>下载逐场景业务探针与逐笔材料填写范例</button>
+            <button class="ghost-btn" type="button" id="saveEvidenceTemplate" disabled>下载证据索引模板</button>
+            <label class="field"><span>导入填写后的证据索引 JSON</span><input type="file" accept=".json,application/json" id="implementationEvidenceIndex" disabled></label>
+            <label class="field"><span>选择索引引用的原件（可多选，合计 ≤ 32 MiB）</span><input type="file" id="implementationEvidenceFiles" multiple disabled></label>
+            <button class="ghost-btn" type="button" id="checkImplementation" disabled>核对证据</button>
+            <button class="ghost-btn" type="button" id="saveImplementationAssessment" disabled>下载本次核对记录</button>
+            <p id="implementationReviewStatus" aria-live="polite"></p><div id="implementationReviewDetails"></div>
+            <fieldset class="formula-card" style="min-inline-size:0">
+              <legend>同一冻结项目交付包</legend>
+              <p>证据未核对齐备时只能出评审草案。打包不会签审或批准部署。</p>
+              <label class="field"><span><input type="checkbox" id="deliveryAllowOriginals"> 已确认所选原件可随项目交付，且不含密码、私钥或生产明文</span></label>
+              <button class="ghost-btn" type="button" id="buildFrozenDelivery" disabled>生成同冻结项目 ZIP</button>
+              <p id="deliveryBuildStatus" aria-live="polite" style="overflow-wrap:anywhere"></p>
+              <a id="downloadFrozenDelivery" hidden>下载项目 ZIP</a>
+            </fieldset>
+          </details>
+          <details class="formula-card" id="frozenDeliveryReadOnly">
+            <summary>项目交付包复核（只读，不覆盖当前草稿）</summary>
+            <p>新版项目包按实例核对图、表和实施清单。旧版包仅供历史查看。修改本次方案后，请重新冻结并核对新包。当前和回退工单均须提供包外批准基线。<a href="./docs/implementation-review-guide.md">查看基线格式与操作说明</a>。</p>
+            <label class="field"><span>待复核项目 ZIP（≤ 64 MiB）</span><input type="file" accept=".zip,application/zip" id="deliveryReviewFile"></label>
+            <label class="field"><span>复核用途</span><select id="deliveryReviewPurpose"><option value="history">历史只读</option><option value="current">当前工单</option><option value="rollback">独立批准的回退工单</option></select></label>
+            <label class="field"><span>包外批准基线 JSON（格式见实施交接说明）</span><textarea id="deliveryReviewBaseline" rows="5" maxlength="16384" spellcheck="false"></textarea></label>
+            <button class="ghost-btn" type="button" id="deliveryReviewTemplate" disabled>下载空白工单基线模板</button>
+            <p id="deliveryReviewTemplateHint" class="field-help">当前或回退工单才需要基线。模板不读取待复核文件，不会替你填摘要或批准编号。</p>
+            <button class="ghost-btn" type="button" id="checkFrozenDelivery" disabled>只读复核</button>
+            <p id="deliveryReviewStatus" aria-live="polite" style="overflow-wrap:anywhere"></p>
+            <div id="deliveryReviewPlacement" aria-live="polite" style="overflow-wrap:anywhere"></div>
+            <div id="deliveryReviewDetails" style="overflow-wrap:anywhere"></div>
+            <details id="deliveryReviewWorkbookPanel">
+              <summary>包外 Excel 字节对照（可选）</summary>
+              <p class="field-help">先复核项目 ZIP，再选本机工作簿。只比对文件字节；另存或编辑的副本即使保留原冻结首表，也不能替换原项目包。操作不更改工单状态。</p>
+              <label class="field"><span>待对照 XLSX（≤ 64 MiB）</span><input id="deliveryReviewWorkbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label>
+              <p id="deliveryReviewWorkbookStatus" aria-live="polite" style="overflow-wrap:anywhere"></p>
+            </details>
+          </details>
 
           <div class="relation-card">
             <div class="relation-head">
@@ -674,6 +801,7 @@
               <p class="workload-help">选一个已落位的 CN 或主 DN，载入模板，再从同次压测报告填写构建、机型、实例规格、负载和两项吞吐。核对结果仅供正常场景评审。</p>
               <label class="field"><span>待核对实例</span><select id="physicalCalibrationTarget"></select><small id="physicalCalibrationTargetInfo"></small></label>
               <details><summary>填写说明与单位</summary>
+                <p class="workload-help">新版模板将整机与实例分开。请按压测报告填写 host 内的 sockets（CPU 路数）、cores（整机物理核）、memoryGb（整机内存 GB）、dataDiskCount（数据盘块数）、dataDiskTb（单盘 TB）。measurement 下的 cores 与 memory 填单个实例的配额。旧模板缺少整机明细，请用当前模板重新核对。</p>
                 <p class="workload-help">保留模板的目标和绑定。按报告填写载体 physical、CPU 单位 physicalCores、内存 GB 或 GiB，数据 TB 或 TiB。CN 填数据库事务 TPS 与 SQL QPS，主 DN 填本地事务 TPS 与本地 SQL QPS。两项来自同一窗口。原始吞吐用 raw 并填折减系数 factor；已含目标水位用 safe 且 factor 留 null。source 填报告编号及页码。</p>
               </details>
               <button id="physicalCalibrationTemplate" class="ghost-btn compact-btn" type="button" disabled>载入模板（覆盖编辑区）</button>
@@ -800,7 +928,7 @@
           </div>
 
           <div class="output-block">
-            <h3>风险与校验</h3>
+            <h3 id="riskHeading">风险与校验</h3>
             <ul id="riskList" class="risk-list"></ul>
           </div>
 
@@ -832,14 +960,35 @@
       </section>
     </main>
 
+    <template id="expertRuntime">
     <script src="./fault-domain-diagnostics.js"></script><script src="./leader-balance.js"></script>
     <script src="./expansion-baseline.js"></script>
     <script src="./incremental-constraints.js"></script>
-    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./gtm-service-scope.js"></script><script src="./capacity-profiles.js"></script><script src="./physical-calibration.js"></script><script src="./shard-candidate-review.js"></script><script src="./tenant-isolation-review.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./gtm-window-ledger.js"></script><script src="./gtm-normal-capacity.js"></script><script src="./gtm-fault-window.js"></script><script src="./gtm-fault-capacity.js"></script><script src="./joint-recovery-review.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./transaction-result-ledger.js"></script><script src="./cn-failover-routing.js"></script><script src="./evidence-metadata.js"></script><script src="./shared-fault-scopes.js"></script><script src="./power-conditions.js"></script><script src="./network-failure-conditions.js"></script><script src="./network-routing-snapshots.js"></script><script src="./component-membership.js"></script><script src="./control-resource-bom.js"></script><script src="./control-storage-bom.js"></script><script src="./production-contract.js"></script>
-    <script src="./production-contract-ui.js"></script>
+    <script src="./incremental-placement.js"></script>
+    <script src="./network-address.js"></script><script src="./inventory-capacity.js"></script><script src="./infrastructure-contract.js"></script><script src="./version-capabilities.js"></script><script src="./service-listeners.js"></script><script src="./network-fabric.js"></script><script src="./network-forwarding.js"></script><script src="./network-shared-risk.js"></script><script src="./network-physical.js"></script><script src="./network-mtu.js"></script><script src="./network-routing.js"></script><script src="./component-network.js"></script><script src="./gtm-service-scope.js"></script><script src="./capacity-profiles.js"></script><script src="./physical-calibration.js"></script><script src="./shard-candidate-review.js"></script><script src="./tenant-isolation-review.js"></script><script src="./dn-local-workload.js"></script><script src="./dn-capacity-matching.js"></script><script src="./cn-execution-envelope.js"></script><script src="./cn-measurement-environment.js"></script><script src="./cn-recovery-audit.js"></script><script src="./cn-joint-services.js"></script><script src="./gtm-window-ledger.js"></script><script src="./gtm-normal-capacity.js"></script><script src="./gtm-fault-window.js"></script><script src="./gtm-fault-capacity.js"></script><script src="./joint-recovery-review.js"></script><script src="./cn-lifecycle-audit.js"></script><script src="./cn-replica-observations.js"></script><script src="./cn-network-observations.js"></script><script src="./cn-storage-mapping.js"></script><script src="./cn-storage-observations.js"></script><script src="./cn-network-mapping.js"></script><script src="./cn-field-collection.js"></script><script src="./cn-shared-link-observations.js"></script><script src="./cn-shared-queue-observations.js"></script><script src="./cn-short-peak-observations.js"></script><script src="./cn-replication-backlog.js"></script><script src="./cn-bottleneck-review.js"></script><script src="./cn-controlled-comparison.js"></script><script src="./cn-resource-observations.js"></script><script src="./transaction-result-ledger.js"></script><script src="./cn-failover-routing.js"></script><script src="./evidence-metadata.js"></script><script src="./shared-fault-scopes.js"></script><script src="./power-conditions.js"></script><script src="./network-failure-conditions.js"></script><script src="./network-routing-snapshots.js"></script><script src="./component-membership.js"></script><script src="./control-resource-bom.js"></script><script src="./control-storage-bom.js"></script><script src="./scenario-constraints-review.js"></script><script src="./production-contract.js"></script>
+    <script src="./production-contract-ui.js"></script><script src="./expansion-evidence-review.js"></script><script src="./expansion-evidence-ui.js"></script>
     <script src="./joint-structural-planner.js"></script><script src="./cn-measured-candidates.js"></script><script src="./current-candidate-review.js"></script><script src="./current-candidate-adapter.js"></script><script src="./planning-result-view.js"></script><script src="./tenant-input-view.js"></script><script src="./planned-host-bom.js"></script><script src="./drsp-replication-scope.js"></script><script src="./drsp-evidence-linkage.js"></script><script src="./drsp-evidence-files.js"></script><script src="./strict-json-source.js"></script><script src="./drsp-content-mapping.js"></script><script src="./drsp-boundary.js"></script><script src="./planning-fields.js"></script>
     <script src="./planning-contract.js"></script>
-    <script src="./business-intake.js"></script><script src="./business-intake-xlsx-zip.js"></script><script src="./business-intake-xlsx-fields.js"></script><script src="./business-intake-xlsx.js"></script><script src="./business-demand-sources.js"></script><script src="./business-intake-mapping.js"></script><script src="./business-intake-trial.js"></script><script src="./business-intake-apply.js"></script>
+    <script src="./business-intake.js"></script><script src="./business-intake-xlsx-zip.js"></script><script src="./business-intake-xlsx-fields.js"></script><script src="./business-intake-xlsx.js"></script><script src="./business-demand-sources.js"></script><script src="./batch-window-review.js"></script><script src="./planning-wizard.js"></script><script src="./business-intake-mapping.js"></script><script src="./business-intake-trial.js"></script><script src="./business-intake-apply.js"></script>
+    <script src="./incremental-delivery.js"></script><script src="./expansion-change-evidence.js"></script><script src="./expansion-field-checklist.js"></script><script src="./expansion-handoff.js"></script><script src="./expansion-change-evidence-ui.js"></script><script src="./incremental-delivery-ui.js"></script>
+    <script src="./implementation-preflight.js"></script><script src="./business-recovery-evidence.js"></script><script src="./project-release-review.js"></script><script src="./project-delivery-zip.js"></script><script src="./project-delivery.js"></script><script src="./project-release-review-ui.js"></script><script src="./project-delivery-readonly-ui.js"></script>
     <script src="./app.js"></script><script src="./business-intake-mapping-ui.js"></script><script src="./business-intake-trial-ui.js"></script><script src="./business-intake-apply-ui.js"></script>
+    <script src="./design-workspace.js"></script><script src="./expert-workspace.js"></script>
+    </template>
+    <script>
+      // Do not request the expert dependency chain while redirecting to the four-question page.
+      if (entry.get('view') === 'expert' || entry.has('inputs')) {
+        const runtime = document.getElementById('expertRuntime');
+        for (const reference of runtime.content.querySelectorAll('script[src]')) {
+          const script = document.createElement('script');
+          script.async = false;
+          script.src = reference.getAttribute('src');
+          script.onerror = () => {
+            document.getElementById('expertLoadError').hidden = false;
+          };
+          document.body.append(script);
+        }
+      }
+    </script>
   </body>
 </html>

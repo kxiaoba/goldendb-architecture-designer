@@ -1,0 +1,21 @@
+{
+  "batch": "RD-30",
+  "date": "2026-12-04",
+  "previous": "RD-29",
+  "runtimeFiles": 160,
+  "sha256": "4eedc8e0db8649e8f2d329ded9e301c4ea0a27cb12a962c4fce30af8e7c43c79",
+  "corePassed": 94,
+  "browserSuitesPassed": 3,
+  "browserChecks": 32,
+  "historicalPairChecks": 3,
+  "syntheticFutureCases": {
+    "before": 42,
+    "after": 0
+  },
+  "productionApproved": false,
+  "next": [
+    "同快照的现场冻结包、回填取证清单、可信对时与故障演练日志、实物资产和交易对账",
+    "Microsoft Excel 桌面另存件、原输入和版本",
+    "完整 V7 分布式目标构建支持矩阵与匹配试点证据"
+  ]
+}

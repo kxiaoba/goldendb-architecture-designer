@@ -1,0 +1,325 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Asia/Shanghai",
+  "status": "第十九轮在项目交付包复核中增加实例落位对照，列出包内和当前冻结方案各自独有的记录。重新冻结时更新历史对照，撤销当前工单的旧结果，独立回退流程保持不变。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第十九轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第十九轮验证结果.json",
+  "resultsSha256": "0eb056e57140d58ee231554aa376e8f506342012e913fa607ae03a0eedfced57",
+  "archive": "GoldenDB-双页组网设计-第十九轮-20261218.zip",
+  "archiveSha256": "496f938933462689e5ac156f6d7530b678a788007f8a9982016c8c702b192aaa",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "101/101",
+    "unpackedFocused": "14/14",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "customSiteDecisions": 96,
+    "remoteCityDecisions": 128,
+    "specialDecisions": 64,
+    "reviewSummaries": 32,
+    "manualSiteChecks": 30,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "auditTests": "36/36",
+    "excelFilesReadBack": 8,
+    "matchedExcelPairs": 4,
+    "domLossRows": [
+      96,
+      96
+    ],
+    "domHistoryChecked": true,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 2,
+    "desktopExcelResave": false,
+    "cancelReloadBothWidthsVerified": false,
+    "humanTimingTested": false,
+    "placementPackages": 2,
+    "commonComponents": 42,
+    "changedOld": 1,
+    "changedCurrent": 1,
+    "editedWorkbookRead": true,
+    "domPlacementChecked": true
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过",
+    "T13 同版逐实例落位、历史只读与派生工作簿核对，核心和解压包通过",
+    "T14 定位与返回、下载回读和重试、未确认保存时的刷新保护通过核心及解压包回归",
+    "T14 文件与文本导入、修订冲突确认、取消替换后保留输入和重试链接通过核心及解压包回归",
+    "T14 未载入文本独立保护、延迟读取失效、原生选择文件、离线取消刷新、从下载草稿重读",
+    "第十一轮完成八类业务场景搜索，桌面和窄屏分别通过选择与取消检查。",
+    "第十二轮完成 T05 自定义站点基础盘点，现有与拟新增机房分开判断，保留城市失效与零丢失限制。",
+    "第十三轮完成自定义站点的异地城市数和 DRSP 双集群确认，新增四中心、五中心专项比较和过期选择清理。",
+    "第十四轮修正手选备选后标题仍显示首选的问题。三地五中心和两地四中心 DRSP 的专项提示已覆盖快速设计、专业设计、业务映射和只读试算。",
+    "第十五轮补齐需求应用预览、写入结果和历史记录中的专项提示。撤销确认或切换租户后清空预览，保留当次操作的评审范围。",
+    "第十六轮统一专业页与两版 Excel 的组网范围和专项提示，合并精简版重复红线，修复从无效输入恢复后拓扑图注未刷新的问题。",
+    "第十七轮在逻辑图、物理图和两版 Excel 中区分有效落位缺口与未安排副本的 Group，增加租户逐中心对照，验证手调 CN、DN Group 后的容量警告、恢复和旧交付失效。",
+    "第十八轮按租户 ID 核对 CN 逐机失效，补齐分页、排除项与观测状态。修复有效方案变更后两种 Excel 下载按钮短暂不可用的问题。",
+    "第十九轮在项目交付包复核中增加实例落位对照，列出包内和当前冻结方案各自独有的记录。重新冻结时更新历史对照，撤销当前工单的旧结果，独立回退流程保持不变。"
+  ],
+  "next": "下一轮先复测 Chrome 三种宽度和原生下载，用桌面 Excel 另存并重开两份冻结工作簿。若桌面环境仍不可用，继续 T11，增加失效观测与幸存主机的逐项对照和缺项提示。",
+  "resume": [
+    {
+      "file": "tests/rd-27-workbook-compare-ui.mjs",
+      "anchor": "page.evaluate(checkPlacementPanel)",
+      "line": 47,
+      "scope": "三种页面宽度的复核用例。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/placement-scenario.cjs",
+      "anchor": "async function checkPlacementPanel()",
+      "line": 3,
+      "scope": "按 32、34、24 台主机重新冻结并检查状态。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/verify-placement-pair.py",
+      "anchor": "def verify(path)",
+      "line": 18,
+      "scope": "独立回读两包中的 SVG、Excel、实施清单和编辑副本。",
+      "task": "T13"
+    },
+    {
+      "file": "tests/rd-12a-delivery-sites-ui.mjs",
+      "anchor": "four tenants, CN loss",
+      "line": 292,
+      "scope": "三种宽度各测两种策略和两份导出。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/check-exports.py",
+      "anchor": "def check_pair(",
+      "line": 14,
+      "scope": "批量对照独占和共享的页面与导出文件。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function getCnFailureObservations(",
+      "line": 7947,
+      "scope": "逐机核对观测主机和情景，缺失项保留未评估。",
+      "task": "T11"
+    },
+    {
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "在可启动独立 Chrome 的环境复跑 11 套自动化，复验指定双宽度的原生取消刷新。",
+      "task": "T14"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T14 |",
+      "line": 121,
+      "scope": "五名首次使用者独立计时，至少四人应在两分钟内判断候选和缺口。",
+      "task": "T14"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9266,
+      "scope": "使用可保存的桌面 Excel 另存并重开两份工作簿。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T15 |",
+      "line": 122,
+      "scope": "隔离环境复核实装偏差。",
+      "task": "T15"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T16 |",
+      "line": 123,
+      "scope": "在获批环境中验证切换、回切和回退。",
+      "task": "T16"
+    }
+  ],
+  "pending": [
+    "下一轮先复测 Chrome 三种宽度和原生下载，用桌面 Excel 另存并重开两份冻结工作簿。若桌面环境仍不可用，继续 T11，增加失效观测与幸存主机的逐项对照和缺项提示。",
+    "T11 补齐经核实的失效观测，逐机验证 IOPS、链路与切换结果。",
+    "T14 复跑 11 套浏览器自动化，指定两种宽度分别取消刷新，完成五人独立计时",
+    "T15、T16 隔离复建、切换回退与审批原件"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round18.json",
+  "changes": [
+    {
+      "file": "project-delivery.js",
+      "anchor": "function placementSnapshot(",
+      "line": 364,
+      "scope": "保留已验证包的实例编号、主机、中心、类型、租户、组和角色。",
+      "task": "T13"
+    },
+    {
+      "file": "project-delivery.js",
+      "anchor": "function comparePlacement(",
+      "line": 375,
+      "scope": "核对变更单、规划入口、实施用途和项目，再对照两侧记录。",
+      "task": "T13"
+    },
+    {
+      "file": "project-release-review-ui.js",
+      "anchor": "comparePlacement:checked",
+      "line": 172,
+      "scope": "只使用本页尚未撤销的冻结。",
+      "task": "T13"
+    },
+    {
+      "file": "project-delivery-readonly-ui.js",
+      "anchor": "function showPlacement(",
+      "line": 9,
+      "scope": "显示两版主机数、相同项及可展开的两组差异。",
+      "task": "T13"
+    },
+    {
+      "file": "project-delivery-readonly-ui.js",
+      "anchor": "onFreezeChange(){",
+      "line": 61,
+      "scope": "改变冻结时刷新历史对照或撤销当前工单结果。",
+      "task": "T13"
+    },
+    {
+      "file": "index.html",
+      "anchor": "id=\"deliveryReviewPlacement\"",
+      "line": 774,
+      "scope": "专业页交付包复核面板中的结果位置。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/implementation-review-guide.md",
+      "anchor": "在同一页面重新冻结后",
+      "line": 24,
+      "scope": "比较条件、差异计数和签审边界。",
+      "task": "T13"
+    },
+    {
+      "file": "tests/frozen-alignment.cjs",
+      "anchor": "const delta=delivery.comparePlacement(",
+      "line": 111,
+      "scope": "同中心移动一个 CN、生成两包、隔离不同项目及变更单。",
+      "task": "T13"
+    },
+    {
+      "file": "tests/rd-21-frozen-delivery.cjs",
+      "anchor": "const comparison=el.get('deliveryReviewPlacement')",
+      "line": 169,
+      "scope": "冻结撤销与历史运行版兼容。",
+      "task": "T13"
+    },
+    {
+      "file": "tests/rd-27-workbook-compare-ui.mjs",
+      "anchor": "page.evaluate(checkPlacementPanel)",
+      "line": 47,
+      "scope": "三种页面宽度的复核用例。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/placement-scenario.cjs",
+      "anchor": "async function checkPlacementPanel()",
+      "line": 3,
+      "scope": "按 32、34、24 台主机重新冻结并检查状态。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/verify-placement-pair.py",
+      "anchor": "def verify(path)",
+      "line": 18,
+      "scope": "独立回读两包中的 SVG、Excel、实施清单和编辑副本。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/run-dom.cjs",
+      "anchor": "if(process.argv[4]==='--placement')",
+      "line": 94,
+      "scope": "独立运行交付面板用例。",
+      "task": "T13"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "13c53cd3762f9f6a8e747535e1627a68a66d1f392e99094e188dd808ef61e0c1",
+    "app.js": "b3c1c315e4f74ae65faf80ded6e5facb36e58bff385bbb2a75c3d696d631d373",
+    "business-intake-apply-ui.js": "213a55298951fd096257082b4b83302b3839927770773765c2caec5db67b91eb",
+    "business-intake-apply.js": "039783c5f044471655c4420eb20ddd3b6f21f7874559f2bdf14f78c057f7a2d3",
+    "business-intake-mapping-ui.js": "7fb52812622107729bc6258b02cb7297ad97f12c9600ce69ca1bbfb29740167c",
+    "business-intake-mapping.js": "a2155ddf6e12449bcd7842266f165fd069b353a9ce01f6d2f668021eb9b6cf10",
+    "business-intake-trial.js": "b03147fe20e2dac90a3970e08a2d91799d5f979e13466cd4642455e6287cdd72",
+    "design-workspace.js": "5dbe4325349e3eb8ffdad3a87a9ab6929695f3c0e72f861317d6aaa6da2ac3b5",
+    "docs/implementation-review-guide.md": "279f0f6ec90c99b5f77b1765430bc32339c3f3393930565fef9b5606ed8277dc",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/cn-audit/README.md": "5311359fb1f309895875cd78150dc1a77d0a3413e3ca0a2b6fc44b64ebf33cfe",
+    "docs/independent-review-20261212/cn-audit/audit_r18.py": "320ab18dcfe6736070e320004f8c83ecbf7aa098a1e52bd58706aed1c7edbc53",
+    "docs/independent-review-20261212/cn-audit/check-exports.py": "8d53703aecd0167b9d9e61845b4585a310bdeda09f904d9575db7364710c49f4",
+    "docs/independent-review-20261212/cn-audit/cn_host_review.py": "340aeafca09ceea8459046af42a9312172f8683ff3b9fcb2fec80267f538b2b1",
+    "docs/independent-review-20261212/cn-audit/four-tenants.cjs": "5e1dbb03adb562eb6193e338b8796f2da94f41a7b2459b9a652f76112e932c11",
+    "docs/independent-review-20261212/cn-audit/prepare-history.py": "5a6d42e5d1ca9f5352769cc87dac4452594aa60265e43b341f89ec0282c97001",
+    "docs/independent-review-20261212/cn-audit/requirements.txt": "0167c11d805f6dacb645ca8623c18b9cb49d3a8f92a4c9fabea902db02e53f31",
+    "docs/independent-review-20261212/cn-audit/run-dom.cjs": "6c688c25e2a8aa8e1c55ecd77c57084e34545dcc5fa2f6f1eaa8648377262ae8",
+    "docs/independent-review-20261212/cn-audit/tests/test_audit.py": "7c8d575f825ed67d636944ec27b7bd036ee5b5f99184bd22f646e65df5e017af",
+    "docs/independent-review-20261212/cn-audit/tests/test_review.py": "0a5468febed79e295dea584f430e48882b7488984c5ec8f52d305fa4923b8767",
+    "docs/independent-review-20261212/placement-scenario.cjs": "42317fbec205dcdff1baf60b013baa8f7839348949867c43b10b9ab2ead2df80",
+    "docs/independent-review-20261212/recheck.cjs": "fbeaa6e7d61ec8aa8d83ff916c342d15038a9401aa55b5e9d0d53ce650a05a1d",
+    "docs/independent-review-20261212/verify-dual.py": "5c665dc964e28d324b03d8a189ccbc7f1ec00e7c0624fddaf57db72cbfeed1c2",
+    "docs/independent-review-20261212/verify-placement-pair.py": "5475206db125f2a3d35b46bc0a17842371981f34c7fc58e84ebb3e183d287126",
+    "docs/independent-review-20261212/verify-summary-pair.py": "77208778ef319433c2ba4f0241a208afed60023ad385201b3dcc05a4ca462787",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "docs/independent-review-20261212/第十九轮合成测试样例.zip": "b39c8756d855d7bb10a6a4f3a654e82656adc14dd54c7cdb7250cf27d5a253e1",
+    "docs/independent-review-20261212/第十八轮合成测试样例.zip": "35375cfea66c5e55555eb919a136d389718b8001da2c1984308b0a6a50ebb561",
+    "expert-workspace.js": "f385a0daed0ebcb245759e0e3e06336efcda7ef00233a386c23c477e29bf09b6",
+    "index.html": "83090f82ff945b78943d0109699347954f085556676912cec3df40c3dc2a0f70",
+    "planning-wizard-ui.js": "053f07b52d845cb076b21dc77d9daa9e622a66d252860c1440043b0bfe0d3f8d",
+    "planning-wizard.js": "a49a801c6243858a92b558c2524cc657a4c8a6ade66c05e41d2a96e159d4d9dd",
+    "project-delivery-readonly-ui.js": "e89b9e5a616bf7367d73bbfb3dbc29d4c9751204a3ff07cd15107a575a3cf31a",
+    "project-delivery.js": "720f82e48191b19f67dd03b5cec17ecb1c3b381e22ab7b7ace0c964e362a5940",
+    "project-release-review-ui.js": "1489bcb5f4db6f54bcafdac2f448af528786f2dca68bff086cf25bb2ba83871a",
+    "project-release-review.js": "baabc086c0e32f560d51648591881af6c3064fcc88807671aa15bce5777cb7d6",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "strict-json-source.js": "5d6ab23c05ced5e55f88eee9bc27ff3ac9fb78dfcacd4ed5a0eb12c7fb3d4b05",
+    "styles.css": "71c435be77c100c24c244f1f9e57faebe5d71fe7c71b25b5a47b91adb99ace2a",
+    "tests/cn-host-loss.cjs": "775ccbf20271a4058d453a8b9dc5bacb586a5ccf94f4f8e3778afa13128485fa",
+    "tests/design-workspace-flow.cjs": "b4f43628761b9de8b6ebdf21dfa9d1e23379911a235b33a89413c69ee6ad5afe",
+    "tests/design-workspace-ui.mjs": "3fad4e2ba3f892f508801006d82107ada119ab2442a46b2e6d3612a8d49c0199",
+    "tests/design-workspace.cjs": "9519808df9f0acad057bb383cc23b6fe437dfd4ef1027540ccce4472b0d328a3",
+    "tests/frozen-alignment.cjs": "f44d964694ad8a22c74aeafa4fcd11df85f60ea3c9827a1db00e4f697c5a6cdc",
+    "tests/planning-review.cjs": "ad0bbcf3ce30c9b97e76ef3394cd540b6773464991e1f806245aecad399c9c65",
+    "tests/rd-12a-delivery-sites-ui.mjs": "61a0dac605525e2ebb2a2c0eaf99dd53448719c32f65c91e72ab290c20348034",
+    "tests/rd-16b-wizard-ui.mjs": "8e36351d0f5be69a77a9fbc9206dff6a6ee286ad53a7a6fe3d7c9f24a47621e6",
+    "tests/rd-16e-release-ui.mjs": "2d2ee85b0badd4a00ddb4027a7f3c627c4fe7b277109cc83c1850e7ed56c8eb0",
+    "tests/rd-21-frozen-delivery.cjs": "9470660ed6f43ecd7e0aa03d4f43d6551a3b5f9f75da0bbb1301926032178bed",
+    "tests/rd-27-workbook-compare-ui.mjs": "612fbce61aacc0bfe2c9a460e2cf70f08c610ea437c2c86537f2d8e9c35a2518",
+    "tests/rd-e1-delivery-ui.mjs": "fa7d6990f73264555a846d688b85983b34f3d3301beb61bc9e843e317758be9a",
+    "tests/rd-e2c1-apply-ui.mjs": "6e1f4245333239ca7414e56b59219ee928d847c8966edb92402be395a5f9753d",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "tests/tenant-sizing-review.cjs": "93a5da0ffcc38ee7bf6551ba7936daea959d1c27cdd3c04c388b161e0ae8f172",
+    "wizard.css": "2c53ddc3a196caa41c68abd8a7ff2003932d83b440f708acb02da039f38bac9d",
+    "wizard.html": "6e8ac2b50d4a71e828ff410717b034a414841759e6ed996eb1f1c8518dc2b9b1"
+  },
+  "previousSha256": "27e707c1611e659fac8b0dbdb951c963ad44ed44a7c223b6b5b7ae01ad84bc23",
+  "currentSha256": "5b8ae870238fcec7ec00a70757a6bb5e27c1856ca3248cbc5688905a7f19aae2",
+  "observations": "observations-round19.json",
+  "observationsSha256": "8b959ad6fe8b395eec011ece27a109464e7885e9213e7d339706ab62d9c4647c"
+}

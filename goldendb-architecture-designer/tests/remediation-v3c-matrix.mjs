@@ -1,4 +1,4 @@
-import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/goldendb-v3c-20261027/matrix');fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1600,height:1100}});const results=[],models=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const check=(name,pass)=>results.push({name,pass});
 const profiles=[{name:'legacy',mode:'legacy',raid:'unknown',count:8,spare:0},{name:'raid0',mode:'net',raid:'raid0',count:8,spare:0},{name:'raid5',mode:'net',raid:'raid5',count:8,spare:1},{name:'raid10',mode:'net',raid:'raid10',count:10,spare:2}];
 try{await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');

@@ -1,0 +1,298 @@
+{
+  "date": "2026-12-16",
+  "timezone": "Asia/Shanghai",
+  "status": "第十五轮补齐需求应用预览、写入结果和历史记录中的专项提示。撤销确认或切换租户后清空预览，保留当次操作的评审范围。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第十五轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第十五轮验证结果.json",
+  "resultsSha256": "962b305272bee22380ab31f2debe17ee8e519934126592c063302f563d3c3e8a",
+  "archive": "GoldenDB-双页组网设计-第十五轮-20261216.zip",
+  "archiveSha256": "5243ce87ec05393f33295ec8bbb39e0acda93f638f6878f26339091d60956b25",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "101/101",
+    "unpackedFocused": "14/14",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "customSiteDecisions": 96,
+    "remoteCityDecisions": 128,
+    "specialDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "planningReviewCases": 51,
+    "demandApplicationCases": 18,
+    "browserSpotChecks": [
+      390,
+      1440
+    ],
+    "checksPerWidth": 28,
+    "downloadedFilesReadBack": 3,
+    "historicalReexportByteIdentical": true,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 4,
+    "cancelReloadBothWidthsVerified": false,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过",
+    "T13 同版逐实例落位、历史只读与派生工作簿核对，核心和解压包通过",
+    "T14 定位与返回、下载回读和重试、未确认保存时的刷新保护通过核心及解压包回归",
+    "T14 文件与文本导入、修订冲突确认、取消替换后保留输入和重试链接通过核心及解压包回归",
+    "T14 未载入文本独立保护、延迟读取失效、原生选择文件、离线取消刷新、从下载草稿重读",
+    "第十一轮完成八类业务场景搜索，桌面和窄屏分别通过选择与取消检查。",
+    "第十二轮完成 T05 自定义站点基础盘点，现有与拟新增机房分开判断，保留城市失效与零丢失限制。",
+    "第十三轮完成自定义站点的异地城市数和 DRSP 双集群确认，新增四中心、五中心专项比较和过期选择清理。",
+    "第十四轮修正手选备选后标题仍显示首选的问题。三地五中心和两地四中心 DRSP 的专项提示已覆盖快速设计、专业设计、业务映射和只读试算。",
+    "第十五轮补齐需求应用预览、写入结果和历史记录中的专项提示。撤销确认或切换租户后清空预览，保留当次操作的评审范围。"
+  ],
+  "next": "下一轮继续 T10/T13，核对专项组网在专业页方案摘要、精简版和完整版 Excel 中的展示。对比三地五中心与普通组网，核查切换方案后的提示和约束缺口。",
+  "resume": [
+    {
+      "file": "app.js",
+      "anchor": "function buildExcelSheets(data)",
+      "line": 8544,
+      "scope": "核对完整版方案摘要、实际评估组网、约束缺口和采购限制。",
+      "task": "T10/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildConciseExcelSheets(",
+      "line": 9110,
+      "scope": "确认精简版保留同样的专项提示，切回普通组网后不残留。",
+      "task": "T10/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9131,
+      "scope": "复核冻结导出的组网、证据与主机明细，避免改变交付范围。",
+      "task": "T10/T13"
+    },
+    {
+      "file": "project-release-review.js",
+      "anchor": "function eligibility(data)",
+      "line": 70,
+      "scope": "核对专项组网与现有实施交接边界，保持审批、支持范围不变。",
+      "task": "T10/T13"
+    },
+    {
+      "file": "tests/rd-e2c1-apply-ui.mjs",
+      "anchor": "special layout survives preview",
+      "line": 42,
+      "scope": "复用三地五中心合成输入，增加导出及重读对照。",
+      "task": "T10/T13"
+    },
+    {
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "在可启动独立 Chrome 的环境复跑 11 套自动化，复验指定双宽度的原生取消刷新。",
+      "task": "T14"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T14 |",
+      "line": 121,
+      "scope": "五名首次使用者独立计时，至少四人应在两分钟内判断候选和缺口。",
+      "task": "T14"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9131,
+      "scope": "使用可保存的桌面 Excel 另存并重开两份工作簿。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T15 |",
+      "line": 122,
+      "scope": "隔离环境复核实装偏差。",
+      "task": "T15"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T16 |",
+      "line": 123,
+      "scope": "在获批环境中验证切换、回切和回退。",
+      "task": "T16"
+    }
+  ],
+  "pending": [
+    "T14 复跑 11 套浏览器自动化，指定两种宽度分别取消刷新，完成五人独立计时",
+    "T13 桌面 Excel 原生另存和重读（已验证打开）",
+    "T15、T16 隔离复建、切换回退与审批原件",
+    "T10/T13 核对精简及完整工作簿与当前专项评审范围。"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round14.json",
+  "changes": [
+    {
+      "file": "business-intake-apply.js",
+      "anchor": "function reviewScope(",
+      "line": 6,
+      "scope": "复用已重新核验的专项提示，普通交接沿用原字段和说明。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-apply.js",
+      "anchor": "...reviewScope(checked,",
+      "line": 10,
+      "scope": "从原始交接重算结果生成预览，忽略外部传入的专项判断。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-apply.js",
+      "anchor": "...reviewScope(plan,",
+      "line": 12,
+      "scope": "成功和失败的历史记录均保留当次专项说明，审批标记保持关闭。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "app.js",
+      "anchor": "if(reviewed.specialReview)plan=",
+      "line": 10357,
+      "scope": "最终预检失败时仅保留核对过的专项说明，不记录已确认写入或租户绑定。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-apply-ui.js",
+      "anchor": "function showRecord(",
+      "line": 2,
+      "scope": "区分当次应用与历史记录，显示保存按钮对应的记录状态。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-apply-ui.js",
+      "anchor": "function clearReview(",
+      "line": 10,
+      "scope": "输入或绑定变化时撤下旧预览和勾选，保留上次操作记录。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-apply-ui.js",
+      "anchor": "if(reviewed.specialReview){",
+      "line": 32,
+      "scope": "在可折叠的字段明细之前展示专项提醒。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-apply-ui.js",
+      "anchor": "const ticket=epoch,m=mapping(),t=trial(),snapshot=",
+      "line": 41,
+      "scope": "等待期间保留本次预览。撤销确认或换租户后禁止写入，取消记录不绑定新租户。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/planning-review.cjs",
+      "anchor": "function applicationFixture(",
+      "line": 415,
+      "scope": "复用三地五中心与普通组网的映射、试算样例。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/planning-review.cjs",
+      "anchor": "T05/T09 demand preview and history",
+      "line": 450,
+      "scope": "覆盖篡改提示、历史记录、手工确认、旧映射与普通组网。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/planning-review.cjs",
+      "anchor": "T05/T09 failed final preflight",
+      "line": 470,
+      "scope": "调用实际写入逻辑，模拟最终预检失败和重绘失败后的参数恢复、结果撤回。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/planning-review.cjs",
+      "anchor": "T05/T09 queued revocation",
+      "line": 489,
+      "scope": "验证撤销、保存、成功写入、切换交接和历史记录重导出。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/rd-e2c1-apply-ui.mjs",
+      "anchor": "special layout survives preview",
+      "line": 42,
+      "scope": "扩展浏览器用例，覆盖三种宽度的专项预览以及取消、成功、清除和下载。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "README-delivery.md",
+      "anchor": "在专业页核对需求差异时",
+      "line": 7,
+      "scope": "说明确认需求、清除和导出历史记录的边界。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "docs/independent-review-20261212/recheck.cjs",
+      "anchor": "'business-intake-trial.js','business-intake-apply.js'",
+      "line": 17,
+      "scope": "增加试算、应用模型与界面脚本的摘要校验。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "docs/independent-review-20261212/verify-dual.py",
+      "anchor": "'rd-e2c1-apply.cjs'",
+      "line": 16,
+      "scope": "解压包新增需求应用回归，共 14 套。",
+      "task": "T05/T09"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "7e9216fa0d31ed556ab0fbceb2d27a53daf5f819a74b2eb04573c46616cfe94e",
+    "app.js": "61e9c33a38451907dc28ec828eb73c64fd4c455f330f1f6de2dbf6df72ee27d3",
+    "business-intake-apply-ui.js": "213a55298951fd096257082b4b83302b3839927770773765c2caec5db67b91eb",
+    "business-intake-apply.js": "039783c5f044471655c4420eb20ddd3b6f21f7874559f2bdf14f78c057f7a2d3",
+    "business-intake-mapping-ui.js": "7fb52812622107729bc6258b02cb7297ad97f12c9600ce69ca1bbfb29740167c",
+    "business-intake-mapping.js": "a2155ddf6e12449bcd7842266f165fd069b353a9ce01f6d2f668021eb9b6cf10",
+    "business-intake-trial.js": "b03147fe20e2dac90a3970e08a2d91799d5f979e13466cd4642455e6287cdd72",
+    "design-workspace.js": "5dbe4325349e3eb8ffdad3a87a9ab6929695f3c0e72f861317d6aaa6da2ac3b5",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/recheck.cjs": "89bb4eb0cc85c5b2fbfe8ad9e9d34a964217796a946555cb6cb73094110f1b2e",
+    "docs/independent-review-20261212/verify-dual.py": "ce163c5ec085b8bf306121b5b4e6f3aa741e3d585c101debdc960a81c393265f",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "expert-workspace.js": "f385a0daed0ebcb245759e0e3e06336efcda7ef00233a386c23c477e29bf09b6",
+    "planning-wizard-ui.js": "053f07b52d845cb076b21dc77d9daa9e622a66d252860c1440043b0bfe0d3f8d",
+    "planning-wizard.js": "48cbeead91ee897861130b02ab4f8eb501bf3148a4adb7897b1c0186bc908377",
+    "project-release-review.js": "baabc086c0e32f560d51648591881af6c3064fcc88807671aa15bce5777cb7d6",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "strict-json-source.js": "5d6ab23c05ced5e55f88eee9bc27ff3ac9fb78dfcacd4ed5a0eb12c7fb3d4b05",
+    "tests/design-workspace-flow.cjs": "b4f43628761b9de8b6ebdf21dfa9d1e23379911a235b33a89413c69ee6ad5afe",
+    "tests/design-workspace-ui.mjs": "3fad4e2ba3f892f508801006d82107ada119ab2442a46b2e6d3612a8d49c0199",
+    "tests/planning-review.cjs": "9ab15feab418111a2f40917973d725e13783312c8c7f894db20f37202b413a61",
+    "tests/rd-16b-wizard-ui.mjs": "8e36351d0f5be69a77a9fbc9206dff6a6ee286ad53a7a6fe3d7c9f24a47621e6",
+    "tests/rd-16e-release-ui.mjs": "2d2ee85b0badd4a00ddb4027a7f3c627c4fe7b277109cc83c1850e7ed56c8eb0",
+    "tests/rd-e2c1-apply-ui.mjs": "6e1f4245333239ca7414e56b59219ee928d847c8966edb92402be395a5f9753d",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "wizard.css": "2c53ddc3a196caa41c68abd8a7ff2003932d83b440f708acb02da039f38bac9d",
+    "wizard.html": "6e8ac2b50d4a71e828ff410717b034a414841759e6ed996eb1f1c8518dc2b9b1"
+  },
+  "previousSha256": "d43f9ca5c5d46ca9bfc21e5c59681ae9388228112f6539e6b441f4a9dfe31e65",
+  "currentSha256": "0c74d83b4ed01f461f3cc5b1d35313dfb8962d8078492fdb9ecd0951e7b66732",
+  "observations": "observations-round15.json",
+  "observationsSha256": "ee4859089d6a181b749aec496275ba0fd981978e6a651038d22b3d99ddd2beb3"
+}

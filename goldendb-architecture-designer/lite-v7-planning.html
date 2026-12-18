@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoldenDB Lite V7 集中式规划</title>
+  <link rel="stylesheet" href="./drsp-planning.css">
+  <link rel="stylesheet" href="./lite-v7-planning.css">
+</head>
+<body>
+<header>
+  <nav><a href="./index.html">← 返回 GoldenDB 组网设计</a></nav>
+  <h1>GoldenDB Lite V7 集中式规划</h1>
+  <p class="intro">物理机部署。应用通过官方驱动直连 DN。按正常与故障 PoC 验证单写 DN 的承载力。</p>
+</header>
+<main>
+  <section id="project">
+    <h2>项目输入</h2>
+    <div class="settings-grid">
+      <label>目标完整构建号<input id="build" type="text" maxlength="96" placeholder="从 Lite V7 安装包或版本页复制"></label>
+      <label>部署方式<select id="mode"><option value="standalone">独立存储</option><option value="managed">带管理面的多租户</option></select></label>
+      <label>规划用途<select id="purpose"><option value="new">新建部署</option><option value="replacement">数据库替换</option></select></label>
+      <label>机房拓扑<select id="topology"><option value="local1az">单机房</option><option value="local2az">同城双中心</option><option value="twoSiteThreeDc">两地三中心</option></select></label>
+      <label>P99 延迟目标（毫秒）<input id="p99" type="number" min="0" step="any"></label>
+      <label>RPO 目标（秒）<input id="rpo" type="number" min="0" step="any"></label>
+      <label>RTO 目标（秒）<input id="rto" type="number" min="0" step="any"></label>
+    </div>
+    <p><small>如版本页只显示数字，请先在发行清单核实产品为 GoldenDB Lite，再填写完整构建号。从项目 SLA 获取 P99 以及节点／机房故障目标。备份恢复使用项目批准的独立目标。</small></p>
+    <div class="settings-grid">
+      <label>备份恢复 RPO（秒）<input id="restoreRpo" type="number" min="0" step="any"></label>
+      <label>备份恢复 RTO（秒）<input id="restoreRto" type="number" min="0" step="any"></label>
+    </div>
+    <h3>业务实例</h3>
+    <div id="tenants"></div>
+    <button id="addTenant" type="button" class="secondary" disabled>添加业务实例</button>
+    <p><small>TPS 与 SQL QPS 使用同一峰值窗口的独立观测。净盘填目标期每份副本所需的表、索引、日志和临时空间，使用十进制 TB。</small></p>
+  </section>
+  <section>
+    <h2>版本与 PoC 资料</h2>
+    <p>先下载取证模板，填写支持记录、验证环境、驱动版本、复制配置和节点布置并导入。然后下载绑定当前配置的 PoC 观测模板，补齐故障写入、事务对账和备份恢复观测。数据库替换另补首次写入或外部副作用前、后的演练。</p>
+    <div class="actions">
+      <button id="template" type="button" disabled>下载取证模板 JSON</button>
+      <button id="pocTemplate" type="button" class="secondary" disabled>下载当前配置的 PoC 观测模板</button>
+      <label class="file-button">导入已填写模板<input id="evidenceFile" type="file" accept=".json,application/json"></label>
+      <button id="clearEvidence" type="button" class="secondary" disabled>清除资料</button>
+    </div>
+    <p id="fileMessage" role="status"></p>
+    <p><a href="./docs/remediation-rd-15b4-lite-v7-restore-rollback.md">各字段填写方法和样例</a></p>
+  </section>
+  <section>
+    <h2>现场原件核对</h2>
+    <p>先通过 PoC 声明检查，再下载原件索引。新索引同时登记 PoC 声明和所选 PoC 文件的 SHA-256。改名可继续核对；重新保存的文件需重新登记。按项目校验清单填写 SHA-256，导入索引并一次选齐对应文件。文件在本机浏览器读取。</p>
+    <div class="actions">
+      <button id="originalTemplate" type="button" disabled>下载原件索引</button>
+      <label class="file-button">导入补齐的索引<input id="originalIndexFile" type="file" accept=".json,application/json" disabled></label>
+      <label class="file-button">选择原件（可多选）<input id="originalFiles" type="file" multiple disabled></label>
+      <button id="originalDownload" type="button" disabled>下载字节核对记录</button>
+    </div>
+    <p id="originalStatus" aria-live="polite"></p>
+    <ul id="originalIssues"></ul>
+    <details id="originalMissing" hidden><summary>查看缺少相符文件的记录</summary><ul id="originalMissingRows"></ul></details>
+    <p><small>备份使用目录或可追溯的归档覆盖导出。单文件限 2 MiB，合计限 4 MiB。摘要一致后，来源和内容仍需独立复核。</small></p>
+    <p><a href="./docs/remediation-rd-15b5-lite-v7-original-evidence.md">原件索引填写与续接</a></p>
+  </section>
+  <section>
+    <h2>候选核对</h2>
+    <p id="status" class="status" aria-live="polite">等待项目输入</p>
+    <ul id="issues"></ul>
+    <details id="quorum" hidden>
+      <summary>机房失效后的数据副本与参考票数</summary>
+      <p>按每个数据副本和仲裁各一票试算。仲裁使用独立主机，业务数据容量为零。实际选主和可写需核对目标构建、复制确认及故障切换观测。</p>
+      <div class="scroll" tabindex="0" aria-label="机房失效参考票数">
+        <table><thead><tr><th>实例</th><th>失效机房</th><th>剩余数据副本</th><th>剩余仲裁</th><th>参考剩余票／所需多数</th><th>模型检查</th></tr></thead><tbody id="quorumRows"></tbody></table>
+      </div>
+    </details>
+    <div id="candidate" hidden>
+      <p id="totals" class="totals"></p>
+      <p id="basis"></p>
+      <div class="scroll" tabindex="0" aria-label="候选节点表">
+        <table><thead><tr><th>机房</th><th>角色</th><th>业务实例</th><th>台数</th><th>单机规格</th><th>每节点业务副本需求（TB）</th></tr></thead><tbody id="pools"></tbody></table>
+      </div>
+    </div>
+    <p>所有输出供规划复核，生产准入未评估。机型、落位、端口、许可、演练和资料来源需独立核对。</p>
+    <button id="download" type="button" disabled>下载不可采购候选草稿 JSON</button>
+  </section>
+</main>
+<template id="tenantRow">
+  <fieldset class="tenant-row">
+    <legend>业务实例</legend>
+    <label>实例名称<input data-field="name" type="text" maxlength="60"></label>
+    <label>峰值 TPS<input data-field="tps" type="number" min="0" step="any"></label>
+    <label>峰值 SQL QPS<input data-field="qps" type="number" min="0" step="any"></label>
+    <label>副本净盘需求（TB）<input data-field="netTb" type="number" min="0" step="any"></label>
+    <button type="button" class="secondary remove-tenant">移除</button>
+  </fieldset>
+</template>
+<script src="./version-capabilities.js"></script>
+<script src="./dn-capacity-matching.js"></script>
+<script src="./evidence-metadata.js"></script>
+<script src="./lite-v7-write-recovery.js"></script>
+<script src="./lite-v7-continuity.js"></script>
+<script src="./lite-v7-planner.js"></script>
+<script src="./drsp-evidence-files.js"></script>
+<script src="./strict-json-source.js"></script>
+<script src="./lite-v7-original-evidence.js"></script>
+<script src="./lite-v7-planning-ui.js"></script>
+</body>
+</html>

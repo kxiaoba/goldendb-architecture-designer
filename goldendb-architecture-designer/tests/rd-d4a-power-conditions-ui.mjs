@@ -18,8 +18,8 @@ function complete(c,m){
 }
 let material,context,baseline,report;
 try{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);
- await read(()=>{for(const [key,v]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic demand'}))$(key).value=v;Object.assign(businessTenantSpecs[0],{dataTb:.2,qps:3000,transactionTps:100,dnLocalTxnTps:100,dnLocalQps:3000});render();});
+ await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
+ await read(()=>{for(const [key,v]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',environmentType:'poc',businessPocCnLimit:1,businessPocTenantCnLimit:1,businessManagementNodes:3,businessGtmReplicasPerGroup:3,cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic demand'}))$(key).value=v;Object.assign(businessTenantSpecs[0],{dataTb:.2,qps:3000,transactionTps:100,dnLocalTxnTps:100,dnLocalQps:3000});render();});
  await check('empty power template preserves materials, invents no power rating or redundancy',async()=>{
   assert.match(await page.locator('#haGuide .power-condition-review').innerText(),/尚未导入/);
   const t=await download('#productionReview [data-power-template]','power-template.json');assert.deepEqual(t.powerConditions.resources,[]);assert.deepEqual(t.powerConditions.cases,[]);assert(t.powerConditions.hosts.every(h=>h.demandW===null&&h.paths.length===0));

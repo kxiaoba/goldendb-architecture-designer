@@ -26,12 +26,15 @@ function parseBuild(raw) {
   if (!dots && !prefix && !versionPrefix && (suffix || !["6","7"].includes(major))) return {raw,status:"opaque"};
   const minorSegments = dots ? dots.split(".").length - 1 : 0;
   const complete = minorSegments >= 2 || (minorSegments === 1 && Boolean(suffix));
-  return {raw,value,status:complete?"exact":"incomplete",major:Number(major),lite:/lite$/i.test(prefix ?? "")};
+  return {raw,value,status:complete?"exact":"incomplete",major:Number(major),namedProduct:prefix?(/lite$/i.test(prefix)?"lite":"full"):null,lite:/lite$/i.test(prefix ?? "")};
 }
 
 function buildConflict(build, productId) {
   if (build.lite && productId !== "goldendb-lite-v7") return "Lite 产品标识与所选产品不符。";
   if (build.major !== undefined && build.major !== PRODUCT_MAJORS[productId]) return "所选产品系列与版本主号不符。";
+  if (build.namedProduct === "full" && productId === "goldendb-lite-v7") {
+    return "构建中的产品名为 GoldenDB，与所选 GoldenDB Lite 不符。请核对安装包发行清单中的产品全称和构建号。";
+  }
   return null;
 }
 
@@ -65,6 +68,8 @@ const PUBLIC_DEPLOYMENT_SOURCES=Object.freeze({
   v6:Object.freeze({label:"V6 白皮书 §3.2–3.3",url:"https://www.zte.com.cn/content/dam/zte-site/res-www-zte-com-cn/goldendb/260423-%E5%86%85%E5%AE%B9%E6%9B%B4%E6%96%B0%E7%B4%A0%E6%9D%90/%E4%B8%AD%E5%85%B4%E9%80%9A%E8%AE%AFGoldenDB%E6%95%B0%E6%8D%AE%E5%BA%93V6%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf"}),
   v7:Object.freeze({label:"V7 / Lite V7 产品公告",url:"https://www.zte.com.cn/china/about/news/20260527C2.html"}),
   lite:Object.freeze({label:"Lite V7 白皮书 §3.1–3.3",url:"https://www.zte.com.cn/content/dam/zte-site/res-www-zte-com-cn/goldendb/260709/%E4%B8%AD%E5%85%B4%E9%80%9A%E8%AE%AFGoldenDB%E6%95%B0%E6%8D%AE%E5%BA%93LiteV7%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6_20260629.pdf"}),
+  opencloudos:Object.freeze({label:"OpenCloudOS 商业软件适配清单",url:"https://docs.opencloudos.org/en/adaptation/adaptation_sw/"}),
+  tencentos:Object.freeze({label:"TencentOS 商业软件兼容清单",url:"https://cloud.tencent.com/document/product/1397/81055"}),
   drsp:Object.freeze({label:"V6 白皮书 DRSP 说明",url:"https://www.zte.com.cn/content/dam/zte-site/res-www-zte-com-cn/goldendb/260403%E5%86%85%E5%AE%B9%E6%9B%B4%E6%96%B0%E7%B4%A0%E6%9D%90/%E4%B8%AD%E5%85%B4%E9%80%9A%E8%AE%AFGoldenDB%E6%95%B0%E6%8D%AE%E5%BA%93V6%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf"})
 });
 const PRODUCT_ARCHITECTURE=Object.freeze({
@@ -87,15 +92,19 @@ const TOPOLOGY_MATRIX=Object.freeze({
 
 function productModelIssue(productId){
  if(typeof productId!=='string'||!Object.hasOwn(PRODUCT_MAJORS,productId))return '请选择明确的 GoldenDB 产品和部署模板。';
- if(productId==='goldendb-lite-v7')return 'Lite V7 没有 CN/GTM；工具尚无 Lite 独立部署模型，不生成实例或服务器清单。';
+ if(productId==='goldendb-lite-v7')return 'Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。';
  return null;
 }
 function resolvePlanningProduct(key,rawBuild){
  const p=typeof key==="string"&&Object.hasOwn(PLANNING_PRODUCTS,key)?PLANNING_PRODUCTS[key]:null;
  if(!p)return {issue:productModelIssue(null),field:'planningProduct'};
  const modelIssue=productModelIssue(p.productId);
- if(modelIssue||!p.model)return {...p,issue:modelIssue||'完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。',field:'planningProduct'};
  const build=assessBuild(p.productId,rawBuild,BUILD_ALIASES);
+ if(modelIssue||!p.model){
+   const boundary=modelIssue||'完整 V7 不能套用 V6 模板。当前尚无按构建验证的完整 V7 部署模板，不生成实例或服务器清单。';
+   if(build.status==="conflict")return {...p,issue:build.message+" "+boundary,field:'planningBuild'};
+   return {...p,issue:boundary,field:'planningProduct'};
+ }
  if(build.targetVersion) {
    return {...p,targetVersion:build.targetVersion,key,issue:null,
      ...(build.status==="alias"?{buildAlias:{raw:build.raw,source:build.source}}:{})};
@@ -108,7 +117,14 @@ function resolvePlanningProduct(key,rawBuild){
  };
  return {...p,issue:build.message ?? guidance[build.status],field:'planningBuild'};
 }
-function assessPlanningDeployment({key,rawBuild,carrier,topology}) {
+function v6TenantGroupBounds(type){
+  return type==="centralized"?{min:1,max:1}:{min:2,max:Number.MAX_SAFE_INTEGER};
+}
+function effectiveDeploymentShape(distributed,total){
+  if(!distributed)return "centralized";
+  return distributed===total?"distributed":"mixed";
+}
+function assessPlanningDeployment({key,rawBuild,carrier,topology,entry}) {
   const product=resolvePlanningProduct(key,rawBuild);
   const mode=typeof topology==="string"&&Object.hasOwn(TOPOLOGY_MATRIX,topology)?TOPOLOGY_MATRIX[topology]:null;
   const source=product.productId==="goldendb-v6"?"v6":product.productId==="goldendb-v7"?"v7":
@@ -131,12 +147,21 @@ function assessPlanningDeployment({key,rawBuild,carrier,topology}) {
     }
     rows.push(["组网范围",mode.label,mode.detail?detail+mode.detail:detail]);
   }
+  if (source==="lite"||source==="v7") {
+    const family=source==="lite"?"GoldenDB Lite V7":"GoldenDB V7";
+    rows.push(["操作系统适配","公开清单（产品族）",family+" 在 x86 平台的适配记录示例：OpenCloudOS 9、TencentOS 4。项目需核对数据库补丁、操作系统小版本、CPU 型号和部署方式。"]);
+    sources.push(PUBLIC_DEPLOYMENT_SOURCES.opencloudos,PUBLIC_DEPLOYMENT_SOURCES.tencentos);
+  }
   const buildStatus=build?.targetVersion?"完整构建已填写":build?.status==="conflict"?"产品与版本冲突":"完整构建待补";
   const buildDetail=build?.targetVersion?`${build.targetVersion}。公开架构资料不等于该构建的部署支持证明；需提供绑定当前方案的证据。`
     :build?.message??"从安装包或现网版本页复制完整构建，材料逐字匹配。";
   rows.push(["构建与支持证据",buildStatus,buildDetail]);
 
   let issue=product.issue,field=product.field;
+  if (!issue && entry==="fixed" && topology!=="local2az") {
+    field="topology";
+    issue="固定数量入口只支持同城双中心物理机拓扑。";
+  }
   if (!issue && carrier!=="physical") {
     field="planningCarrier";
     issue=carrier==="container"
@@ -199,7 +224,7 @@ function evaluate(input,context,infra,targetVersion,evidence,topology,connectivi
 // This is an availability policy of the designer, separate from product support.
 function productionSiteIssue({ environment, mode }) {
  return environment==='production'&&mode==='local1az'
-  ? '生产环境仅部署本地单机房，无法覆盖机房级故障；当前工具要求改为同城双机房或更高容灾模式。'
+  ? '生产环境仅部署本地单机房，无法覆盖机房级故障。需要机房级保障时请改用同城双机房或更高容灾模式。仅要求本地恢复的项目，须线下核验故障范围、RPO/RTO、备份恢复演练及风险接受审批。'
   : null;
 }
 // Guide §2.2 supplies review thresholds, not the selection of a product template.
@@ -212,5 +237,5 @@ function adviseV6Shape({dataTb,tps,qps}) {
   :values.some((value,i)=>above(value,[1,2000,20000][i]))?"集中式与分布式均需评审":"可评估集中式";
  return {dataTb:values[0],tps:values[1],qps:values[2],result};
 }
-const api={SCHEMA,RULES,requirements,template,evaluate,PLANNING_PRODUCTS,resolvePlanningProduct,PRODUCT_MAJORS,assessBuild,assessPlanningDeployment,productionSiteIssue,adviseV6Shape};root.GoldenDBVersionCapabilities=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={SCHEMA,RULES,requirements,template,evaluate,PLANNING_PRODUCTS,resolvePlanningProduct,PRODUCT_MAJORS,assessBuild,assessPlanningDeployment,v6TenantGroupBounds,effectiveDeploymentShape,productionSiteIssue,adviseV6Shape};root.GoldenDBVersionCapabilities=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

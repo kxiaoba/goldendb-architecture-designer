@@ -21,7 +21,7 @@ async function check(name,fn) {
 }
 let sample, baseline;
 try{
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
   await page.evaluate(()=>{
     Object.assign(businessTenantSpecs[0],{dataTb:4,qps:9000,transactionTps:800,dnLocalTxnTps:100,dnLocalQps:9000,
       minShardsManual:true,minShards:2,dnGroupDataInput:'[1,3]'});

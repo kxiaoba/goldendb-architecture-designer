@@ -26,6 +26,13 @@ assert.match(v7.rows[1][2],/待核对/);
 assert.equal(assess({rawBuild:'614'}).status,'待补输入');
 assert.equal(assess({rawBuild:'6.2'}).field,'planningBuild');
 assert.equal(assess({rawBuild:'7.1.2'}).rows.at(-1)[1],'产品与版本冲突');
+for(const [key,rawBuild] of [['lite-v7','GoldenDB V7.1.2'],['v7-distributed','GoldenDB Lite V7.1.2']]){
+  const row=assess({key,rawBuild});
+  assert.equal(row.field,'planningBuild');assert.equal(row.canPlan,false);
+  assert.equal(row.rows.at(-1)[1],'产品与版本冲突');
+  assert(row.rows.some(([category,status])=>category==='操作系统适配'&&status==='公开清单（产品族）'));
+  assert(row.sources.some(source=>source.url.includes('opencloudos.org')));
+}
 const container=assess({carrier:'container'});
 assert.equal(container.field,'planningCarrier');
 assert.equal(container.canPlan,false);

@@ -1,0 +1,35 @@
+{
+  "batch": "RD-35",
+  "previous": "RD-34",
+  "date": "2026-12-05",
+  "runtimeFiles": 160,
+  "sha256": "319c4e68db5870c2366fd45c3d6110cf8017a2a2682713cb375928c35f41ef17",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 5,
+  "browserCountedChecks": 44,
+  "historicalPairChecks": 3,
+  "syntheticPositionReplay": {
+    "copies": 168,
+    "outages": 42,
+    "appliedOneByteBehind": {
+      "reached": 167,
+      "behind": 1,
+      "completedOutages": 41,
+      "status": "阻断"
+    }
+  },
+  "businessCounterexample": {
+    "app": "committed",
+    "gtm": "absent",
+    "dn": "unknown",
+    "oldStatus": "待核验",
+    "currentStatus": "阻断"
+  },
+  "productionApproved": false,
+  "next": [
+    "取得指定构建的坐标语义和同次演练原始日志，核实连续应用及源端事务结束边界",
+    "核实业务确认窗口、请求与事务覆盖范围和对账原件",
+    "桌面 Excel 原生另存回读",
+    "完整 V7 分布式构建支持矩阵和试点证据"
+  ]
+}

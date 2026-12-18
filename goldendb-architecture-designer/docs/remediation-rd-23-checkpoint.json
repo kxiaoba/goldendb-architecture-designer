@@ -1,0 +1,20 @@
+{
+  "batch": "RD-23",
+  "date": "2026-12-01",
+  "scope": "D2a：V6 + VEngine HTAP 候选资源与声明落位核验，仅单宿主/整中心",
+  "verification": {
+    "requiredCorePassed": 92,
+    "newSuitePassed": 9,
+    "browserSuitesBlockedByMissingPlaywright": 53,
+    "isolatedChromeOffline": "SIGABRT before rendering",
+    "excelNative": "pending",
+    "runtimeFilesVerifiedAfterExtraction": 157,
+    "reproducibleRuntimeZip": true,
+    "archiveSha256": "fc21430f289fb1427c0167e30d3c5277079cc522e03827ffbfdcfacfea3f10bb",
+    "ortoolsCpSat": "dependency absent; independent slot audit passed",
+    "benchBaseGoldenDB": "requires Java and approved target cluster",
+    "productionApproved": false
+  },
+  "deferred": ["D2b 真实构建标定与项目候选实测", "浏览器与桌面 Excel 真机验收", "A/B 的实际求解及实库业务演练", "EBASE 独立容量、复杂故障域"],
+  "published": false
+}

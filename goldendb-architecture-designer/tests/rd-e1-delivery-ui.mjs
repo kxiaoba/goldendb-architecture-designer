@@ -17,5 +17,40 @@ await check('resource reverse uses current tenant shape and does not invent busi
 await check('changes replace concise output and invalid inputs cannot export the previous result',async()=>{await setup();const old=await read(()=>latestDesignData.totalCn);await page.evaluate(()=>{businessTenantSpecs[0].cnPerAzManual=true;businessTenantSpecs[0].cnPerAz=8;render();});const current=await read(()=>latestDesignData.totalCn);assert.notEqual(current,old);assert.equal((await model('updated')).sheets[0].rows.find(r=>r[0]==='CN 总实例')[1],current);await page.locator('#businessManagementNodes').fill('0');assert.equal(await read(()=>latestDesignData),null);assert(await page.locator('#downloadConciseExcelBtn').isDisabled());assert(await page.locator('#downloadExcelBtn').isDisabled());await setup();});
 await check('failed generation restores only the current available actions',async()=>{await read(()=>{globalThis.savedConciseBuilder=buildConciseExcelSheets;buildConciseExcelSheets=()=>{throw Error('SYNTHETIC_EXPORT_FAILURE');};});const log=[];const handler=m=>{if(m.type()==='error')log.push(m.text());};page.on('console',handler);await page.locator('#downloadConciseExcelBtn').click();assert.match(await page.locator('#downloadConciseExcelBtn').getAttribute('title'),/SYNTHETIC_EXPORT_FAILURE/);await page.waitForFunction(()=>!$('downloadConciseExcelBtn').disabled);assert.match(await page.locator('#downloadConciseExcelBtn').innerText(),/草稿/);await read(()=>{buildConciseExcelSheets=globalThis.savedConciseBuilder;delete globalThis.savedConciseBuilder;});page.off('console',handler);});
 await check('literal formula-like tenant text remains a string in actual xlsx',async()=>{await setup();await read(()=>{businessTenantSpecs[0].name='=HYPERLINK("bad")<标签>&_x000D_';render();});await download('escaped');});
+await check('special review and deployment gate remain independent in both workbook views',async()=>{
+ await setup({mode:'threeSiteFiveDc'});
+ for(const mode of ['threeSiteFiveDc','twoSiteThreeDc','local2az','threeSiteFiveDc']){
+  await page.selectOption('#deploymentMode',mode);
+  const x=await read(()=>{
+   const d=latestDesignData,full=buildExcelSheets(d),concise=buildConciseExcelSheets(d,full);
+   const rows=(list,name)=>list.find(s=>s.name===name).rows.slice(2);
+   const fields=['交付阶段','部署方式','组网范围','组网专项','红线结论','生产设计门禁'];
+   const pick=items=>items.filter(row=>fields.includes(row[0]));
+   return {mode:d.mode,gate:$('summaryDeliveryStage').textContent,notice:$('summarySpecial').textContent,
+    a:pick(rows(full,'方案摘要')),b:pick(rows(concise,'规划概览')),
+    lines:getResourceReductionRedlines(d),tasks:rows(concise,'问题与待办')};
+  });
+  assert.equal(x.mode,mode);assert.deepEqual(x.a,x.b);
+  assert.equal(x.a.find(r=>r[0]==='交付阶段')[1],x.gate);
+  assert(x.a.some(r=>r[0]==='组网范围'));
+  const special=x.a.filter(r=>r[0]==='组网专项');
+  assert.equal(special.length,mode==='threeSiteFiveDc'?1:0);
+  assert.equal(x.notice,special[0]?.[2]||'');
+  if(special.length)assert.match(x.notice,/三地五中心.*仲裁.*现场验收/);
+  if(x.lines.length)assert.equal(x.gate,'阻断');
+  for(const item of new Set(x.lines)){
+   assert.equal(x.tasks.filter(r=>['架构红线','风险水位 / 架构红线'].includes(r[1])&&r[3]===item).length,1);
+  }
+ }
+ await download('special-concise');
+ await download('special-full','downloadExcelBtn');
+ await page.selectOption('#planningProduct','');
+ assert(await page.locator('#summaryReview').isHidden());
+ assert.equal(await page.locator('#summarySpecial').textContent(),'');
+ await page.selectOption('#planningProduct','v6-distributed');
+ await page.locator('#planningBuild').fill('6.2.1-test');
+ await page.selectOption('#deploymentMode','threeSiteFiveDc');
+ assert.match(await page.locator('#topologySubtitle').textContent(),/三地五中心/);
+});
 await check('responsive delivery controls at3908751440 have no page overflow',async()=>{await setup();for(const width of [390,875,1440]){await page.setViewportSize({width,height:1000});await page.locator('.excel-export-card').scrollIntoViewIfNeeded();assert(await read(()=>document.documentElement.scrollWidth<=innerWidth+1));const box=await page.locator('.excel-export-card').boundingBox();assert(box.width<=width);await page.locator('.excel-export-card').screenshot({path:path.join(out,'delivery-'+width+'.png')});}});
 }finally{await fs.writeFile(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));await browser.close();}console.log(JSON.stringify({total:results.length,passed:results.filter(r=>r.pass).length,errors}));assert.deepEqual(errors,[]);assert(results.every(r=>r.pass));

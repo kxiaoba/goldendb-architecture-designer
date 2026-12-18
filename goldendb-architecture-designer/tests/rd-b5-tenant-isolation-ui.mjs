@@ -44,7 +44,7 @@ const fill=(draft,build='6.1.4-P2')=>{
 };
 let aligned,baseline;
 try{
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
   await read(()=>{
     for (const [id,value] of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',
       onlineSizingBasis:'dual',deploymentMode:'local1az',cnReferenceQpsPerCore:1500,dnReferenceQps:10000,

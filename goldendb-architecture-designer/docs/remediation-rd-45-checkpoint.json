@@ -1,0 +1,27 @@
+{
+  "batch": "RD-45",
+  "previous": "RD-44",
+  "evidence": "/Users/xiaoba/Documents/Codex/2026-10-25/referenced-chatgpt-conversation-this-is-an/outputs/GoldenDB-RD45/final",
+  "suite": {
+    "file": "current-candidate-ui.mjs",
+    "kind": "browser",
+    "cwd": "parent",
+    "scope": "discovery",
+    "exitCode": 0,
+    "status": "passed",
+    "durationSeconds": 3.84,
+    "checks": 76,
+    "passedChecks": 76,
+    "classification": null,
+    "resultError": null,
+    "log": "current-candidate-ui/run.log"
+  },
+  "remainingHistoricalSuites": 68,
+  "next": [
+    "deployment-matrix-ui.mjs 部署矩阵",
+    "客户 V7 发行清单、同构建厂商支持与 PoC 原件对照",
+    "RD-38 真实业务流水和补偿签审",
+    "RD-39 已激活桌面 Excel 原生另存回读"
+  ],
+  "canDeploy": false
+}

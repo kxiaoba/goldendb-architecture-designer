@@ -1,0 +1,30 @@
+.step-folded, #expertSteps[hidden], #expertStepHint[hidden], #expertBrief[hidden], #verifyActions[hidden], #alignMode[hidden] { display: none !important; }
+.expert-steps, .verify-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; margin-bottom: 12px; }
+.expert-steps button, .verify-actions button {
+  font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 6px; min-height: 38px; padding: 6px 4px; min-width: 0;
+}
+.expert-steps button[aria-pressed=true] { border-color: var(--teal); background: #19453e; color: #b3fff0; font-weight: 650; }
+.expert-steps button:disabled { opacity: .5; cursor: default; }
+.expert-steps button:focus-visible, .verify-actions button:focus-visible { outline: 2px solid var(--teal); }
+.expert-brief {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 20px;
+  background: var(--panel); border: 1px solid var(--line); padding: 14px 18px; margin-bottom: 14px;
+  border-radius: 10px; color: var(--ink); line-height: 1.5; font-size: 14px;
+}
+.expert-brief > * { min-width: 0; overflow-wrap: anywhere; }
+.expert-brief p { margin: 3px 0 0; color: #bad0c7; font-size: 13px; }
+#briefDecision { color: var(--warn); grid-column: 1/-1; }
+.brief-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.integrated-expert .shell { padding-top: 12px; }
+.integrated-expert .topbar h1 { font-size: 22px; }
+.integrated-expert .eyebrow { display: none; }
+@media (max-width: 740px) {
+  .expert-brief { grid-template-columns: minmax(0,1fr); padding: 10px; }
+  .integrated-expert .workspace { grid-template-columns: minmax(0,1fr); }
+  .integrated-expert .topbar, .integrated-expert .status-strip { max-width: 100%; min-width: 0; }
+  .integrated-expert .status-strip { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .integrated-expert .workspace > * { min-width: 0; max-width: 100%; overflow-x: auto; }
+  .integrated-expert .panel { padding: 12px; }
+  .integrated-expert .panel select, .integrated-expert .panel input { max-width: 100%; min-width: 0; }
+}

@@ -1,0 +1,191 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const {createHash}=require('node:crypto');
+const delivery=require('../project-delivery'),reader=require('../project-delivery-zip'),review=require('../project-release-review');
+const e=new TextEncoder(),hash=b=>createHash('sha256').update(b).digest('hex');
+const enc=x=>e.encode(typeof x==='string'?x:JSON.stringify(x));
+const now='2026-12-01T10:00:00.000Z';
+const later='2027-01-13T10:00:00.000Z';
+const look=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const app=fs.readFileSync('app.js','utf8');
+const make={GoldenDBProjectDelivery:delivery,TextEncoder,Blob,Uint8Array,DataView,excelStyles:{title:1,header:2,body:3,default:0},xmlTextError:()=>null};
+vm.runInNewContext(look(app,'function buildExcelTableSheet(', 'function buildExcelSheets(')+
+ look(app,'function excelColumnName(', '// A read-only delivery view:')+
+ look(app,'function buildFrozenDeliveryWorkbooks(', 'function clearPreparedExcel('),make);
+const archive=async p=>new Uint8Array(await make.createZipBlob(p,'application/zip').arrayBuffer());
+const sheet=(name,rows)=>make.buildExcelTableSheet({name,title:'SYNTHETIC',headers:['字段','值'],widths:[32,72],dataRows:rows});
+let datum;
+make.getCurrentPlanForAction=()=>datum;
+make.buildExcelSheets=()=>{
+ const {hosts,context}=fixture();
+ const table=(name,dataRows)=>make.buildExcelTableSheet({name,title:'SYNTHETIC',headers:Array(11).fill('字段'),widths:Array(11).fill(24),dataRows});
+ return [table('服务器清单',hosts.map(h=>[h.id,'','','','','','',0,1,1,0])),
+  table('组件实例',context.components.map(c=>[c.hostId,'','','','',c.type,'',c.role,'','',''])),
+  sheet('风险水位',[['标记','仅测试']])];
+};
+make.buildConciseExcelSheets=(_d,s)=>[s[0]];
+const wb=async f=>{
+ const mixed=make.buildWorksheetXml(sheet('筛选与合并',[['DN','fixture']]));
+ assert.match(mixed,/<sheetData>[\s\S]*<\/sheetData><autoFilter ref="[^"]+"\/><mergeCells /,
+  'OOXML worksheets must serialize autoFilter before mergeCells');
+ const w=make.buildFrozenDeliveryWorkbooks(datum,f);
+ return {concise:new Uint8Array(await w.concise.arrayBuffer()),full:new Uint8Array(await w.full.arrayBuffer())};
+};
+const contract=()=>{
+ const c=review.criteriaTemplate('local2az','replacement',true);
+ Object.assign(c,{changeId:'CHG-A',approvalRecord:'APPROVED-REF',approvalSha256:hash(enc('approved targets')),requireSameCenterDnRebuild:false});
+ Object.assign(c.pilot,{deployment:'physical-v6-rowstore',buildSupportRef:'fixture',buildSupportSha256:hash(enc('support original'))});
+ for(const t of c.targets){
+  Object.assign(t,{rpoTargetSeconds:0,rtoTargetSeconds:120});
+  Object.assign(t.method,{probeId:'app-rw',intervalSeconds:30,steadyWindows:1,minRequests:4,minGoodPerSecond:1,maxP99Ms:200,maxErrorsPermille:10,confirmationWindowSeconds:300});
+ }
+ return c;
+};
+const fixture=()=>{
+ const ids=['A&1','B2'], hosts=ids.map(id=>({id,spec:{cores:16}}));
+ const components=ids.flatMap((hostId,i)=>['DN','GTM'].map(type=>({id:type+hostId,hostId,zone:String(i),group:'T1-'+type,tenantId:'T1',type,role:i?'S1':'M'})));
+ return {criteria:contract(),scope:'replacement',hosts,context:{entry:'business',structuralStatus:'passed',components,snapshot:{environment:'production',mode:'local2az',
+  product:{productId:'goldendb-v6',targetVersion:'6.2.1-fixture'},tenantPlans:[{isDistributed:true}],reserve:0.35},
+  demands:ids.map(id=>({id,complete:true})),performanceInstances:components.map(c=>({instanceId:c.id,known:true})),
+  hostZones:ids.map((id,i)=>({id,zone:String(i)}))},
+  production:{status:'待独立核验',materialsComplete:true},rebuild:{gaps:0,unknown:0},
+  material:{infrastructure:{hosts:ids.map(id=>({id}))},topology:{hosts:ids.map((id,i)=>({id,physicalId:'AS'+i,azId:'AZ'+i,rackId:'R'+i})),
+   azs:ids.map((_,i)=>({id:'AZ'+i,dcId:'DC'+i})),dcs:ids.map((_,i)=>({id:'DC'+i,region:'same-city'})),
+   racks:ids.map((_,i)=>({id:'R'+i,powerDomain:'P'+i,networkDomain:'N'+i}))}}};
+};
+function materials(f){
+ const i=review.template(f), files=[];
+ const bench=review.benchmarkTemplate(f);
+ Object.assign(bench,{runId:'BENCH-FIXTURE',benchRevision:'sample',driverBuild:'fixture',configSha256:'1'.repeat(64),datasetSeed:7,terminals:2,rawBundleSha256:hash(enc('raw'))});
+ for(const w of bench.workloads)Object.assign(w,{workload:'smallbank',seconds:60,successes:600,errors:0,p99Ms:20});
+ for(const r of i.records){
+  const tag=i.measurements.find(m=>m.id===r.id);
+  let body=({'recovery-targets':'approved targets','build-support':'support original','synthetic-benchmark':bench,'synthetic-benchmark-raw':'raw',
+    cutover:'SYNTHETIC: signed procedure source, no real target'})[r.id]??r.id;
+  if(tag){
+   const w=review.recoveryTemplate(f,r.id), a='2026-12-01T08:00:00.000Z', b='2026-12-01T08:00:30.000Z';
+   const identity={requestId:'one',idempotencyKey:'one',gtid:'one',gtmGroup:'T1-GTM'};
+   tag.runId='run-'+r.id;
+   body={...w,runId:tag.runId,probeId:'app-rw',faultAt:a,endedAt:b,clockSource:'test UTC',appSource:'test app',gtmSource:'test GTM',dnSource:'test DN',
+    confirmationStart:'2026-12-01T07:55:00.000Z',confirmationCount:1,probeWindows:[{startAt:a,endAt:b,attempts:60,successes:60,p99Ms:20}],
+    confirmed:[{...identity,confirmedAt:a,dnGroups:['T1-DN']}],observed:[{...identity,checkedAt:b,app:'committed',gtm:'committed',effectCount:1,dnResults:[{groupId:'T1-DN',result:'committed'}]}]};
+  }
+  const bytes=enc(body),name=r.id+'.data';
+  Object.assign(r,{fileName:name,sha256:hash(bytes),observedAt:'2026-12-01T09:00:00Z',validUntil:'2027-01-12T10:00:00Z',source:'TEST original',owner:'TEST QA'});
+  files.push({name,bytes});
+ }
+ return {index:i,files};
+}
+const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approvedOrder:p.manifest.changeId,packageChangeId:p.manifest.changeId,
+ freezeSha256:p.manifest.freezeSha256,manifestSha256:p.manifestSha256,...opts});
+(async()=>{
+ datum=fixture().context.snapshot;
+ const f=await review.freeze(fixture()),workbooks=await wb(f),m=materials(f);
+ const p=await delivery.build({frozen:f,workbooks,...m,allowOriginals:true,at:now});
+ const bytes=await archive(p.parts), draft=await delivery.build({frozen:f,workbooks,at:now}),draftBytes=await archive(draft.parts);
+ assert.equal(p.manifest.stage,'review');assert.equal(draft.manifest.stage,'draft');
+ assert.equal(p.manifest.entries.length,22);
+ assert.equal(reader.read(bytes).size,p.manifest.entries.length+1);
+ const inspect=(b,base=baseline(p),purpose='current',date=now)=>delivery.inspect(b,{baseline:base,purpose,now:date});
+ const ok=await inspect(bytes);assert.match(ok.status,/当前工单基线匹配，待独立签审/);assert.equal(ok.canDeploy,false);assert.equal(ok.authenticated,false);
+ assert.match((await inspect(bytes,null,'history')).status,/历史只读/);
+ assert.match((await inspect(bytes,baseline(p,{purpose:'rollback',approvedOrder:'RB-NEW'}),'rollback')).status,/回退工单基线匹配/);
+ assert.match((await inspect(bytes,baseline(p,{purpose:'rollback'}),'rollback')).status,/基线不匹配/);
+ assert.match((await inspect(bytes,baseline(p),'current',later)).status,/待补或过期/);
+ const b=fixture();b.criteria.changeId='CHG-B';
+ const f2=await review.freeze(b),p2=await delivery.build({frozen:f2,workbooks:await wb(f2),at:now});
+ assert.match((await inspect(bytes,baseline(p2))).status,/基线不匹配/);
+ assert.match((await inspect(draftBytes,baseline(draft))).status,/待补或过期/);
+ assert.match((await inspect(bytes,{...baseline(p),manifestSha256:'a'.repeat(64)})).status,/基线不匹配/);
+ await assert.rejects(()=>delivery.build({frozen:f,workbooks:{concise:workbooks.full,full:workbooks.concise},at:now}),/精简／完整/);
+ await assert.rejects(()=>delivery.build({frozen:f2,workbooks,at:now}),/与当前冻结/);
+ await assert.rejects(()=>delivery.build({frozen:f,workbooks,...m,at:now}),/确认/);
+ await assert.rejects(()=>delivery.build({frozen:f,workbooks,...m,files:[...m.files,{name:'unrelated',bytes:enc('x')}],allowOriginals:true,at:now}),/未在索引/);
+ const copied=()=>p.parts.map(x=>({...x}));
+ const mutate=async(fn,editManifest)=>{
+  const parts=copied(),manifest=structuredClone(p.manifest);fn(parts,manifest);
+  if(editManifest)parts[0].content=enc(manifest);
+  return archive(parts);
+ };
+ await assert.rejects(()=>mutate(a=>a.pop()).then(inspect),/数量不一致/);
+ await assert.rejects(()=>mutate(a=>a.push({path:'data/sneaky.svg',content:enc('x')})).then(inspect),/数量不一致/);
+ await assert.rejects(()=>mutate(a=>a.push(a[1])).then(inspect),/重复/);
+ await assert.rejects(()=>mutate(a=>a[1].path='../bad.bin').then(inspect),/路径/);
+ await assert.rejects(()=>mutate(a=>a[1].path='data/FREEZE.JSON').then(inspect),/路径/);
+ await assert.rejects(()=>mutate((a,m)=>m.entries[1].role=m.entries[0].role,true).then(inspect),/角色／路径重复/);
+ await assert.rejects(()=>mutate(a=>a.find(i=>i.path===delivery.types.full).content=workbooks.concise).then(inspect),/大小不同或摘要不符/);
+ await assert.rejects(()=>mutate((a,m)=>{
+  const file=a.find(x=>x.path===delivery.types.logical);
+  file.content=enc('mixed diagram');
+  Object.assign(m.entries.find(e=>e.role==='logical'),{bytes:file.content.length,sha256:hash(file.content)});
+ },true).then(inspect),/与冻结重新生成/);
+ // A changed but well-formed manifest is not the approved independent baseline.
+ const rewritten=await mutate((_a,m)=>m.createdAt='2026-12-01T09:59:00.000Z',true);
+ assert.match((await inspect(rewritten)).status,/基线不匹配/);
+ const damaged=bytes.slice();damaged[200]^=1;await assert.rejects(()=>inspect(damaged),/CRC/);
+ const attrs=bytes.slice();const dv=new DataView(attrs.buffer);dv.setUint32(dv.getUint32(attrs.length-6,true)+38,0xa1ff0000,true);
+ await assert.rejects(()=>inspect(attrs),/扩展元数据/);
+ const parts=reader.read(bytes);assert.match(new TextDecoder().decode(parts.get(delivery.types.physical)),/A&amp;1/);
+ assert.match(new TextDecoder().decode(parts.get(delivery.types.runbook)),/首次目标写入或外部效果之后/);
+ const html=fs.readFileSync('index.html','utf8'), ids=[...html.matchAll(/id="(deliveryReview[^"]+|checkFrozenDelivery)"/g)].map(m=>m[1]);
+ const el=new Map(ids.map(id=>[id,{files:[],value:'',textContent:'',children:[],replaceChildren(){this.children=[];},append(x){this.children.push(x);}}]));
+ const reviewUI={TextEncoder,Uint8Array,GoldenDBProjectDelivery:{...delivery,inspect:(b,o)=>delivery.inspect(b,{...o,now})},GoldenDBProjectReleaseReview:review,
+  document:{getElementById:id=>el.get(id),createElement:()=>({append(){}})}};
+ el.get('deliveryReviewPurpose').value='history';
+ vm.runInNewContext(fs.readFileSync('project-delivery-readonly-ui.js','utf8'),reviewUI);
+ el.get('deliveryReviewFile').files=[{size:bytes.length,arrayBuffer:async()=>bytes.buffer}];el.get('deliveryReviewFile').onchange();
+ await el.get('checkFrozenDelivery').onclick();
+ assert.match(el.get('deliveryReviewStatus').textContent,/历史只读/);
+ el.get('deliveryReviewPurpose').value='current';el.get('deliveryReviewPurpose').onchange();
+ assert(el.get('checkFrozenDelivery').disabled);
+ el.get('deliveryReviewBaseline').value=JSON.stringify(baseline(p));el.get('deliveryReviewBaseline').oninput();
+ await el.get('checkFrozenDelivery').onclick();
+ assert.match(el.get('deliveryReviewStatus').textContent,/当前工单基线匹配/);
+ // Exercise prepare, resume, and revocation with independent UI state and the app byte writers.
+ const block=html.match(/<details class="formula-card" id="implementationReview">([\s\S]+?)<\/details>/)[1];
+ const coreIds=[...block.matchAll(/id="([^"]+)"/g)].map(x=>x[1]).concat('implementationReview');
+ const uiCore=new Map(coreIds.map(id=>[id,{files:[],value:'',textContent:'',hidden:true,checked:false,children:[],
+    replaceChildren(){this.children=[];},append(x){this.children.push(x);},prepend(x){this.children.unshift(x);},
+    removeAttribute(k){delete this[k];}}]));
+ let lastExport, revoked=0;
+ const binaryFile=bytes=>({size:bytes.length,arrayBuffer:async()=>bytes.buffer});
+ const dom={TextEncoder,Uint8Array,Blob,confirm:()=>true,setTimeout(){},
+  URL:{createObjectURL(blob){lastExport=blob;return 'blob:sandbox';},revokeObjectURL(){revoked++;}},
+  GoldenDBProjectReleaseReview:review,GoldenDBProjectDelivery:{...delivery,build:input=>delivery.build({...input,at:now})},
+  document:{getElementById:id=>uiCore.get(id),createElement:()=>({click(){},append(){}})}};
+ const X=id=>uiCore.get(id), live=fixture();
+ vm.runInNewContext(fs.readFileSync('project-release-review-ui.js','utf8'),dom);
+ reviewUI.GoldenDBProjectReleaseView=dom.GoldenDBProjectReleaseView;
+ dom.GoldenDBDeliveryReadOnly=reviewUI.GoldenDBDeliveryReadOnly;
+ dom.GoldenDBProjectReleaseView.update(live.context.snapshot,()=>({...live,makeDelivery:f=>make.buildFrozenDeliveryWorkbooks(datum,f),
+   deliveryZip:v=>make.createZipBlob(v,'application/zip')}));
+ X('implementationScope').value='replacement';X('implementationScope').onchange();
+ X('implementationCriteria').value=JSON.stringify(live.criteria);
+ await X('freezeImplementation').onclick();
+ assert.equal(dom.GoldenDBProjectReleaseView.activeFreeze(),f.sha256);
+ await el.get('checkFrozenDelivery').onclick();
+ assert.match(el.get('deliveryReviewStatus').textContent,/当前工单基线匹配/);
+ // The same fixture also generates historical packages using the archived R17 runtime.
+ const comparison=el.get('deliveryReviewPlacement');
+ if(delivery.comparePlacement)assert.match(comparison.children[0].textContent,/冻结摘要一致/);
+ await X('buildFrozenDelivery').onclick();
+ assert.equal(X('downloadFrozenDelivery').hidden,false);
+ assert.match(X('deliveryBuildStatus').textContent,/仅评审草案/);
+ assert.equal((await inspect(new Uint8Array(await lastExport.arrayBuffer()),null,'history')).manifest.stage,'draft');
+ X('implementationEvidenceIndex').files=[binaryFile(enc(m.index))];X('implementationEvidenceIndex').onchange();
+ assert.equal(X('downloadFrozenDelivery').hidden,true);assert.equal(revoked,1);
+ await X('buildFrozenDelivery').onclick();assert.match(X('deliveryBuildStatus').textContent,/先核对/);
+ X('implementationCriteria').oninput();assert.equal(X('buildFrozenDelivery').disabled,true);
+ assert.equal(dom.GoldenDBProjectReleaseView.activeFreeze(),null);
+ assert.equal(el.get('deliveryReviewStatus').textContent,'');
+ if(delivery.comparePlacement)assert.equal(comparison.children.length,0);
+ await el.get('checkFrozenDelivery').onclick();
+ assert.match(el.get('deliveryReviewStatus').textContent,/仅历史只读/);
+ if(process.env.REMEDIATION_TEST_OUTPUT){
+  const d=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(d,{recursive:true});
+  fs.writeFileSync(path.join(d,'synthetic-project.zip'),bytes);
+  fs.writeFileSync(path.join(d,'synthetic-full.xlsx'),workbooks.full);
+  fs.writeFileSync(path.join(d,'synthetic-concise.xlsx'),workbooks.concise);
+ }
+ console.log('PASS actual app ZIP/XLSX serialization, draft/complete, baseline/rollback/expiry, mixed/missing package and read-only UI');
+})().catch(e=>{console.error(e);process.exitCode=1});

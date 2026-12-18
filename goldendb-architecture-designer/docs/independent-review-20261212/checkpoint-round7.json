@@ -1,0 +1,260 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "status": "第七轮 T13 跨文件对账通过，Excel 已打开，原生另存与浏览器实测待补。下次从 T14 继续。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第七轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第七轮验证结果.json",
+  "resultsSha256": "35db8e4d0e304aff4bf7974b7dfcb1065f0ea7eac1c9328f7981ad7cc6ab8686",
+  "archive": "GoldenDB-双页组网设计-第七轮-20261213.zip",
+  "archiveSha256": "de00f06570ebb3f3a5a362a7177415a38a927e0f386e527fd66499a97f8a8d3a",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "101/101",
+    "unpackedFocused": "13/13",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 11,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过",
+    "T13 同版逐实例落位、历史只读与派生工作簿核对，核心和解压包通过"
+  ],
+  "next": "下次从 T14 桌面和手机宽度的浏览器实测开始，按 1440 和 390 像素验证导入、修改、导出、返回、刷新与未保存保护。",
+  "resume": [
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "下次从 T14 桌面和手机宽度的浏览器实测开始，按 1440 和 390 像素验证导入、修改、导出、返回、刷新与未保存保护。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/rd-26-delivery-baseline-ui.mjs",
+      "anchor": "await step('current independent",
+      "line": 55,
+      "scope": "在可启动 Chrome 的环境复跑验证结果中所列 11 套，核对当前与独立回退工单。"
+    },
+    {
+      "task": "T13",
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9131,
+      "scope": "使用第七轮样例的两份工作簿，在可保存的桌面 Excel 中另存为新文件并重开，检查修复提示。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "async function compareWorkbook(",
+      "line": 363,
+      "scope": "在只读复核区对照原件和另存副本，记录实际 Excel 版本及结果。"
+    },
+    {
+      "task": "T14",
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T14 |",
+      "line": 121,
+      "scope": "记录五名首次使用者的用时，至少四人应能在两分钟内确认候选方案和缺口。"
+    },
+    {
+      "task": "T15",
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T15 |",
+      "line": 122,
+      "scope": "隔离环境复建，逐个核对实装偏差、地址和监控。"
+    },
+    {
+      "task": "T16",
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T16 |",
+      "line": 123,
+      "scope": "按已批准业务窗口核验故障演练、回切、回退和逐笔结果。"
+    }
+  ],
+  "pending": [
+    "T14 浏览器 11 套、桌面与手机宽度、五人计时",
+    "T13 桌面 Excel 原生另存和重读（已验证打开）",
+    "T15、T16 隔离复建、切换回退与审批原件",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round6.json",
+  "changes": [
+    {
+      "task": "T13",
+      "file": "app.js",
+      "anchor": "// Keep the project reference",
+      "line": 4271,
+      "scope": "业务入口只携带调研项目编号与修订号，保留前导零。"
+    },
+    {
+      "task": "T13",
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9131,
+      "scope": "核对当前方案，给两份冻结工作簿增加对照表，完整表追加冻结实例 ID。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "function directory(",
+      "line": 46,
+      "scope": "核对主机、资产、实例、角色、逻辑中心和冻结预检。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "function workbookTables(",
+      "line": 86,
+      "scope": "构建同版标识和落位对照，空闲主机保留一行。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "function views(",
+      "line": 116,
+      "scope": "逻辑图和物理图携带相同的实例编号、宿主和中心，实施清单同步。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "function tableRows(",
+      "line": 176,
+      "scope": "读取工具生成的工作表单元格，检查行列顺序。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "function checkTables(",
+      "line": 209,
+      "scope": "生成与回读时检查目录、关联、角色、数量、机柜和落位。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "async function inspect(",
+      "line": 307,
+      "scope": "v1 仅历史只读。v2 区分当前冻结、撤销、独立工单和回退用途。"
+    },
+    {
+      "task": "T13",
+      "file": "project-release-review-ui.js",
+      "anchor": "function publishFreeze(",
+      "line": 31,
+      "scope": "方案或标准变化后撤销本次冻结。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery-readonly-ui.js",
+      "anchor": "root.GoldenDBDeliveryReadOnly={onFreezeChange",
+      "line": 23,
+      "scope": "清除过期的当前工单核对结论，回读时显示主机、实例和空闲数。"
+    },
+    {
+      "task": "T13",
+      "file": "index.html",
+      "anchor": "新版项目包按实例核对",
+      "line": 762,
+      "scope": "更新专家页只读复核提示。"
+    },
+    {
+      "task": "T13",
+      "file": "README-delivery.md",
+      "anchor": "新版按冻结实例 ID",
+      "line": 23,
+      "scope": "更新离线工具使用说明。"
+    },
+    {
+      "task": "T13",
+      "file": "docs/implementation-review-guide.md",
+      "anchor": "打开两份 Excel 的第二张表",
+      "line": 21,
+      "scope": "补充核对顺序、旧版限制和副本用途。"
+    },
+    {
+      "task": "T13",
+      "file": "tests/rd-21-frozen-delivery.cjs",
+      "anchor": "reviewUI.GoldenDBProjectReleaseView=",
+      "line": 158,
+      "scope": "联动两处界面，验证撤销和过期状态。"
+    },
+    {
+      "task": "T13",
+      "file": "tests/frozen-alignment.cjs",
+      "anchor": "async function test()",
+      "line": 69,
+      "scope": "从两个规划入口调用实际计算和导出函数，验证移动、换表、重新计算摘要及回退。"
+    },
+    {
+      "task": "T13",
+      "file": "tests/regression-inventory.json",
+      "anchor": "\"file\": \"frozen-alignment.cjs\"",
+      "line": 67,
+      "scope": "登记到必跑核心回归。"
+    },
+    {
+      "task": "T13",
+      "file": "docs/independent-review-20261212/verify-dual.py",
+      "anchor": "'frozen-alignment.cjs'",
+      "line": 18,
+      "scope": "离线解压回归增加逐项核对、打包和工作簿字节对照。"
+    },
+    {
+      "task": "T13",
+      "file": "docs/independent-review-20261212/check-frozen-sample.py",
+      "anchor": "def verify(source, tmp)",
+      "line": 28,
+      "scope": "用独立的 XML 和工作簿读取器检查样例，在临时目录另存和编辑副本。"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "4b322bdb8599ce88d9b43d9cde9924c38bf1e2f5d52ecb290fabbd75e566b090",
+    "app.js": "7e6ab7d1e4878d1962d818e9bb7c56389732950ffa7035cede9e1373985a61cb",
+    "docs/implementation-review-guide.md": "f3577d155c1f692b10926f6ae8a4b53ecbbe31825e0827a40ea188653de73fa0",
+    "docs/independent-review-20261212/check-frozen-sample.py": "819e211bc84fa326a236a0bda2c69a25c764915579393e66eb6434bf292ad942",
+    "docs/independent-review-20261212/recheck.cjs": "e500b2141fd9ff2da5ff262de3d35f510469fa46a2952d612076a87e5ffbf99a",
+    "docs/independent-review-20261212/verify-dual.py": "8b8edd77696632a2ec34e8ed403ec86333617ebef063f765b06b781dcb611b6d",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "index.html": "f5c08d1c79b81ef1d07fe7641dbde76f8217886e289d2653f68a9c9bf4b1e63e",
+    "project-delivery-readonly-ui.js": "30a78842ab72349ecbbe381a8d12a6eedcd1ca08682e48b69ad2f0c89b352765",
+    "project-delivery.js": "52f6f7bfefdd779eab61c597cd4eed47be96d6aa925b9c22c2397870e42bca14",
+    "project-release-review-ui.js": "0889fdcde0f7da388f876a215254f014b8b4c1beef435dc967438e294d5016f9",
+    "tests/design-workspace-ui.mjs": "b4d3b8340c5c0e8ed19295b2be8debca8724c4209d940896ce984c1cb516f7ef",
+    "tests/frozen-alignment.cjs": "d1039fda1bbb5d46e48e12488418471d161390826489729f617c734c76ec0946",
+    "tests/rd-21-frozen-delivery.cjs": "225eb9a3a10f9916f2eb081d6a42d9f987afe53948d394585275477ab611a1a7",
+    "tests/rd-26-delivery-baseline-ui.mjs": "6b5e6ff43113b7401737cf11cd74d5e3f9a827e66034058bb24c0c886d1e4bf3",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "docs/independent-review-20261212/第七轮同版交付验收样例.zip": "fde42505b47ef7e2181f38efd4545fe830d57a04075f588e591401069f9d7c01"
+  },
+  "previousSha256": "747fd9ffcdb7d1402901d12e5d6f38be54c2fec83cbf3bb85a11039ae3770ffd",
+  "currentSha256": "482dd518cbe1d0e50055b88e132a46729f519bd97c16c560282d06335bc6926f",
+  "observations": "observations-round7.json",
+  "observationsSha256": "afb8373db7384ee9288f9d37f778db34fb6ce85902e95dbc35b5f6b8d386c96f"
+}

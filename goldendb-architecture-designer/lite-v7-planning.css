@@ -1,0 +1,10 @@
+main{max-width:1080px}
+.tenant-row{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr auto;gap:14px;align-items:end;min-width:0;margin:0 0 14px;padding:14px;border:1px solid var(--line)}
+.tenant-row legend{padding:0 6px;color:var(--muted);font-size:.88rem}
+#fileMessage:empty,#issues:empty{display:none}
+#candidate .scroll{margin-top:14px}
+#candidate table{min-width:680px}
+@media(max-width:680px){
+  .tenant-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tenant-row .remove-tenant{justify-self:start}
+}

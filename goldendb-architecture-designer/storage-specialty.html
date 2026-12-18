@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoldenDB 行存、列存与 HTAP 专项评审</title>
+<link rel="stylesheet" href="./wizard.css">
+<link rel="stylesheet" href="./storage-specialty.css">
+</head>
+<body>
+<header class="masthead"><div class="wrap">
+<nav aria-label="专项导航"><a href="./wizard.html">快速推荐</a> <a href="./index.html?view=expert">专家规划</a> <a href="./docs/storage-specialty-guide.md">取证及复核说明</a></nav>
+<h1>行存、列存与 HTAP 专项评审</h1>
+<p>先按目标构建核对实测。HTAP 可进一步复核一套明确的候选及故障落点；不自动算节点或生成采购、实施配置。</p>
+</div></header>
+<main class="wrap workspace specialty">
+<section class="input-pane" aria-labelledby="specialInputs">
+<h2 id="specialInputs">业务与产品</h2>
+<div class="fields">
+<label>产品及负载路径<select id="specialSolution"></select></label>
+<label>行业<select id="specialSector"></select></label>
+<label>系统级别<select id="specialPriority"><option value="core">核心系统</option><option value="peripheral">周边系统</option></select></label>
+<label>本轮拟演练故障域<select id="specialFault"></select></label>
+</div>
+<label>完整目标构建（概念评审可不填）<input type="text" id="specialBuild" maxlength="160" placeholder="取自厂商支持文件或测试环境"></label>
+<details class="file-section" id="specialMaterial">
+<summary>专项取证：冻结方法、核验结果</summary>
+<p>冻结必须绑定厂商适配、许可、批准方法及测试环境。先下载空白模板，补齐后导入，不要用压测结果倒推目标。</p>
+<button type="button" id="specialPlanDownload">下载专项标准 JSON 模板</button>
+<label>导入填写后的专项标准 JSON<input type="file" id="specialPlanFile" accept=".json,application/json"></label>
+<p id="specialFileStatus" role="status"></p>
+<div class="next-actions">
+<button class="quiet" type="button" id="specialFreezeDownload" disabled>下载专项冻结</button>
+<button class="quiet" type="button" id="specialEvidenceDownload" disabled>下载证据索引和原件模板</button>
+</div>
+<label>导入证据索引 JSON<input type="file" id="specialEvidenceFile" accept=".json,application/json" disabled></label>
+<label>选择绑定的支持、许可、批准原件与场景原件（总计 ≤ 16 MiB）<input type="file" id="specialOriginalFiles" multiple disabled></label>
+<button type="button" id="specialCheck" disabled>本地核对</button>
+<button type="button" id="specialReportDownload" class="quiet" disabled>下载核验结果</button>
+</details>
+</section>
+<section class="result-pane" aria-labelledby="specialResult">
+<h2 id="specialResult">候选与检查项</h2>
+<div class="result-summary">
+<p class="subtle">专项评审，不可实施</p>
+<h3 id="specialCandidate"></h3><p id="specialFlow"></p><p id="specialLimits"></p><p id="specialIndustryNote"></p>
+<p id="specialFaultWarning"></p><a id="specialSource" target="_blank" rel="noopener">查看厂商公开依据</a>
+</div>
+<section class="result-section"><h3>应比较的路径</h3><ul id="specialComparison"></ul><h3>最低演练范围</h3><ul id="specialCases"></ul></section>
+<section class="result-section" id="specialReviewPane" hidden><h3 id="specialReviewStatus" role="status"></h3><ul id="specialIssueList"></ul>
+<div class="special-table-scroll"><table><thead><tr><th scope="col">场景及指标</th><th scope="col">实测</th><th scope="col">批准目标</th><th scope="col">核对结果</th></tr></thead>
+<tbody id="specialMetricRows"></tbody></table></div>
+<p>核对只检验本轮结构化观测及原件字节，不认证签发或生产可用性。</p></section>
+<details class="result-section" id="htapCapacityPanel" hidden>
+<summary>HTAP 容量与故障落位（可选）</summary>
+<p>仅用于同一构建的 V6 + VEngine 候选，限单宿主或整中心。可先冻结候选，再执行压测；原专项通过后才核对容量。这里不推荐节点数，不推断其他故障能否接管。</p>
+<button type="button" id="htapCapacityPlanTemplate">下载候选登记模板</button>
+<label>导入批准的候选清单或已有容量冻结 JSON<input type="file" id="htapCapacityPlan" accept=".json,application/json"></label>
+<div class="next-actions">
+<button type="button" class="quiet" id="htapCapacityFreeze" disabled>下载容量冻结</button>
+<button type="button" class="quiet" id="htapCapacityEvidenceTemplate" disabled>下载同次资源观测模板</button>
+</div>
+<label>导入资源观测 JSON<input type="file" id="htapCapacityEvidence" accept=".json,application/json" disabled></label>
+<label>选择各场景的资源采集原件（最多 3 份，总计 ≤ 16 MiB）<input type="file" id="htapCapacitySources" multiple disabled></label>
+<button type="button" id="htapCapacityRun" disabled>核对容量与落位</button>
+<button type="button" class="quiet" id="htapCapacityReport" disabled>重核并下载完整报告</button>
+<p id="htapCapacityStatus" role="status"></p>
+<section id="htapCapacityOutput" hidden>
+<h3 id="htapCapacityResult" role="status"></h3>
+<ul id="htapCapacityIssues"></ul><p id="htapCapacityIssueCount"></p>
+<h4>声明落位</h4><ul id="htapCapacityPlaces"></ul>
+<div class="special-table-scroll"><table><thead><tr><th scope="col">场景</th><th scope="col">资产</th><th scope="col">指标</th><th scope="col">实测</th><th scope="col">扣预留后预算</th><th scope="col">余量</th><th scope="col">结果</th></tr></thead>
+<tbody id="htapCapacityRows"></tbody></table></div><p id="htapCapacityRowCount"></p>
+</section>
+</details>
+</section>
+</main>
+<script src="./strict-json-source.js"></script><script src="./drsp-evidence-files.js"></script><script src="./storage-specialty.js"></script><script src="./htap-capacity-review.js"></script><script src="./htap-capacity-review-ui.js"></script><script src="./storage-specialty-ui.js"></script>
+</body>
+</html>

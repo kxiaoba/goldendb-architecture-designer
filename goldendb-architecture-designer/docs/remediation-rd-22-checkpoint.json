@@ -1,0 +1,19 @@
+{
+  "batch": "RD-22",
+  "date": "2026-12-01",
+  "scope": "D1 行存/列存/HTAP 选型、专项冻结与结构化取证；续验 C",
+  "verification": {
+    "requiredCorePassed": 91,
+    "rd21RuntimeFilesRechecked": 150,
+    "rd22RuntimeFilesVerified": 155,
+    "reproducibleRuntimeZip": true,
+    "archiveSha256": "dd5f5968f9c3b048c8c4fe976414085ecae497c018f6cafff076a503bb8493bc",
+    "chromeE2E": "pending: Chrome exited SIGABRT before loading the test file",
+    "excelNative": "pending: start screen observed; open/edit/save unverified",
+    "ortoolsCpSat": "pending: dependency absent",
+    "benchBaseGoldenDB": "pending: Java runtime and isolated target database required",
+    "productionApproved": false
+  },
+  "deferred": ["最终离线工具的浏览器和 Excel 验收", "获批具体构建的 D2 工程容量/落位与实测", "A/B 的真实环境压测及演练"],
+  "published": false
+}

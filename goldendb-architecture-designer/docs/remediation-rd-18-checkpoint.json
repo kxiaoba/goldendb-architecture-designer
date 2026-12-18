@@ -1,0 +1,18 @@
+{
+  "batch": "RD-18",
+  "scope": "V6 local2az and twoSiteThreeDc, new / replacement",
+  "verification": {
+    "requiredCorePassed": 88,
+    "runtimeFilesVerified": 145,
+    "reproducibleZip": true,
+    "sha256": "c45208a19532714b2e49ab9ced7879c909d5a358b10db4ecce845de0269ee1d4",
+    "chromeE2E": "blocked at Chrome launch, SIGABRT",
+    "toolReleaseApproved": false,
+    "productionApproved": false
+  },
+  "next": [
+    "browser suites on an authorized Chrome test computer using the freshly extracted zip",
+    "project build, asset and field evidence plus human Go/No-Go"
+  ],
+  "published": false
+}

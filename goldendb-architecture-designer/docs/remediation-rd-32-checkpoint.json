@@ -1,0 +1,26 @@
+{
+  "batch": "RD-32",
+  "previous": "RD-31",
+  "date": "2026-12-05",
+  "runtimeFiles": 160,
+  "sha256": "eff7c62951e14da61321dcba341f4b5f3166e29d19844ffdec50719781c2b296",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 4,
+  "browserChecks": 44,
+  "historicalPairChecks": 3,
+  "fieldData": "synthetic",
+  "targetCounterexample": {
+    "scenarioCount": 42,
+    "complete": 41,
+    "declaredTargetConflicts": 1,
+    "unmappedTargets": 167,
+    "status": "阻断"
+  },
+  "productionApproved": false,
+  "next": [
+    "取得同快照的现场冻结包、演练清单及资产台账，核对实际目标配置、源/新副本身份和复制日志",
+    "取得业务接管及交易对账原件，复核恢复时长",
+    "桌面 Excel 原生另存回读",
+    "完整 V7 分布式构建支持矩阵与试点证据"
+  ]
+}

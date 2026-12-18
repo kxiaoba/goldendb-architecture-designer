@@ -24,6 +24,13 @@ for (const raw of ['7.1.3','V5.2.1','GoldenDB Lite V6.1.4','goldendb lite V7.2.1
 }
 assert.equal(assessBuild('goldendb-v7','GoldenDB Lite V7.2.1').status,'conflict');
 assert.equal(assessBuild('goldendb-lite-v7','GoldenDB Lite V7.2.1').status,'exact');
+for (const raw of ['GoldenDB V7.2.1','goldendb   v7.2.1','GoldenDB 7.2.1-P3']) {
+  assert.equal(assessBuild('goldendb-lite-v7',raw).status,'conflict');
+  assert.equal(assessBuild('goldendb-v7',raw).targetVersion,raw);
+}
+assert.equal(assessBuild('goldendb-lite-v7','V7.2.1').targetVersion,'V7.2.1');
+assert.equal(assessBuild('goldendb-lite-v7','L712',[{alias:'L712',productId:'goldendb-lite-v7',
+  targetVersion:'GoldenDB V7.1.2',source:'synthetic release'}]).status,'alias-conflict');
 assert.equal(assessBuild({toString:null},'6.1.4').status,'unknown-product');
 assert.equal(assessBuild(v6,null).status,'missing');
 assert.equal(assessBuild(v6,614).status,'invalid');

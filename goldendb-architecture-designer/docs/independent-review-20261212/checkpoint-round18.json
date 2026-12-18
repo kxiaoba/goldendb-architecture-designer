@@ -1,0 +1,367 @@
+{
+  "date": "2026-12-18",
+  "timezone": "Asia/Shanghai",
+  "status": "第十八轮按租户 ID 核对 CN 逐机失效，补齐分页、排除项与观测状态。修复有效方案变更后两种 Excel 下载按钮短暂不可用的问题。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第十八轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第十八轮验证结果.json",
+  "resultsSha256": "6e24578c0571eae58d1fc6f7b627ea6e23a6f258d7e664c8e725f67c5b7e07bb",
+  "archive": "GoldenDB-双页组网设计-第十八轮-20261218.zip",
+  "archiveSha256": "dafd71c95bac59542f7723b2129f9d9977230bfabf6bb0b42eff0fdc0078c04e",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "101/101",
+    "unpackedFocused": "14/14",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "customSiteDecisions": 96,
+    "remoteCityDecisions": 128,
+    "specialDecisions": 64,
+    "reviewSummaries": 32,
+    "manualSiteChecks": 30,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "auditTests": "36/36",
+    "excelFilesReadBack": 4,
+    "matchedExcelPairs": 2,
+    "domLossRows": [
+      96,
+      96
+    ],
+    "domHistoryChecked": true,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 1,
+    "desktopExcelResave": false,
+    "cancelReloadBothWidthsVerified": false,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过",
+    "T13 同版逐实例落位、历史只读与派生工作簿核对，核心和解压包通过",
+    "T14 定位与返回、下载回读和重试、未确认保存时的刷新保护通过核心及解压包回归",
+    "T14 文件与文本导入、修订冲突确认、取消替换后保留输入和重试链接通过核心及解压包回归",
+    "T14 未载入文本独立保护、延迟读取失效、原生选择文件、离线取消刷新、从下载草稿重读",
+    "第十一轮完成八类业务场景搜索，桌面和窄屏分别通过选择与取消检查。",
+    "第十二轮完成 T05 自定义站点基础盘点，现有与拟新增机房分开判断，保留城市失效与零丢失限制。",
+    "第十三轮完成自定义站点的异地城市数和 DRSP 双集群确认，新增四中心、五中心专项比较和过期选择清理。",
+    "第十四轮修正手选备选后标题仍显示首选的问题。三地五中心和两地四中心 DRSP 的专项提示已覆盖快速设计、专业设计、业务映射和只读试算。",
+    "第十五轮补齐需求应用预览、写入结果和历史记录中的专项提示。撤销确认或切换租户后清空预览，保留当次操作的评审范围。",
+    "第十六轮统一专业页与两版 Excel 的组网范围和专项提示，合并精简版重复红线，修复从无效输入恢复后拓扑图注未刷新的问题。",
+    "第十七轮在逻辑图、物理图和两版 Excel 中区分有效落位缺口与未安排副本的 Group，增加租户逐中心对照，验证手调 CN、DN Group 后的容量警告、恢复和旧交付失效。",
+    "第十八轮按租户 ID 核对 CN 逐机失效，补齐分页、排除项与观测状态。修复有效方案变更后两种 Excel 下载按钮短暂不可用的问题。"
+  ],
+  "next": "继续 T11/T13。先在可启动 Chrome 的环境运行四租户三种宽度的用例，逐组回读 Excel。再以同一项目修改一个组件，核对跨制品实例编号、旧包只读和编辑副本，补做桌面 Excel 另存与重开。",
+  "resume": [
+    {
+      "file": "tests/rd-12a-delivery-sites-ui.mjs",
+      "anchor": "four tenants, CN loss",
+      "line": 292,
+      "scope": "三种宽度各测两种策略和两份导出。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/check-exports.py",
+      "anchor": "def check_pair(",
+      "line": 14,
+      "scope": "批量对照独占和共享的页面与导出文件。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function getCnFailureObservations(",
+      "line": 7947,
+      "scope": "逐机核对观测主机和情景，缺失项保留未评估。",
+      "task": "T11"
+    },
+    {
+      "file": "project-delivery-readonly-ui.js",
+      "anchor": "check.onclick=async",
+      "line": 48,
+      "scope": "改动一个组件后以历史用途重新核包。",
+      "task": "T13"
+    },
+    {
+      "file": "tests/rd-27-workbook-compare-ui.mjs",
+      "anchor": "const initial=",
+      "line": 29,
+      "scope": "在真实浏览器复查两种原件与有效编辑副本。",
+      "task": "T13"
+    },
+    {
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "在可启动独立 Chrome 的环境复跑 11 套自动化，复验指定双宽度的原生取消刷新。",
+      "task": "T14"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T14 |",
+      "line": 121,
+      "scope": "五名首次使用者独立计时，至少四人应在两分钟内判断候选和缺口。",
+      "task": "T14"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9266,
+      "scope": "使用可保存的桌面 Excel 另存并重开两份工作簿。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T15 |",
+      "line": 122,
+      "scope": "隔离环境复核实装偏差。",
+      "task": "T15"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T16 |",
+      "line": 123,
+      "scope": "在获批环境中验证切换、回切和回退。",
+      "task": "T16"
+    }
+  ],
+  "pending": [
+    "继续 T11/T13。先在可启动 Chrome 的环境运行四租户三种宽度的用例，逐组回读 Excel。再以同一项目修改一个组件，核对跨制品实例编号、旧包只读和编辑副本，补做桌面 Excel 另存与重开。",
+    "T11 补齐经核实的失效观测，逐机验证 IOPS、链路与切换结果。",
+    "T14 复跑 11 套浏览器自动化，指定两种宽度分别取消刷新，完成五人独立计时",
+    "T15、T16 隔离复建、切换回退与审批原件"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round17.json",
+  "changes": [
+    {
+      "file": "app.js",
+      "anchor": "function getCnHostInventory(",
+      "line": 7835,
+      "scope": "按租户记录身份或资源不合格的 CN。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function getCnHostLossReview(",
+      "line": 7973,
+      "scope": "逐机列出租户 ID、排除项和观测状态。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "const cnLoss=getCnHostLossReview(data);",
+      "line": 5556,
+      "scope": "同次渲染共用一份明细并绑定分页。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function bindCnLossPages(",
+      "line": 8052,
+      "scope": "上一页、下一页与条目范围。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function renderCnHostLossReview(",
+      "line": 8076,
+      "scope": "明细每页 80 条，表格独立翻页。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildExcelTableSheet(",
+      "line": 8628,
+      "scope": "三张审计表按内容设置行高。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function syncPlanActionAvailability(",
+      "line": 518,
+      "scope": "方案变化时撤销旧链接和两种导出的等待状态。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function downloadExcelPlan(",
+      "line": 9307,
+      "scope": "按按钮跟踪方案与 1.4 秒提示计时器。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "styles.css",
+      "anchor": ".cn-loss-pages {",
+      "line": 2688,
+      "scope": "分页区换行和禁用样式。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "README-delivery.md",
+      "anchor": "在专业页的「校验与交付」",
+      "line": 32,
+      "scope": "说明评估口径、稳定 ID 及证据限制。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "tests/cn-host-loss.cjs",
+      "anchor": "function fourTenantCuts(",
+      "line": 133,
+      "scope": "独占与共享、减少至一个 CN、恢复。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "tests/rd-12a-delivery-sites-ui.mjs",
+      "anchor": "four tenants, CN loss",
+      "line": 292,
+      "scope": "三种宽度各测两种策略和两份导出。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/four-tenants.cjs",
+      "anchor": "async function reviewFourTenantCuts(",
+      "line": 2,
+      "scope": "同名租户、按钮调整、逐台复算 TPS 和 QPS。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/run-dom.cjs",
+      "anchor": "function checkPagination(",
+      "line": 22,
+      "scope": "分页边界、旧包与编辑副本、实际导出按钮。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/prepare-history.py",
+      "anchor": "checkpoint =",
+      "line": 13,
+      "scope": "用第十七轮程序生成历史样例和编辑副本。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/cn_host_review.py",
+      "anchor": "def reconcile(",
+      "line": 101,
+      "scope": "根据两份工作簿独立重建租户、主机和 CN。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/audit_r18.py",
+      "anchor": "def verify(",
+      "line": 83,
+      "scope": "独立核对指标、资源、观测和页面内容。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/check-exports.py",
+      "anchor": "def check_pair(",
+      "line": 14,
+      "scope": "批量对照独占和共享的页面与导出文件。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/tests/test_audit.py",
+      "anchor": "class Audit(",
+      "line": 43,
+      "scope": "分页缺行、篡改、证据不足和模拟环境。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/tests/test_review.py",
+      "anchor": "class Checks(",
+      "line": 57,
+      "scope": "跨表混用、同名租户和实例错误。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/README.md",
+      "anchor": "## 重跑四租户用例",
+      "line": 12,
+      "scope": "命令与运行环境。",
+      "task": "T11/T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/cn-audit/requirements.txt",
+      "anchor": "openpyxl",
+      "line": 1,
+      "scope": "Python 依赖。",
+      "task": "T11/T13"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "13c53cd3762f9f6a8e747535e1627a68a66d1f392e99094e188dd808ef61e0c1",
+    "app.js": "b3c1c315e4f74ae65faf80ded6e5facb36e58bff385bbb2a75c3d696d631d373",
+    "business-intake-apply-ui.js": "213a55298951fd096257082b4b83302b3839927770773765c2caec5db67b91eb",
+    "business-intake-apply.js": "039783c5f044471655c4420eb20ddd3b6f21f7874559f2bdf14f78c057f7a2d3",
+    "business-intake-mapping-ui.js": "7fb52812622107729bc6258b02cb7297ad97f12c9600ce69ca1bbfb29740167c",
+    "business-intake-mapping.js": "a2155ddf6e12449bcd7842266f165fd069b353a9ce01f6d2f668021eb9b6cf10",
+    "business-intake-trial.js": "b03147fe20e2dac90a3970e08a2d91799d5f979e13466cd4642455e6287cdd72",
+    "design-workspace.js": "5dbe4325349e3eb8ffdad3a87a9ab6929695f3c0e72f861317d6aaa6da2ac3b5",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/cn-audit/README.md": "5311359fb1f309895875cd78150dc1a77d0a3413e3ca0a2b6fc44b64ebf33cfe",
+    "docs/independent-review-20261212/cn-audit/audit_r18.py": "320ab18dcfe6736070e320004f8c83ecbf7aa098a1e52bd58706aed1c7edbc53",
+    "docs/independent-review-20261212/cn-audit/check-exports.py": "8d53703aecd0167b9d9e61845b4585a310bdeda09f904d9575db7364710c49f4",
+    "docs/independent-review-20261212/cn-audit/cn_host_review.py": "340aeafca09ceea8459046af42a9312172f8683ff3b9fcb2fec80267f538b2b1",
+    "docs/independent-review-20261212/cn-audit/four-tenants.cjs": "5e1dbb03adb562eb6193e338b8796f2da94f41a7b2459b9a652f76112e932c11",
+    "docs/independent-review-20261212/cn-audit/prepare-history.py": "5a6d42e5d1ca9f5352769cc87dac4452594aa60265e43b341f89ec0282c97001",
+    "docs/independent-review-20261212/cn-audit/requirements.txt": "0167c11d805f6dacb645ca8623c18b9cb49d3a8f92a4c9fabea902db02e53f31",
+    "docs/independent-review-20261212/cn-audit/run-dom.cjs": "718fe20a2b79f63ed20f1a90326105b792c911f48c162adf8c83839d9110eef6",
+    "docs/independent-review-20261212/cn-audit/tests/test_audit.py": "7c8d575f825ed67d636944ec27b7bd036ee5b5f99184bd22f646e65df5e017af",
+    "docs/independent-review-20261212/cn-audit/tests/test_review.py": "0a5468febed79e295dea584f430e48882b7488984c5ec8f52d305fa4923b8767",
+    "docs/independent-review-20261212/recheck.cjs": "fbeaa6e7d61ec8aa8d83ff916c342d15038a9401aa55b5e9d0d53ce650a05a1d",
+    "docs/independent-review-20261212/verify-dual.py": "5c665dc964e28d324b03d8a189ccbc7f1ec00e7c0624fddaf57db72cbfeed1c2",
+    "docs/independent-review-20261212/verify-summary-pair.py": "77208778ef319433c2ba4f0241a208afed60023ad385201b3dcc05a4ca462787",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "docs/independent-review-20261212/第十八轮合成测试样例.zip": "35375cfea66c5e55555eb919a136d389718b8001da2c1984308b0a6a50ebb561",
+    "expert-workspace.js": "f385a0daed0ebcb245759e0e3e06336efcda7ef00233a386c23c477e29bf09b6",
+    "index.html": "0cfd316481e0870dc5012af4d1d5deac60e13aecd7f6ea51a4872e8f1552bd1a",
+    "planning-wizard-ui.js": "053f07b52d845cb076b21dc77d9daa9e622a66d252860c1440043b0bfe0d3f8d",
+    "planning-wizard.js": "a49a801c6243858a92b558c2524cc657a4c8a6ade66c05e41d2a96e159d4d9dd",
+    "project-delivery-readonly-ui.js": "30a78842ab72349ecbbe381a8d12a6eedcd1ca08682e48b69ad2f0c89b352765",
+    "project-release-review.js": "baabc086c0e32f560d51648591881af6c3064fcc88807671aa15bce5777cb7d6",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "strict-json-source.js": "5d6ab23c05ced5e55f88eee9bc27ff3ac9fb78dfcacd4ed5a0eb12c7fb3d4b05",
+    "styles.css": "71c435be77c100c24c244f1f9e57faebe5d71fe7c71b25b5a47b91adb99ace2a",
+    "tests/cn-host-loss.cjs": "775ccbf20271a4058d453a8b9dc5bacb586a5ccf94f4f8e3778afa13128485fa",
+    "tests/design-workspace-flow.cjs": "b4f43628761b9de8b6ebdf21dfa9d1e23379911a235b33a89413c69ee6ad5afe",
+    "tests/design-workspace-ui.mjs": "3fad4e2ba3f892f508801006d82107ada119ab2442a46b2e6d3612a8d49c0199",
+    "tests/design-workspace.cjs": "9519808df9f0acad057bb383cc23b6fe437dfd4ef1027540ccce4472b0d328a3",
+    "tests/planning-review.cjs": "ad0bbcf3ce30c9b97e76ef3394cd540b6773464991e1f806245aecad399c9c65",
+    "tests/rd-12a-delivery-sites-ui.mjs": "61a0dac605525e2ebb2a2c0eaf99dd53448719c32f65c91e72ab290c20348034",
+    "tests/rd-16b-wizard-ui.mjs": "8e36351d0f5be69a77a9fbc9206dff6a6ee286ad53a7a6fe3d7c9f24a47621e6",
+    "tests/rd-16e-release-ui.mjs": "2d2ee85b0badd4a00ddb4027a7f3c627c4fe7b277109cc83c1850e7ed56c8eb0",
+    "tests/rd-21-frozen-delivery.cjs": "225eb9a3a10f9916f2eb081d6a42d9f987afe53948d394585275477ab611a1a7",
+    "tests/rd-27-workbook-compare-ui.mjs": "614fbf87a1f4b2290d1363297de80a1ec9573b199bf38133e1544a42a82e866f",
+    "tests/rd-e1-delivery-ui.mjs": "fa7d6990f73264555a846d688b85983b34f3d3301beb61bc9e843e317758be9a",
+    "tests/rd-e2c1-apply-ui.mjs": "6e1f4245333239ca7414e56b59219ee928d847c8966edb92402be395a5f9753d",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "tests/tenant-sizing-review.cjs": "93a5da0ffcc38ee7bf6551ba7936daea959d1c27cdd3c04c388b161e0ae8f172",
+    "wizard.css": "2c53ddc3a196caa41c68abd8a7ff2003932d83b440f708acb02da039f38bac9d",
+    "wizard.html": "6e8ac2b50d4a71e828ff410717b034a414841759e6ed996eb1f1c8518dc2b9b1"
+  },
+  "previousSha256": "4afb1ad30649932e8f61fd98ece49f6f18041185eac09b5f6b1d0092dda1dda9",
+  "currentSha256": "a51a2a1e90e399eb9b05c075bcdf81308a39b48dc0c788fe311827f832e9b3fb",
+  "observations": "observations-round18.json",
+  "observationsSha256": "437a2fd4d420d99dce3f2cc50fb81c033a089702bacae136e65544471ba9630e"
+}

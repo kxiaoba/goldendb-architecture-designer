@@ -1,0 +1,17 @@
+{
+  "batch": "RD-38",
+  "previous": "RD-37",
+  "closed": "2026-12-06",
+  "runtimeFiles": 160,
+  "sha256": "b645b22f470cce8f695cb1022d3d224c46cd016692196998409a9ad6dc196849",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 3,
+  "mobileReadbackWidth": 390,
+  "syntheticCases": 6,
+  "productionApproved": false,
+  "next": [
+    "取得同次演练的真实应用、协调器、DN 原件与外部账本原件",
+    "业务方复核冲正授权、原因、最终金额、币种及客户侧结果",
+    "桌面 Excel 原生另存回读、V7 构建矩阵与试点按原清单跟踪"
+  ]
+}

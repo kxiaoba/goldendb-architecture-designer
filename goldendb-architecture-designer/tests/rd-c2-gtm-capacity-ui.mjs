@@ -13,7 +13,7 @@ page.on('pageerror',e=>errors.push(e.message));
 const read=fn=>page.evaluate(fn),editor=page.locator('#gtmWindowInput'),status=page.locator('#gtmNormalCapacityStatus');
 async function check(name,fn){try{await fn();results.push({name,pass:true});}catch(e){results.push({name,pass:false,error:e.stack});console.error(name,e.message);}}
 async function submit(input){await editor.fill(JSON.stringify(input));await page.locator('#gtmWindowCheck').click();}
-async function load(material){await page.locator('#productionReview [data-file]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(material))});await page.waitForFunction(()=>document.querySelector('#productionReview .production-summary').textContent.includes('RD-C2-SYNTHETIC'));}
+async function load(material){await page.locator('#productionReview [data-file]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(material))});await page.waitForFunction(expected=>JSON.stringify(GoldenDBProductionView.material(getProductionContext(latestDesignData)))===expected,JSON.stringify(material));}
 function complete(context,material){
  const build=material.design.targetVersion;
  Object.assign(material.design,{id:'RD-C2-SYNTHETIC',revision:'r1',environmentId:'test-only'});
@@ -27,9 +27,9 @@ function complete(context,material){
 }
 let input,material,original;
 try{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);
+ await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
  await read(()=>{
-  for(const [key,value]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic GTM demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic management demand'}))$(key).value=value;
+  for(const [key,value]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',environmentType:'poc',businessManagementNodes:3,businessGtmReplicasPerGroup:3,cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic GTM demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic management demand'}))$(key).value=value;
   Object.assign(businessTenantSpecs[0],{dataTb:.2,qps:3000,transactionTps:100,dnLocalTxnTps:100,dnLocalQps:3000});render();
  });
  await page.locator('#gtmWindowPanel > summary').click();
@@ -41,6 +41,7 @@ try{
  input.normalCapacity={profileId:'GTM-NORMAL-1',requirements:{dataValue:3,dataUnit:'TB',concurrency:64,maxP99Ms:20,maxErrorRatio:0,minDurationSeconds:600,source:'Synthetic workload conditions'}};
  await submit(input);
  const fixture=await read(()=>({context:getProductionContext(latestDesignData),material:GoldenDBProductionContract.template(getProductionContext(latestDesignData)),original:[latestDesignData.totalCn,latestDesignData.dnInstances,latestDesignData.gtmNodes,getPlanServers(latestDesignData).length]}));
+ assert.equal(fixture.context.structuralStatus,'passed','GTM capacity fixture must pass upstream structural checks');
  original=fixture.original;material=complete(fixture.context,fixture.material);
  material.capacityProfiles=await page.evaluate(({context,material})=>GoldenDBCapacityProfiles.template(context,material),{context:fixture.context,material});
  Object.assign(material.capacityProfiles.records[0],{id:'GTM-NORMAL-1',component:'gtm',scope:'single-instance',scenario:'normal',

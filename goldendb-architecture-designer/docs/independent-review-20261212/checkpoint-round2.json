@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "status": "第二轮双页联动与容量拆分已实施，浏览器和生产未验收",
+  "firstRound": "修改位置与续接.md",
+  "current": "双页设计与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "observations": "observations-dual.json",
+  "results": "双页验证结果.json",
+  "resultsSha256": "e027ec474c3e4ee49c347e8ce2604e6b6638a36dfe0e65b7834146b9738e2229",
+  "archive": "GoldenDB-双页组网设计-试用版-20261213.zip",
+  "archiveSha256": "7c9dcef73b359c3092c21fa25e476e27bb1e8a6701f323a28df2a61448843072",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "97/97",
+    "unpackedFocused": "5/5",
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "identicalBuilds": true,
+    "runtimeFileHashes": "164/164",
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 3
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查"
+  ],
+  "next": "T14 复验完整离线包。浏览器环境仍不可用时先推进 T08，保留 T14 待验。",
+  "resume": [
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "exercise(width)",
+      "line": 12,
+      "scope": "双击打开、第五步、确认应用、真实下载回读、刷新、窄屏与五人计时"
+    },
+    {
+      "task": "T08",
+      "file": "planning-wizard.js",
+      "anchor": "const batchRates",
+      "line": 242,
+      "test": "tests/planning-review.cjs",
+      "scope": "先写同窗样例，再补重叠采样与热点分片，不合并没有依据的峰值"
+    }
+  ],
+  "pending": [
+    "T07 旧文件与单位确认",
+    "T09 构建及机型标定错配",
+    "T10–T12 故障水位与重建",
+    "T13–T16 跨制品、现场复建、演练与签审",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false
+}

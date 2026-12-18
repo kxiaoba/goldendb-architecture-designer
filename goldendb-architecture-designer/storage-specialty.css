@@ -1,0 +1,7 @@
+.specialty { overflow-wrap:anywhere; }
+.specialty label, .specialty details, .specialty section { min-width:0; }
+.specialty table { border-collapse:collapse; width:100%; min-width:420px; text-align:left; }
+.specialty td, .specialty th { padding:.4rem .55rem; border-bottom:1px solid #d4dce6; }
+.specialty th { background:#eaf1f8; }
+.specialty .special-table-scroll { overflow:auto; max-width:100%; }
+.specialty p[id], .specialty h3[id] { overflow-wrap:anywhere; }

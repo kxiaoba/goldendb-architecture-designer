@@ -1,0 +1,46 @@
+{
+  "batch": "RD-29",
+  "date": "2026-12-04",
+  "previous": "RD-28",
+  "runtimeFiles": 160,
+  "releaseSha256": "9cd878aa27d6f7561999035e9a9e2111db5de027ecd597acd2fca469f1aa3fde",
+  "requiredCorePassed": 94,
+  "focusedSuitesPassed": 5,
+  "focusedBrowserPassed": 3,
+  "browserChecks": 32,
+  "historicalPairs": [
+    {
+      "hosts": 60,
+      "checklist": 60,
+      "status": "已匹配，仍有缺项",
+      "sha256": [
+        "f8b77ad860529f450c7592c3f9346778cf9d767252aef45e673aa0d3a068ad43",
+        "516a1d7d177ce263f78f56e49d6db017ff04045bf46e3651c8499a4a7354c47d"
+      ]
+    },
+    {
+      "hosts": 64,
+      "checklist": 60,
+      "status": "阻断",
+      "sha256": [
+        "78e8294968fd2c666a5ee97fddcdd0791f836adb2f991016506a95fb47b3a61f",
+        "516a1d7d177ce263f78f56e49d6db017ff04045bf46e3651c8499a4a7354c47d"
+      ]
+    },
+    {
+      "hosts": 64,
+      "checklist": 64,
+      "status": "已匹配，仍有缺项",
+      "sha256": [
+        "78e8294968fd2c666a5ee97fddcdd0791f836adb2f991016506a95fb47b3a61f",
+        "94f5f12363e67f706644a59d9e5f336ce720f2f8ced8778f02b5e70404b3aea0"
+      ]
+    }
+  ],
+  "productionApproved": false,
+  "next": [
+    "同一冻结快照的现场 DN 重建取证表和实际演练原件",
+    "Excel 桌面原生另存件与版本",
+    "完整 V7 目标构建支持矩阵及匹配的验证原件"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "batch": "RD-40",
+  "previous": "RD-39",
+  "date": "2026-12-06",
+  "runtimeSha256": "db5cb0860390e32e1ccc31eff3aed9175ca0ee8ac59f1ff258bc7bc9687bebdc",
+  "runtimeFiles": 160,
+  "coreSuitesPassed": 94,
+  "browserSuitesPassed": 7,
+  "confirmedCustomerBuilds": 0,
+  "productionApproved": false,
+  "next": [
+    "取得实际发行清单和同构建支持原件，填本批矩阵",
+    "接续 RD-38 现场演练与外部业务对账",
+    "接续 RD-39 在已激活的 Excel 原生另存和回读"
+  ]
+}

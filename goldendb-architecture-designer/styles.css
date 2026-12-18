@@ -88,10 +88,23 @@ h3 {
 
 .status-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(116px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
-  min-width: 540px;
+  min-width: min(100%, 620px);
 }
+
+.summary-review {
+  margin: -4px 0 16px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border-left: 3px solid var(--teal);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.summary-review strong { margin-right: 1em; }
+.summary-review span { color: var(--warn); }
+.summary-review[data-blocked="true"] { border-color: var(--danger); }
 
 .status-strip div,
 .metric-card {
@@ -2527,6 +2540,8 @@ a {
 .baseline-contract-panel { border:1px solid var(--line); padding:12px; margin:12px 0; font-size:12px; line-height:1.6; }
 .baseline-contract-panel summary { cursor:pointer; font-weight:700; }
 .baseline-contract-panel input { max-width:100%; min-width:0; }
+#incrementalDeliveryPanel { margin-top:16px; overflow-wrap:anywhere; }
+#incrementalDeliveryPanel details { margin:8px 0; }
 .baseline-contract-result { max-height:360px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; }
 
 /* V2 calculation feedback */
@@ -2656,3 +2671,24 @@ a {
   color: var(--warn);
   font-size: 13px;
 }
+
+.status-strip span { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .status-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#projectHandoffContext { min-width: 0; overflow-wrap: anywhere; }
+
+#implementationReview { min-width: 0; overflow-wrap: anywhere; }
+#implementationReview > button { margin: 6px 8px 6px 0; white-space: normal; }
+#implementationReview input[type="file"] { max-width: 100%; min-width: 0; }
+#implementationReviewStatus { white-space: normal; color: var(--muted); }
+
+.cn-host-loss { min-width: 0; max-width: 100%; margin: 14px 0; overflow-wrap: anywhere; }
+.cn-host-loss h4, .cn-host-loss p { margin: 8px 0; line-height: 1.6; }
+.cn-host-loss details { min-width: 0; max-width: 100%; padding: 8px 0; }
+.cn-host-loss summary { cursor: pointer; color: var(--teal); }
+.cn-loss-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
+.cn-loss-pages button { padding: 6px 10px; font-size: inherit; }
+.cn-loss-pages button:disabled { opacity: .55; cursor: default; }
+.cn-loss-scroll { max-width: 100%; overflow: auto; max-height: 26rem; }
+.cn-loss-scroll table { min-width: 940px; font-size: 13px; }
+.cn-loss-scroll th, .cn-loss-scroll td { text-align: left; padding: 8px 10px; min-width: 72px; }
+.cn-loss-scroll th { position: sticky; top: 0; background: #142e25; }

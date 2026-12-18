@@ -1,0 +1,21 @@
+{
+  "batch": "RD-27",
+  "runtimeFiles": 160,
+  "archiveBytes": 935296,
+  "archiveSha256": "c6659d7a03de7fc78fb50bea34db90e95ccea079e368ef51927d2e9c3175fd5b",
+  "corePassed": 94,
+  "focusedRun": "goldendb-rd27-final-133546",
+  "focusedCorePassed": 2,
+  "focusedChromeBlockedBeforePage": 3,
+  "individualChromeEarlierPassed": true,
+  "rd25Recovered": 6,
+  "historicalFixturesMissing": [
+    "RD14e",
+    "RD-e2d1",
+    "RD-e2d2"
+  ],
+  "desktopExcel": "pending",
+  "isolatedGoldenDB": "pending",
+  "productionApproved": false,
+  "published": false
+}

@@ -5,7 +5,7 @@ const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const source = process.env.PROJECT_UNDER_TEST || project;
 const out = process.env.REMEDIATION_TEST_OUTPUT || path.join(path.dirname(project), 'outputs/goldendb-remediation-20260906/b2d/evidence/xml');
 fs.mkdirSync(out, { recursive: true });
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
+const { chromium } = await import(process.env.PLAYWRIGHT_ENTRY || process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const results = [], errors = [];
@@ -15,7 +15,7 @@ const record = (id, value) => results.push({ id, ...value });
 const payload = '客户_x0041_&_x005F_x0042_<字面>';
 try {
   for (const module of ['business', 'reverse']) {
-    await page.goto('file://' + path.join(source, 'index.html'));
+    await page.goto('file://' + path.join(source, 'index.html')+'?view=expert');
     await page.locator('#designModule').selectOption(module);
     for (const code of [0, 1, 8, 11, 12, 14, 31, 0xD800, 0xDC00, 0xFFFE, 0xFFFF]) {
       record(`${module}-reject-U${code.toString(16)}`, await page.evaluate(({ module, code }) => {
@@ -61,7 +61,7 @@ try {
       }));
     }
   }
-  await page.goto('file://' + path.join(source, 'index.html'));
+  await page.goto('file://' + path.join(source, 'index.html')+'?view=expert');
   record('customer-text-fields', await page.evaluate(() => {
     $('businessServerConfigMode').value = 'customer';
     $('customerCnEnabled').checked = true;

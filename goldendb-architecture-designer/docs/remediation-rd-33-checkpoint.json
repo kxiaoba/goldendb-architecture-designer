@@ -1,0 +1,28 @@
+{
+  "batch": "RD-33",
+  "previous": "RD-32",
+  "date": "2026-12-05",
+  "runtimeFiles": 160,
+  "sha256": "cd04477a191f83d70e6f67504a3caab6cc23b7ee1c21e5971063066d459b0096",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 4,
+  "browserChecks": 44,
+  "historicalPairChecks": 3,
+  "sourceReplay": {
+    "synthetic": true,
+    "mapped": 168,
+    "outages": 42,
+    "faultInjection": {
+      "affectedCopies": 1,
+      "completedOutages": 41,
+      "status": "阻断"
+    }
+  },
+  "productionApproved": false,
+  "next": [
+    "现场核实 sourceReplicaId 与 sourcePlanReplicaId 的对应关系、恢复后的副本身份和复制日志",
+    "核验实际目标资源、追平点、业务接管与逐笔对账",
+    "桌面 Excel 原生另存回读",
+    "完整 V7 分布式目标构建支持矩阵和试点证据"
+  ]
+}

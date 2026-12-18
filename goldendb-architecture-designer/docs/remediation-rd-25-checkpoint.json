@@ -1,0 +1,16 @@
+{
+  "batch": "RD-25",
+  "scope": "A 的独立合成落位求解；验证 C/D2 的真实 Chrome 流程",
+  "verification": {
+    "solverVersion": "9.12.4544",
+    "syntheticOriginal": {"feasible": 3, "infeasible": 42, "unknown": 0},
+    "syntheticSpareControl": {"feasible": 45, "infeasible": 0, "unknown": 0},
+    "minimumDnShortagePerCenterInFixtureAfterOneHostFailure": 4,
+    "rd24FileDigests": 160,
+    "chromeProjectDraftDownloadAndReopen": "passed",
+    "chromeHtapCapacityAndReportDownload": "passed",
+    "desktopExcel": "pending",
+    "productionApproved": false
+  },
+  "published": false
+}

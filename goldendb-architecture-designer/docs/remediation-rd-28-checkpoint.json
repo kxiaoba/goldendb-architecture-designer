@@ -1,0 +1,43 @@
+{
+  "batch": "RD-28",
+  "base": "RD-27",
+  "date": "2026-12-03",
+  "runtimeSha256": "c6659d7a03de7fc78fb50bea34db90e95ccea079e368ef51927d2e9c3175fd5b",
+  "fullRunPassed": 148,
+  "fullRunTotal": 149,
+  "failedOnFullRun": [
+    "cn-recovery-ui.mjs"
+  ],
+  "standaloneRetryPassed": [
+    "cn-recovery-ui.mjs"
+  ],
+  "requiredCoveredAfterRetry": 149,
+  "requiredByKind": {
+    "core": 94,
+    "browser": 55
+  },
+  "focusedPassed": 7,
+  "historicalInputsPassedChecks": [
+    12,
+    19,
+    7
+  ],
+  "uniqueHistoricalFixtureFiles": 35,
+  "cnChecks": 189,
+  "cnActualWorkbooks": 45,
+  "actualCellsCompared": 242704,
+  "fixed60Counts": {
+    "CN": 18,
+    "DN": 168,
+    "GTM": 18,
+    "MGR": 6,
+    "OPS": 2,
+    "ARBITER": 0
+  },
+  "productionApproved": false,
+  "next": [
+    "Excel 桌面原生另存、回读及版本",
+    "隔离目标构建、资产、选主与故障演练和逐笔交易对账",
+    "完整 V7 分布式构建支持矩阵与验证"
+  ]
+}

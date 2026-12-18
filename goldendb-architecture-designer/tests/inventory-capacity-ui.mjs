@@ -4,7 +4,7 @@ import {createRequire as selectionRequire} from 'node:module';const {addAlternat
 import {createRequire as mtuRequire} from 'node:module';const {breakFlowMtu}=mtuRequire(import.meta.url)('./mtu-fixture.cjs');
 import {createRequire as physicalRequire} from 'node:module';const {breakPhysicalMtu}=physicalRequire(import.meta.url)('./physical-fixture.cjs');
 import {createRequire as forwardingRequire} from 'node:module';const {makeLoopMaterial}=forwardingRequire(import.meta.url)('./forwarding-fixture.cjs');
-import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import{createRequire}from'node:module';import{chromium}from'/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import{createRequire}from'node:module';const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const {makeInfrastructure}=createRequire(import.meta.url)('./infrastructure-fixture.cjs');const {fillCapabilities}=createRequire(import.meta.url)('./capability-fixture.cjs');
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'outputs/capacity-ui');fs.mkdirSync(out,{recursive:true});const results=[],errors=[],check=(name,pass)=>results.push({name,pass:!!pass}),browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1600,height:1100}});page.on('pageerror',e=>errors.push(e.message));
 const load=async x=>{await page.locator('[data-file]').setInputFiles({name:'inventory.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(x))});await page.waitForTimeout(80);};

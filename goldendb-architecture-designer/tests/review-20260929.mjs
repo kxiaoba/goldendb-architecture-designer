@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {chromium} from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const out=path.resolve('outputs/goldendb-review-20260929');fs.mkdirSync(out,{recursive:true});
 const hashes=()=>Object.fromEntries(['app.js','index.html','styles.css'].map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync('goldendb-architecture-designer/'+f)).digest('hex')]));
 const before=hashes(),browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage(),errors=[],cases=[];

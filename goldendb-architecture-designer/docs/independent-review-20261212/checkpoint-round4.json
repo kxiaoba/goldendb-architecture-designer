@@ -1,0 +1,229 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "status": "第四轮源码和归档恢复完成，浏览器待验",
+  "firstRound": "修改位置与续接.md",
+  "current": "第四轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第四轮验证结果.json",
+  "resultsSha256": "d19e40aee4c020e426875dc6426c367a9e0f70868fba2c8fc6783b4687482c7c",
+  "archive": "GoldenDB-双页组网设计-第四轮-20261213.zip",
+  "archiveSha256": "1e5ebd4e0c6e390caa4c9a915bd8ae5df4871e741574fe17ef8602af67b67e24",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "98/98",
+    "unpackedFocused": "8/8",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 4,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护"
+  ],
+  "next": "下次从 T11 四租户独占与共享 CN 逐机故障复核继续。",
+  "resume": [
+    {
+      "task": "T11",
+      "file": "docs/independent-review-20261212/recheck.cjs",
+      "anchor": "function placement(serverCount",
+      "line": 137,
+      "scope": "下次从 T11 四租户独占与共享 CN 逐机故障复核继续。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function getActualCnCapacityAudits(",
+      "line": 7744,
+      "scope": ""
+    },
+    {
+      "task": "T12",
+      "file": "fixed-planner.js",
+      "anchor": "function assessDnRebuild(",
+      "line": 178,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": ""
+    }
+  ],
+  "pending": [
+    "T11 四租户主机故障",
+    "T12 同中心重建与故障域",
+    "T13–T16 跨制品、实机、演练与签审",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round3.json",
+  "changes": [
+    {
+      "task": "T09",
+      "file": "physical-calibration.js",
+      "anchor": "function readCalibration(",
+      "line": 36,
+      "scope": ""
+    },
+    {
+      "task": "T09",
+      "file": "physical-calibration.js",
+      "anchor": "function checkMeasurement(",
+      "line": 98,
+      "scope": ""
+    },
+    {
+      "task": "T09",
+      "file": "index.html",
+      "anchor": "新版模板将整机与实例分开",
+      "line": 799,
+      "scope": ""
+    },
+    {
+      "task": "T09",
+      "file": "app.js",
+      "anchor": "function getPhysicalCalibrationTargets(",
+      "line": 5245,
+      "scope": ""
+    },
+    {
+      "task": "T09",
+      "file": "app.js",
+      "anchor": "function getPhysicalCalibrationRows(",
+      "line": 5283,
+      "scope": ""
+    },
+    {
+      "task": "T10",
+      "file": "app.js",
+      "anchor": "function getTenantSizingGaps(",
+      "line": 2870,
+      "scope": ""
+    },
+    {
+      "task": "T10",
+      "file": "app.js",
+      "anchor": "function getTenantPlanningAudits(",
+      "line": 2912,
+      "scope": ""
+    },
+    {
+      "task": "T10",
+      "file": "app.js",
+      "anchor": "function renderTopology(",
+      "line": 7002,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "planning-wizard-ui.js",
+      "anchor": "function allowReplacement(",
+      "line": 25,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "quick-workspace.js",
+      "anchor": "function allowSwitch(",
+      "line": 21,
+      "scope": ""
+    },
+    {
+      "task": "T10",
+      "file": "tests/tenant-sizing-review.cjs",
+      "anchor": "function tenantPlan(",
+      "line": 19,
+      "scope": ""
+    },
+    {
+      "task": "T09",
+      "file": "tests/rd-b3-physical-calibration.cjs",
+      "anchor": "// T09:",
+      "line": 63,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "tests/planning-review.cjs",
+      "anchor": "T14 quick-only",
+      "line": 413,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-flow.cjs",
+      "anchor": "const unload=",
+      "line": 136,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "tests/rd-16b-wizard-ui.mjs",
+      "anchor": "field('unitReview').isVisible()",
+      "line": 127,
+      "scope": ""
+    },
+    {
+      "task": "T14",
+      "file": "tests/rd-b3-physical-calibration-ui.mjs",
+      "anchor": "wrong disk setup",
+      "line": 82,
+      "scope": ""
+    },
+    {
+      "task": "复验",
+      "file": "docs/independent-review-20261212/verify-dual.py",
+      "anchor": "def verify_checkpoint(",
+      "line": 82,
+      "scope": ""
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "0f7f5f408e94917f36c449c93a99ab9a5387bdcf76057f796978bf0e194f27b6",
+    "app.js": "8baed38ef14ad4893b2736a2a59f7811a4bfb50447f8080f7af4ab5a35e79c74",
+    "docs/independent-review-20261212/recheck.cjs": "fc80eb399777bd87cb2d97e9ae498be30d2921e7145459dd383053ca503c76a9",
+    "docs/independent-review-20261212/verify-dual.py": "d97d60dfe066fb2b571275591dc0454de244ca68aa62be93dc2029289815b937",
+    "fixed-planner.js": "30eaf99a4e78e57b6b4716949e0a568a71de93d0029a248a39b2ca968d24c51d",
+    "index.html": "ab4fc1e2a178709074da7aac17dab5e737898eb5c5e80e20f44d1a26b55765a1",
+    "physical-calibration.js": "d0783b04cab81bf1460944e903f874a8526da130bd94429c2571c2a202f6fe92",
+    "planning-wizard-ui.js": "780b42c6310a146f51fa928a81b4bc8fdaa92b5bc2485dda8d3dca4172ee8946",
+    "quick-workspace.js": "654c3ca5458d84f8effea329007c8f58d10c2833146838881329fa1a6f0ce446",
+    "tests/design-workspace-flow.cjs": "b77449951e7c865325a59f25c3f3847ba3ec8f8c1b6399ec3f12bcbf44d4b650",
+    "tests/design-workspace-ui.mjs": "b4d3b8340c5c0e8ed19295b2be8debca8724c4209d940896ce984c1cb516f7ef",
+    "tests/planning-review.cjs": "ea1645bebf76ca918082b51a5a204d6803100af17935c5e3bf79b3d23850b5f9",
+    "tests/rd-16b-wizard-ui.mjs": "61a6333fcb164331b778abc34c7f887f6c38945cd578f714b26ca05d71d323ac",
+    "tests/rd-b3-physical-calibration-ui.mjs": "e4724a0ba46224c9a70511b2188d8697c6f70c106162169558856975ed1b9c47",
+    "tests/rd-b3-physical-calibration.cjs": "26870cfacda193df625768cf76857e1d00f556c69dc8beff8badfed007a9f1c6",
+    "tests/regression-inventory.json": "4a57c7f82ba827c312695723da7041c267f0e3080c0e78a9cb6a43a3ba579b6e",
+    "tests/tenant-sizing-review.cjs": "93a5da0ffcc38ee7bf6551ba7936daea959d1c27cdd3c04c388b161e0ae8f172"
+  },
+  "previousSha256": "ebffe521baf98c00eb78e4f19dc2b40511ea190ee605931b8fe75541f0b1bb90",
+  "currentSha256": "64d79b2bd421d773c7ef68ce1303cffa0b6dd457c52b057a930667fcd33995f7",
+  "observations": "observations-round4.json",
+  "observationsSha256": "f25bc135a44d9cccbf131b781b8d2d6a3412fff708b8f91a58869214e1abe883"
+}

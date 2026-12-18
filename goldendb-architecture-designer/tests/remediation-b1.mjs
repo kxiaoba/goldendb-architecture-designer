@@ -6,9 +6,10 @@ import { normalizeTenantIdentity } from './normalize-tenant-identity.mjs';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workspace = path.dirname(project);
-const originalEvidence = path.join(workspace, 'outputs/goldendb-remediation-20260906/evidence');
-const out = process.env.REMEDIATION_TEST_OUTPUT || originalEvidence;
-const runtime = process.env.PLAYWRIGHT_MODULE || '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+const historicalRoot = process.env.GOLDENDB_HISTORICAL_ROOT || workspace;
+const originalEvidence = path.join(historicalRoot, 'outputs/goldendb-remediation-20260906/evidence');
+const out = process.env.REMEDIATION_TEST_OUTPUT || path.join(workspace, 'outputs/goldendb-remediation-20260906/evidence');
+const runtime = process.env.PLAYWRIGHT_ENTRY || process.env.PLAYWRIGHT_MODULE || 'playwright';
 const { chromium } = await import(runtime);
 fs.mkdirSync(out, { recursive: true });
 const save = (name, value) => fs.writeFileSync(path.join(out, name), JSON.stringify(value, null, 2));
@@ -25,7 +26,7 @@ async function test(id, name, fn) {
   console.log(id, tests.at(-1).pass ? 'PASS' : 'FAIL', name);
 }
 async function load(source) {
-  await page.goto('file://' + path.join(source, 'index.html'));
+  await page.goto('file://' + path.join(source, 'index.html')+'?view=expert');
   await page.evaluate(() => {
     window.setupCase = (parameters = {}, tenants = null) => {
       Object.entries(defaults).forEach(([key, value]) => {
@@ -64,7 +65,7 @@ for (const module of ['business', 'reverse']) for (const environment of ['poc', 
   });
 }
 for (const id of ['T1', 'T2', 'B1', 'B2']) {
-  const prior = JSON.parse(fs.readFileSync(path.join(workspace, `outputs/goldendb-review-20260906/evidence/${id}.json`)));
+  const prior = JSON.parse(fs.readFileSync(path.join(historicalRoot, `outputs/goldendb-review-20260906/evidence/${id}.json`)));
   fixtures.push({ id, parameters: Object.fromEntries(prior.inputs.filter(i => i.id).map(i => [i.id, i.value])), tenants: prior.data.tenantPlans.map(t => ({ name: t.name, type: t.isDistributed ? 'distributed' : 'centralized', deploymentStrategy: t.deploymentStrategy, qps: t.qps, dataTb: t.dataTb, cnPerAz: t.cnPerAz, cnPerAzManual: t.cnManual, minShards: t.shardCount, minShardsManual: t.shardManual, replicaCount: t.replicasPerShard })) });
 }
 try {

@@ -1,0 +1,19 @@
+{
+  "batch": "RD-24",
+  "date": "2026-12-01",
+  "scope": "D2b 工具侧：同次遥测逐样本峰值复算与现有 D2a UI 导入",
+  "verification": {
+    "baselineRd23FilesVerified": 157,
+    "requiredCorePassed": 93,
+    "newSuitePassed": 10,
+    "browserSuitesBlockedByMissingPlaywright": 53,
+    "excelNative": "pending",
+    "runtimeFilesVerifiedAfterExtraction": 160,
+    "reproducibleRuntimeZip": true,
+    "archiveSha256": "5fe2c3fa437a942706b59e62c18271eb0f440da200d99f699e0453e6e166a93c",
+    "isolatedGoldenDBRun": "pending approved build, environment and sources",
+    "productionApproved": false
+  },
+  "deferred": ["D2b 目标项目实测与独立签审", "Chrome 和 Excel 客户端验收", "CP-SAT 和实库 BenchBase", "EBASE / V7 / 复杂故障域证据"],
+  "published": false
+}

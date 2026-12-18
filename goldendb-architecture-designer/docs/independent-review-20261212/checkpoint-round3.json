@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "status": "第三轮源码与归档复验完成，T14 实机未验",
+  "firstRound": "修改位置与续接.md",
+  "current": "第三轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第三轮复验.json",
+  "resultsSha256": "5b64cc531b0bec355f92df5113d7452331e86d5cddea526c0cff9db79d492afc",
+  "archive": "GoldenDB-双页组网设计-第三轮-20261213.zip",
+  "archiveSha256": "a44637d3413a108e9e3db06227dcfc0bf473e249f6d3a56e7517d46df07bebb9",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "97/97",
+    "unpackedFocused": "5/5",
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "identicalBuilds": true,
+    "runtimeFileHashes": "165/165",
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 1
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片"
+  ],
+  "next": "T09 核对物理机标定的构建和设备绑定，T14 更新真实离线测试。",
+  "resume": [
+    {
+      "task": "T09",
+      "file": "app.js",
+      "anchor": "getPhysicalCalibrationTargets",
+      "test": "tests/rd-b3-physical-calibration.cjs"
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "exercise(width)",
+      "line": 12,
+      "scope": "双击打开、第五步、确认应用、真实下载回读、刷新、窄屏与五人计时"
+    }
+  ],
+  "pending": [
+    "T09 构建及机型标定错配",
+    "T10–T12 故障水位与重建",
+    "T13–T16 跨制品、现场复建、演练与签审",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round2.json"
+}

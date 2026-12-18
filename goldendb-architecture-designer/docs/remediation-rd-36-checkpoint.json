@@ -1,0 +1,19 @@
+{
+  "batch": "RD-36",
+  "previous": "RD-35",
+  "date": "2026-12-05",
+  "runtimeFiles": 160,
+  "sha256": "748fa95c6c79e25569e6422cbdc38cb4e35c756c5ac5ac3f5789fb1034cf626b",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 3,
+  "separateMobileReadback": true,
+  "comparedSyntheticCases": 5,
+  "confirmedRegressionsFixed": 3,
+  "productionApproved": false,
+  "next": [
+    "取得批准确认窗口内的完整业务确认清单和源端查询总数",
+    "核实逐笔请求、幂等键、事务标识、租户与实际参与 DN 的独立来源，复核外部效果",
+    "取得指定构建复制位置口径和现场日志，再核对接管探针",
+    "桌面 Excel 原生另存回读及完整 V7 构建矩阵与试点资料"
+  ]
+}

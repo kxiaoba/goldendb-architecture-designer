@@ -1,0 +1,805 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "environment": {
+    "node": "v22.22.2",
+    "source": "本地项目与合成数据",
+    "productionVerified": false
+  },
+  "offline": {
+    "filename": "GoldenDB-双页组网设计-试用版-20261213.zip",
+    "sha256": "7c9dcef73b359c3092c21fa25e476e27bb1e8a6701f323a28df2a61448843072",
+    "runtimeFiles": 164,
+    "identicalBuilds": true,
+    "matchesSuppliedPackage": true,
+    "verifiedUnpackedFiles": 164,
+    "unpackedSuites": [
+      "design-workspace.cjs",
+      "design-workspace-flow.cjs",
+      "planning-review.cjs",
+      "rd-16b-wizard.cjs",
+      "rd-e2b1-mapping.cjs"
+    ],
+    "recheckMatches": true,
+    "initialInputs": 4,
+    "handoffs": 80,
+    "siteChecks": 64,
+    "reproducedRisks": 0,
+    "browserTestedByThisScript": false,
+    "canDeploy": false
+  },
+  "core": {
+    "scripts": 97,
+    "passed": 97,
+    "suites": [
+      {
+        "file": "capacity-profiles.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 110,
+        "passedChecks": 110
+      },
+      {
+        "file": "cn-bottleneck-review.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 28,
+        "passedChecks": 28
+      },
+      {
+        "file": "cn-controlled-comparison.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 39,
+        "passedChecks": 39
+      },
+      {
+        "file": "cn-execution-envelope.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 103,
+        "passedChecks": 103
+      },
+      {
+        "file": "cn-failover-routing.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 242,
+        "passedChecks": 242
+      },
+      {
+        "file": "cn-field-collection.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 36,
+        "passedChecks": 36
+      },
+      {
+        "file": "cn-joint-services.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 115,
+        "passedChecks": 115
+      },
+      {
+        "file": "cn-lifecycle-audit.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 91,
+        "passedChecks": 91
+      },
+      {
+        "file": "cn-measured-candidates.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 42,
+        "passedChecks": 42
+      },
+      {
+        "file": "cn-measurement-environment.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 72,
+        "passedChecks": 72
+      },
+      {
+        "file": "cn-network-mapping.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 29,
+        "passedChecks": 29
+      },
+      {
+        "file": "cn-network-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 62,
+        "passedChecks": 62
+      },
+      {
+        "file": "cn-recovery-audit.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 140,
+        "passedChecks": 140
+      },
+      {
+        "file": "cn-recovery-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 98,
+        "passedChecks": 98
+      },
+      {
+        "file": "cn-replica-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 57,
+        "passedChecks": 57
+      },
+      {
+        "file": "cn-replication-backlog.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 33,
+        "passedChecks": 33
+      },
+      {
+        "file": "cn-resource-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 71,
+        "passedChecks": 71
+      },
+      {
+        "file": "cn-shared-link-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 37,
+        "passedChecks": 37
+      },
+      {
+        "file": "cn-shared-queue-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 36,
+        "passedChecks": 36
+      },
+      {
+        "file": "cn-short-peak-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 34,
+        "passedChecks": 34
+      },
+      {
+        "file": "cn-storage-mapping.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 27,
+        "passedChecks": 27
+      },
+      {
+        "file": "cn-storage-observations.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 29,
+        "passedChecks": 29
+      },
+      {
+        "file": "component-network.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 1081,
+        "passedChecks": 1081
+      },
+      {
+        "file": "current-candidate-review.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 17,
+        "passedChecks": 17
+      },
+      {
+        "file": "design-workspace-flow.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "design-workspace.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "dn-capacity-matching.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 76,
+        "passedChecks": 76
+      },
+      {
+        "file": "dn-local-workload.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 81,
+        "passedChecks": 81
+      },
+      {
+        "file": "dual-stack-capacity.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 591,
+        "passedChecks": 591
+      },
+      {
+        "file": "fixed-constraints.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "infrastructure-contract.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 323,
+        "passedChecks": 323
+      },
+      {
+        "file": "joint-structural-planner.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 885,
+        "passedChecks": 885
+      },
+      {
+        "file": "leader-balance.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 355,
+        "passedChecks": 355
+      },
+      {
+        "file": "network-fabric.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 110,
+        "passedChecks": 110
+      },
+      {
+        "file": "network-forwarding.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 283,
+        "passedChecks": 283
+      },
+      {
+        "file": "network-identities.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 49,
+        "passedChecks": 49
+      },
+      {
+        "file": "network-mtu.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 256,
+        "passedChecks": 256
+      },
+      {
+        "file": "network-physical.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 156,
+        "passedChecks": 156
+      },
+      {
+        "file": "network-routing.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 686,
+        "passedChecks": 686
+      },
+      {
+        "file": "network-selection.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 58,
+        "passedChecks": 58
+      },
+      {
+        "file": "network-shared-risk.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 71,
+        "passedChecks": 71
+      },
+      {
+        "file": "planned-host-bom.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 19,
+        "passedChecks": 19
+      },
+      {
+        "file": "planning-contract.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 46,
+        "passedChecks": 46
+      },
+      {
+        "file": "planning-guidance.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 167,
+        "passedChecks": 167
+      },
+      {
+        "file": "planning-result-view.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 12,
+        "passedChecks": 12
+      },
+      {
+        "file": "planning-review.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "production-contract.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 86,
+        "passedChecks": 86
+      },
+      {
+        "file": "rd-14c-industry-arithmetic.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-14f-scenario-constraints.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 19,
+        "passedChecks": 19
+      },
+      {
+        "file": "rd-14g-expansion-evidence.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 12,
+        "passedChecks": 12
+      },
+      {
+        "file": "rd-14h-incremental-placement.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 15,
+        "passedChecks": 15
+      },
+      {
+        "file": "rd-14i-incremental-delivery.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 11,
+        "passedChecks": 11
+      },
+      {
+        "file": "rd-14j-expansion-change-evidence.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 13,
+        "passedChecks": 13
+      },
+      {
+        "file": "rd-14k-expansion-handoff.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 6,
+        "passedChecks": 6
+      },
+      {
+        "file": "rd-14l-field-checklist.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 5,
+        "passedChecks": 5
+      },
+      {
+        "file": "rd-15b1-lite-v7.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-16b-wizard.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-18-implementation-review.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-20-pilot-recovery.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-21-frozen-delivery.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-22-storage-specialty.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-23-htap-capacity.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 9,
+        "passedChecks": 9
+      },
+      {
+        "file": "rd-24-htap-telemetry.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 10,
+        "passedChecks": 10
+      },
+      {
+        "file": "rd-27-workbook-compare.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-b2-builds.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-b3-physical-calibration.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-b4-shard-candidate.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-b5-tenant-isolation.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-b6-deployment-matrix.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-c1-gtm-window.cjs",
+        "status": "passed",
+        "exitCode": 0
+      },
+      {
+        "file": "rd-c2-gtm-capacity.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 46,
+        "passedChecks": 46
+      },
+      {
+        "file": "rd-c3-gtm-fault-window.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 56,
+        "passedChecks": 56
+      },
+      {
+        "file": "rd-c4-gtm-fault-capacity.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 61,
+        "passedChecks": 61
+      },
+      {
+        "file": "rd-c5-joint-recovery.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 34,
+        "passedChecks": 34
+      },
+      {
+        "file": "rd-c5-transaction-ledger.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 45,
+        "passedChecks": 45
+      },
+      {
+        "file": "rd-d1-fault-domains.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 38,
+        "passedChecks": 38
+      },
+      {
+        "file": "rd-d2-component-membership.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 54,
+        "passedChecks": 54
+      },
+      {
+        "file": "rd-d3-shared-fault-scopes.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 49,
+        "passedChecks": 49
+      },
+      {
+        "file": "rd-d4a-power-conditions.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 49,
+        "passedChecks": 49
+      },
+      {
+        "file": "rd-d4b-network-failure.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 42,
+        "passedChecks": 42
+      },
+      {
+        "file": "rd-d4c-routing-snapshots.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 38,
+        "passedChecks": 38
+      },
+      {
+        "file": "rd-d5a-control-resource-bom.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 39,
+        "passedChecks": 39
+      },
+      {
+        "file": "rd-d5b-control-storage-bom.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 38,
+        "passedChecks": 38
+      },
+      {
+        "file": "rd-d6a-drsp-boundary.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 39,
+        "passedChecks": 39
+      },
+      {
+        "file": "rd-d6b-replication-scope.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 62,
+        "passedChecks": 62
+      },
+      {
+        "file": "rd-d6c-evidence-linkage.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 74,
+        "passedChecks": 74
+      },
+      {
+        "file": "rd-d6d1-evidence-files.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 36,
+        "passedChecks": 36
+      },
+      {
+        "file": "rd-d6d2a-content.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 49,
+        "passedChecks": 49
+      },
+      {
+        "file": "rd-e2a-intake.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 38,
+        "passedChecks": 38
+      },
+      {
+        "file": "rd-e2b1-mapping.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 41,
+        "passedChecks": 41
+      },
+      {
+        "file": "rd-e2b2-trial.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 21,
+        "passedChecks": 21
+      },
+      {
+        "file": "rd-e2c1-apply.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 18,
+        "passedChecks": 18
+      },
+      {
+        "file": "remediation-r18b1-baseline.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 189,
+        "passedChecks": 189
+      },
+      {
+        "file": "remediation-r18b2a-locks.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 117,
+        "passedChecks": 117
+      },
+      {
+        "file": "service-listeners.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 373,
+        "passedChecks": 373
+      },
+      {
+        "file": "tenant-input-view.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 25,
+        "passedChecks": 25
+      },
+      {
+        "file": "version-capabilities.cjs",
+        "status": "passed",
+        "exitCode": 0,
+        "checks": 75,
+        "passedChecks": 75
+      }
+    ],
+    "focusedOutput": {
+      "design-workspace-flow.cjs": [
+        "PASS isolated handshake, validated handoff, explicit alignment, all five steps and three delivery links",
+        "PASS same-document return, matching demand totals, stale revisions, cancelled switch and project isolation"
+      ],
+      "design-workspace.cjs": [
+        "PASS candidate diagrams and disk lower bounds",
+        "PASS project revision matching, deployment identity, host deduplication and server totals",
+        "PASS both offline entries use packaged workspace assets without persistent browser storage",
+        "PASS real site projection for four tenants, idle hosts and equal-count duplicate CN identity"
+      ],
+      "planning-review.cjs": [
+        "PASS T01 wait, cancel, stacked reads, failed parses and same-name tenant isolation",
+        "PASS T01 project and revision round-trip, old files do not invent a project",
+        "PASS T01/T03 legacy citations remain historical, pending import rejects unsupported tenant",
+        "PASS T02 actual directory, HTML, JSON, SVG and warning counts reconcile for nine configurations",
+        "PASS T03 manual and restored values revoke only affected sources, change of basis clears old TB",
+        "PASS T04-06 four initial controls, site limits, zero-loss and industry-specific guidance",
+        "PASS T04-06 choosing a candidate, clearing scope-specific RPO and elevating critical dependencies",
+        "PASS T01/T03/T05 expert rejects unresolved handoff and retains project revision for valid mapping",
+        "PASS T07 current components, inclusive totals, separate backup and old files round-trip",
+        "PASS T07-09 unknown overlap, lower bounds and explicit zero are not unconditional candidates"
+      ],
+      "rd-e2b1-mapping.cjs": [
+        "PASS T07 compiled planning engine agrees on 2.541 TB with separate 7 TB backup",
+        "PASS confirmed handoff/supplements, compiled tenant engine 5.184/8.232 TB and 3/5 Group, no other tenant/global change"
+      ]
+    }
+  },
+  "browser": {
+    "suites": [
+      {
+        "file": "design-workspace-ui.mjs",
+        "status": "failed",
+        "exitCode": 1,
+        "classification": "browser-launch-aborted"
+      },
+      {
+        "file": "rd-16b-wizard-ui.mjs",
+        "status": "failed",
+        "exitCode": 1,
+        "classification": "browser-launch-aborted"
+      },
+      {
+        "file": "rd-16e-release-ui.mjs",
+        "status": "failed",
+        "exitCode": 1,
+        "classification": "browser-launch-aborted"
+      }
+    ],
+    "completedAssertions": false,
+    "reason": "Chrome 启动阶段 SIGABRT 退出。未进入页面断言。",
+    "scope": "双页及交付用例指定解压后的离线包。向导用例读取项目目录。",
+    "earlierPreview": "本地 HTTP 预览覆盖 1440 和 390 像素，核对 31 至 32 TB 及专业构建、同城双中心保留。发现第五步按钮被隐藏。修复和容量明细修改后尚未完成实际浏览器复验。"
+  },
+  "firstRound": {
+    "file": "observations-after.json",
+    "sha256": "cb632f21f6388107c693e753e2bdb66011368ebbcd37203093ad919f3168deba",
+    "unchanged": [
+      "tenant",
+      "networkDecisions",
+      "fixed",
+      "html",
+      "routing",
+      "missingEvidenceControl",
+      "handoff",
+      "observations"
+    ],
+    "diffOnlyPending": [
+      "crossCheck",
+      "probes",
+      "business"
+    ]
+  },
+  "currentRound": {
+    "file": "observations-dual.json",
+    "sha256": "3f0c31c631c600f999925de210926027ee40b6a80d1bcdc8d9b01db8dc721b79",
+    "initialControls": [
+      "purpose",
+      "scene",
+      "failureScope",
+      "siteInventory"
+    ],
+    "risksReproduced": {
+      "oldExportWhileAwaitingSelection": false,
+      "lostProjectId": false,
+      "previousScopeOnZ": false,
+      "previousSourceAfterChange": false,
+      "staleNumbersInHtml": false,
+      "largeBatchNoPending": false,
+      "allZeroCandidate": false
+    },
+    "handoffChecks": 80,
+    "siteChecks": 64,
+    "deploymentApprovals": 0
+  },
+  "sourceSha256RelativeToProject": {
+    "index.html": "c24dcf35ac2d55f8c2f5d982a4033777775b9125b58368a51f13c9aca54c379a",
+    "wizard.html": "4acf7d3cad1564fae509f8e2b5a7d60a728136ebbe67284442a2ee16b2cd4f3a",
+    "wizard.css": "3f6a002c1f8a8674f658bffbce267c3d16eb17fd72b6334ee02ec166a71ca301",
+    "expert-workspace.css": "4cb81b70ae8b799f10a8fef57d9b71fd20aca2f927e0b7de543ae00b8619f264",
+    "app.js": "757709653a961157c69f910aceaf9e006281e725befa551299823cccb72196ea",
+    "design-workspace.js": "bef0a6756d662cbc321529f8b802f090edcba0f18891a7f0b0514a53701cab4f",
+    "expert-workspace.js": "1f6c473cdd1b7b54408e4d56872798b503eabbc92fa1dccade0bed2e16a1898e",
+    "quick-workspace.js": "148bfba4ce6957775aaa791d8e867ed96aa4aed1b0c3601d2d5adb5514e965fd",
+    "planning-wizard.js": "84b7c35dd63476bb509b81fb410553b63c95a5dba547483930bd9b6e66e4f8a7",
+    "planning-wizard-ui.js": "6f449c2a41ce9f4655497c13e5e9a53077e3f69f9d9371a2c6e8325f8b6f08d0",
+    "business-intake-apply-ui.js": "50c0c154c89b91766722c4bc2b92a78ce405bb64730f7b88857c066432a587b4",
+    "business-intake-mapping-ui.js": "f12cff293dd9c6bd6e405fc3ebba1b42549dc562c6e62d4f843d56580ae415d4",
+    "README-delivery.md": "90342bc8e64330b62f9b93c98034f4b1ad38a36d0b5c9c252eff74e1d83bc8d9",
+    "tools/release-files.txt": "b7e915539f55729e77cbe4b1ef10d902e4dc60fdcb4a24452d2c9435e25e02d8",
+    "tests/design-workspace.cjs": "fad5ebaaca41195925ddaef6f8498927ee6be1ae8b3a6aae0c10ebbb2c39d6b9",
+    "tests/design-workspace-flow.cjs": "b5fbe4553b45601e568cf1f04a40a47cb32ec27ab036a50fed0aa6754917d2a1",
+    "tests/design-workspace-ui.mjs": "5a2688f3a2fe909d831cc52098e0e8cf8fa7e8b3ce92fcd5cb83c548973bb4bf",
+    "tests/planning-review.cjs": "531e4fda233f51d03f74fdf3a52174818449f4671425b3f7f2f7aef854d526c9",
+    "tests/rd-e2b1-mapping.cjs": "1c81ac055d6e2c66b1aeead775b32f2f44f07c693e5ed008eec997df01163070",
+    "tests/regression-inventory.json": "f23cc06252dfd369c6b19aa417b68600594ecf53fe4c0a7eda28027f236fc0eb",
+    "docs/remediation-progress.md": "1eed3071adf02214e64accdf8dffcb5aadaeec865a6e54e9ab94fceebbfbf292",
+    "docs/remediation-backlog.md": "0f96adfcea6c435e2b5e339ffb5de5585809ffbaff944a93d0c36cb79b94e0e7",
+    "docs/independent-review-20261212/verify-dual.py": "c092dfc39e1104e9cdc32e6153033617ac0f2f5adcef513964aa98632af3b5af",
+    "docs/independent-review-20261212/修改位置与续接.md": "b7e2168d2e60dd203d51825a2443662c5e6733bb9e4403db9cb3b94fbb277eda",
+    "docs/independent-review-20261212/双页设计与续接.md": "f85fec074a2d48f2858ab6a3fe9b56f2c481a85b16162e28b05afbb994836db3",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/observations-dual.json": "3f0c31c631c600f999925de210926027ee40b6a80d1bcdc8d9b01db8dc721b79"
+  },
+  "canDeploy": false
+}

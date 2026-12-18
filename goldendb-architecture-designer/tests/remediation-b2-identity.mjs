@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = process.env.REMEDIATION_TEST_OUTPUT || path.join(path.dirname(project), 'outputs/goldendb-remediation-20260906/b2c/evidence/identity');
 fs.mkdirSync(out, { recursive: true });
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
+const { chromium } = await import(process.env.PLAYWRIGHT_ENTRY || process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
 const errors = [], results = [];
@@ -13,7 +13,7 @@ const save = (name, value) => fs.writeFileSync(path.join(out, name), JSON.string
 const record = (id, value) => results.push({ id, ...value });
 try {
   for (const module of ['business', 'reverse']) {
-    await page.goto('file://' + path.join(project, 'index.html'));
+    await page.goto('file://' + path.join(project, 'index.html')+'?view=expert');
     await page.evaluate(module => {
       $('designModule').value = module;
       $('environmentType').value = 'production';

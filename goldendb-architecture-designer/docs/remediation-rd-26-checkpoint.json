@@ -1,0 +1,17 @@
+{
+  "batch": "RD-26",
+  "scope": "包外工单空白模板与真实 Chrome 基线/回退复核；RD25 失败项追踪",
+  "verification": {
+    "rd25RequiredRegressionPassed": 137,
+    "rd25RequiredRegressionIncomplete": 9,
+    "targetedSuitesPassed": 3,
+    "newRealChromeGroupsPassed": 6,
+    "archiveSha256": "70d17733fb8667693425ce7f35e23d56cbf33f1be28fe96829e4679d9be0bf4e",
+    "runtimeFilesVerifiedAfterExtraction": 160,
+    "desktopExcel": "pending",
+    "productionApproved": false,
+    "rd25FailedSuitesRecoveredOnFocusedRerun": 5,
+    "rd25OrchestratedFollowup": "Three historical fixture suites still need originals; cn-recovery suite is being rerun independently."
+  },
+  "published": false
+}

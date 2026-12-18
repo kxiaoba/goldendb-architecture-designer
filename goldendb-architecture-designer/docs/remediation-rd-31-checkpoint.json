@@ -1,0 +1,24 @@
+{
+  "batch": "RD-31",
+  "previous": "RD-30",
+  "date": "2026-12-04",
+  "runtimeFiles": 160,
+  "sha256": "fe2705b51dc3317c05cdf62cf405baa330671dad2b752fbe8fbe8e82e4282c7d",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 4,
+  "browserChecks": 44,
+  "historicalPairChecks": 3,
+  "sameLedgerConflict": {
+    "scenarios": 42,
+    "matched": 41,
+    "conflicts": 1,
+    "status": "阻断"
+  },
+  "productionApproved": false,
+  "next": [
+    "同一冻结快照的现场资产来源、故障宿主和演练原始日志",
+    "恢复目标的实际资产、配置、复制与交易对账",
+    "桌面 Excel 原生另存与回读",
+    "完整 V7 分布式目标构建支持矩阵和试点证据"
+  ]
+}

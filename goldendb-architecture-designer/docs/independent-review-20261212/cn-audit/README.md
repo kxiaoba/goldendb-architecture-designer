@@ -1,0 +1,30 @@
+# 第十八轮 CN 失效核对
+
+2026-12-18 已把 R18B 的双表核对、三张失效审计表和单元测试放入项目。运行时依赖 Python 3.10+ 和 openpyxl 3.1。核对程序只读输入文件，不覆盖旧结果。
+
+从本目录执行以下命令。
+
+    python3 -m unittest discover -s tests -v
+    python3 cn_host_review.py 完整.xlsx 精简.xlsx 核对结果.xlsx --policy shared --browser shared.json
+
+独占用 isolated。没有网页 JSON 时省略 --browser 和文件名。仅按清单复算时可省略全部选项。--audit、--policy、--browser 任一选项会开启联机 TPS 和 QPS 双指标严格核对。含排除项、跑批或不明确的实例身份时须另行核对。结果不证明现场容量、切换或生产放行。
+
+## 重跑四租户用例
+
+从项目根目录执行。需要 Node 22、jsdom 和上述 Python 环境。若 jsdom 位于其他目录，可将环境变量 JSDOM_PATH 设为已安装模块的绝对路径。历史样例只使用第十七轮归档及仓库自带测试数据。每次使用新目录，避免覆盖原件。
+
+    audit=docs/independent-review-20261212/cn-audit
+    work=$(mktemp -d)
+    python3 "$audit/prepare-history.py" "$work/history"
+    node "$audit/run-dom.cjs" . "$work/exports" "$work/history"
+    python3 "$audit/check-exports.py" "$work/exports"
+
+第二条测试命令中的点可换成已解压的离线包根目录。省略最后的历史样例目录时只核对分页、调节和两种导出。模拟页面读取应用生成的工作簿字节，未测量排版或系统下载。历史包用例用改名的完整原件、精简原件及修改了风险水位表 B3 的副本作对照。合成数据只检验识别逻辑。
+
+## 实际浏览器
+
+在可启动 Chrome 的环境用 Playwright 运行 tests/rd-12a-delivery-sites-ui.mjs，将 REMEDIATION_TEST_OUTPUT 指向新目录。通过后，分别将 390、875、1440 传给下面命令。每次都对照独占和共享两组工作簿，要求页面宽度记录有效且没有横向溢出。
+
+    python3 "$audit/check-exports.py" "$REMEDIATION_TEST_OUTPUT" --width 390
+
+此处的 44 条不足和 96 条指标仅适用于上述同城双中心、每中心四租户 6、6、5、7 个 CN 的测试样例。其他项目请使用 cn_host_review.py。

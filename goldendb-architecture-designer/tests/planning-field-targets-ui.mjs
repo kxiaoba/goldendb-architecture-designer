@@ -1,4 +1,4 @@
-import fs from'node:fs';import path from'node:path';import crypto from'node:crypto';import{chromium}from'/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+import fs from'node:fs';import path from'node:path';import crypto from'node:crypto';const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const out=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[];page.on('pageerror',e=>errors.push(e.message));const ck=(name,pass)=>results.push({name,pass:!!pass}),f=(key,index=0)=>page.locator(`.tenant-input[data-mode="business"][data-index="${index}"][data-key="${key}"]`);
 try{
  await page.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');

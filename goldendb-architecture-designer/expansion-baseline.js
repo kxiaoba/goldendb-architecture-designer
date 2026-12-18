@@ -1,6 +1,24 @@
 /* Read-only baseline contract v1. No deployment, planning-state import or production certification. */
 (function(root){'use strict';
 const TYPES=['CN','OPS_CN','DN','GTM','MGMT'],DIMS=['cpuCores','memoryGb','dataTb'];
+const hasBudget=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&DIMS.every(k=>typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>=0);
+function hostProblems(h,list,policy){
+ const types=new Set(list.map(x=>x.component)),issues=[];
+ const add=(code,message,dimension)=>issues.push({code,message,dimension});
+ if(list.length>policy.maxComponents||Number.isSafeInteger(h.maxComponents)&&list.length>h.maxComponents)add('density','单机组件超限');
+ if(policy.managementDedicated&&types.has('MGMT')&&list.length!==1||policy.opsCnDedicated&&types.has('OPS_CN')&&list.length!==1||policy.dnDedicated&&types.has('DN')&&types.size>1)add('isolation','专用组件隔离不符');
+ if(!policy.allowCnGtmColocation&&types.has('CN')&&types.has('GTM'))add('cn-gtm-mix','CN/GTM禁止混布');
+ for(const [type,allowed]of [['CN',policy.allowCrossTenantCn],['DN',policy.allowCrossTenantDn]])if(!allowed&&new Set(list.filter(x=>x.component===type).map(x=>x.tenantId)).size>1)add('tenant-isolation','跨租户混布不允许');
+ if(hasBudget(h.usableResources)&&list.every(x=>hasBudget(x.resourceDemand))){
+  for(const k of DIMS){
+   let sum=0,compensation=0;
+   for(const x of list){const y=x.resourceDemand[k]-compensation,t=sum+y;compensation=(t-sum)-y;sum=t;}
+   const limit=h.usableResources[k],tolerance=8*Number.EPSILON*Math.max(Math.abs(sum),Math.abs(limit));
+   if(!Number.isFinite(sum)||sum>limit&&sum-limit>tolerance)add('capacity-exceeded','同机联合预算超限',k);
+  }
+ }
+ return issues;
+}
 function validateInternal(input,allowedUnplaced=null){
  const errors=[],unknowns=[],errorCodes=new Set(),unknownScopes=new Set();let errorCount=0,unknownCount=0,complete=false;const pending=new Set();const error=(code,path,message)=>{errorCodes.add(code);errorCount++;if(errors.length<300)errors.push({code,path,message});};
  const unknown=(scope,path,message)=>{unknownScopes.add(scope);unknownCount++;if(unknowns.length<300)unknowns.push({scope,path,message});};
@@ -21,10 +39,10 @@ function validateInternal(input,allowedUnplaced=null){
  const reference=(map,key,path)=>{if(!map.has(key))error('reference',path,'引用对象不存在：'+String(key));};
  const budget=(x,path)=>{if(x===null){unknown('capacity',path,'资源预算/实例需求未知');return null;}if(!object(x)||DIMS.some(k=>typeof x[k]!=='number'||!Number.isFinite(x[k])||x[k]<0)){error('resource',path,'资源须为null或有限非负cpuCores/memoryGb/dataTb');return null;}return x;};
  const allowedPools=(list,path)=>{if(list===null){unknown('structure',path,'允许资源池约束未知');return;}if(!Array.isArray(list)||!list.length||new Set(list).size!==list.length){error('pool-policy',path,'允许资源池须为非空且不重复的ID数组或null');return;}for(const pid of list)reference(pools,pid,path);};
- const hostBudget=new Map(),hostRows=new Map(),groupRows=new Map(),tenantCn=new Map();
+ const hostRows=new Map(),groupRows=new Map(),tenantCn=new Map();
  for(const [hid,h]of hosts){reference(sites,h.siteId,'hosts.'+hid+'.siteId');if(!id(h.poolId))error('pool','hosts.'+hid+'.poolId','必须提供资源池稳定ID');else reference(pools,h.poolId,'hosts.'+hid+'.poolId');
   if(h.maxComponents===null)unknown('structure','hosts.'+hid+'.maxComponents','单机组件上限未知');else if(!Number.isSafeInteger(h.maxComponents)||h.maxComponents<1||h.maxComponents>64)error('density','hosts.'+hid+'.maxComponents','单机组件上限须为1..64或null');
-  hostBudget.set(hid,budget(h.usableResources,'hosts.'+hid+'.usableResources'));hostRows.set(hid,[]);
+  budget(h.usableResources,'hosts.'+hid+'.usableResources');hostRows.set(hid,[]);
  }
  for(const [tid,t]of tenants){allowedPools(t.allowedCnPoolIds,'tenants.'+tid+'.allowedCnPoolIds');if(typeof t.name!=='string'||!t.name.trim()||t.name.length>120||/[\u0000-\u001f]/u.test(t.name))error('name','tenants.'+tid,'租户名称非法');
   if(!integer(t.cnCount))error('count','tenants.'+tid+'.cnCount','CN数量必须为非负整数');
@@ -58,14 +76,10 @@ function validateInternal(input,allowedUnplaced=null){
  for(const [gid,list]of groupRows){const g=groups.get(gid);if(Number.isSafeInteger(g.replicaCount)&&list.length!==g.replicaCount)error('replica-count','groups.'+gid,'实际副本数不等于目标');if(new Set(list.filter(x=>!pending.has(x.id)).map(x=>x.hostId)).size!==list.filter(x=>!pending.has(x.id)).length)error('replica-affinity','groups.'+gid,'同组副本同机');const primary=list.filter(x=>x.role==='primary');if(primary.length!==1)error('primary-count','groups.'+gid,'每组必须恰有一个主');else if(!pending.has(primary[0].id)&&g.primarySiteId!==null&&hosts.get(primary[0].hostId)?.siteId!==g.primarySiteId)error('primary-site','groups.'+gid,'主不在目标站点');
   if(object(g.requiredBySite))for(const sid of sites.keys())if(integer(g.requiredBySite[sid])&&(list.filter(x=>hosts.get(x.hostId)?.siteId===sid).length>g.requiredBySite[sid]||!list.some(x=>pending.has(x.id))&&list.filter(x=>hosts.get(x.hostId)?.siteId===sid).length!==g.requiredBySite[sid]))error('replica-site','groups.'+gid+'.'+sid,'站点副本数不等于目标');
  }
- for(const [hid,list]of hostRows){const h=hosts.get(hid),types=new Set(list.map(x=>x.component));if(list.length>policy.maxComponents||Number.isSafeInteger(h.maxComponents)&&list.length>h.maxComponents)error('density','hosts.'+hid,'单机组件超限');
-  if(policy.managementDedicated&&types.has('MGMT')&&list.length!==1||policy.opsCnDedicated&&types.has('OPS_CN')&&list.length!==1||policy.dnDedicated&&types.has('DN')&&types.size>1)error('isolation','hosts.'+hid,'专用组件隔离不符');
-  if(!policy.allowCnGtmColocation&&types.has('CN')&&types.has('GTM'))error('cn-gtm-mix','hosts.'+hid,'CN/GTM禁止混布');
-  for(const [type,allowed]of [['CN',policy.allowCrossTenantCn],['DN',policy.allowCrossTenantDn]])if(!allowed&&new Set(list.filter(x=>x.component===type).map(x=>x.tenantId)).size>1)error('tenant-isolation','hosts.'+hid,'跨租户混布不允许');
-  const capacity=hostBudget.get(hid);if(capacity&&list.every(x=>object(x.resourceDemand)&&DIMS.every(k=>typeof x.resourceDemand[k]==='number'&&Number.isFinite(x.resourceDemand[k])&&x.resourceDemand[k]>=0))){for(const k of DIMS){let sum=0,compensation=0;for(const x of list){const y=x.resourceDemand[k]-compensation,t=sum+y;compensation=(t-sum)-y;sum=t;}const tolerance=8*Number.EPSILON*Math.max(Math.abs(sum),Math.abs(capacity[k]));if(!Number.isFinite(sum)||sum>capacity[k]&&sum-capacity[k]>tolerance)error('capacity-exceeded','hosts.'+hid+'.'+k,'同机联合预算超限');}}
- }
+ for(const [hid,list]of hostRows)for(const v of hostProblems(hosts.get(hid),list,policy))
+  error(v.code,'hosts.'+hid+(v.dimension?'.'+v.dimension:''),v.message);
  unknown('evidence','network','真实IP/VLAN、链路连通、带宽/时延、机柜故障域与安全策略未验证');
  complete=true;return finish({sites:sites.size,pools:pools.size,hosts:hosts.size,tenants:tenants.size,groups:groups.size,instances:maps.instances.size,components:Object.fromEntries(TYPES.map(t=>[t,[...maps.instances.values()].filter(x=>x.component===t).length]))});
 }
-root.GoldenDBBaseline={validate:input=>validateInternal(input),validateTarget:(input,newInstanceIds)=>validateInternal(input,new Set(Array.isArray(newInstanceIds)?newInstanceIds:[]))};
+root.GoldenDBBaseline={validate:input=>validateInternal(input),validateTarget:(input,newInstanceIds)=>validateInternal(input,new Set(Array.isArray(newInstanceIds)?newInstanceIds:[])),hostProblems,hasBudget};
 })(globalThis);

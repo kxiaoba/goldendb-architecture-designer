@@ -1,0 +1,17 @@
+{
+  "batch": "RD-41",
+  "previous": "RD-40",
+  "date": "2026-12-06",
+  "runtimeSha256": "a7aac1dc815d2aeb674e85154eb5af1252af7e5d825710ecb9f0c03a8d673d67",
+  "runtimeFiles": 160,
+  "coreSuitesPassed": 94,
+  "browserSuitesPassed": 4,
+  "syntheticReplayCases": 4,
+  "customerBuildsVerified": 0,
+  "canDeploy": false,
+  "next": [
+    "取得实际 V7 发行清单与同构建、同拓扑支持记录，核对 RD-40 矩阵",
+    "将同构建试点 PoC 原文件与独立校验清单按新索引复核，归档原件及签审",
+    "RD-38 业务流水和补偿现场签审；RD-39 已激活 Excel 原生另存回读"
+  ]
+}

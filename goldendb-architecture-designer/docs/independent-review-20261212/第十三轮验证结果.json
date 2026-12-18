@@ -1,0 +1,941 @@
+{
+  "date": "2026-12-16",
+  "summary": {
+    "core": "101/101",
+    "unpackedFocused": "13/13",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "customSiteDecisions": 96,
+    "remoteCityDecisions": 128,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "newCoreCases": 3,
+    "planningReviewCases": 46,
+    "browserSpotChecks": [
+      390,
+      1440
+    ],
+    "checksPerWidth": 26,
+    "downloadedFilesReadBack": 4,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 3,
+    "cancelReloadBothWidthsVerified": false,
+    "humanTimingTested": false
+  },
+  "offline": {
+    "sha256": "d3256b4ea11c7153649c3436a1882d27fcd3eda581643626dd0a185f175ccd53",
+    "runtimeFiles": 165,
+    "identicalBuilds": true,
+    "matchesSuppliedPackage": true,
+    "verifiedUnpackedFiles": 165,
+    "unpackedSuites": [
+      "design-workspace.cjs",
+      "design-workspace-flow.cjs",
+      "planning-review.cjs",
+      "rd-16b-wizard.cjs",
+      "rd-e2b1-mapping.cjs",
+      "rd-b2-builds.cjs",
+      "rd-b3-physical-calibration.cjs",
+      "tenant-sizing-review.cjs",
+      "cn-host-loss.cjs",
+      "dn-reserve-review.cjs",
+      "frozen-alignment.cjs",
+      "rd-21-frozen-delivery.cjs",
+      "rd-27-workbook-compare.cjs"
+    ],
+    "recheckMatches": true,
+    "reserveReplay": {
+      "scripts": 51,
+      "counts": [
+        [
+          34,
+          false,
+          null
+        ],
+        [
+          36,
+          true,
+          "阻断"
+        ],
+        [
+          38,
+          true,
+          "待补证，不能放行"
+        ]
+      ],
+      "browser": false,
+      "qualified": {
+        "gaps": 0,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "invalid": {
+        "gaps": 4,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "reset": true
+    },
+    "initialInputs": 4,
+    "handoffs": 80,
+    "siteChecks": 64,
+    "customSiteChecks": 96,
+    "cityChecks": 128,
+    "reproducedRisks": 0,
+    "browserTestedByThisScript": false,
+    "canDeploy": false
+  },
+  "core": [
+    {
+      "file": "capacity-profiles.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 110,
+      "passedChecks": 110
+    },
+    {
+      "file": "cn-bottleneck-review.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 28,
+      "passedChecks": 28
+    },
+    {
+      "file": "cn-controlled-comparison.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 39,
+      "passedChecks": 39
+    },
+    {
+      "file": "cn-execution-envelope.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 103,
+      "passedChecks": 103
+    },
+    {
+      "file": "cn-failover-routing.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.44,
+      "checks": 242,
+      "passedChecks": 242
+    },
+    {
+      "file": "cn-field-collection.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 36,
+      "passedChecks": 36
+    },
+    {
+      "file": "cn-host-loss.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13
+    },
+    {
+      "file": "cn-joint-services.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 115,
+      "passedChecks": 115
+    },
+    {
+      "file": "cn-lifecycle-audit.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 91,
+      "passedChecks": 91
+    },
+    {
+      "file": "cn-measured-candidates.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 42,
+      "passedChecks": 42
+    },
+    {
+      "file": "cn-measurement-environment.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 72,
+      "passedChecks": 72
+    },
+    {
+      "file": "cn-network-mapping.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 29,
+      "passedChecks": 29
+    },
+    {
+      "file": "cn-network-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.56,
+      "checks": 62,
+      "passedChecks": 62
+    },
+    {
+      "file": "cn-recovery-audit.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 140,
+      "passedChecks": 140
+    },
+    {
+      "file": "cn-recovery-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 98,
+      "passedChecks": 98
+    },
+    {
+      "file": "cn-replica-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.4,
+      "checks": 57,
+      "passedChecks": 57
+    },
+    {
+      "file": "cn-replication-backlog.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 33,
+      "passedChecks": 33
+    },
+    {
+      "file": "cn-resource-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.34,
+      "checks": 71,
+      "passedChecks": 71
+    },
+    {
+      "file": "cn-shared-link-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 37,
+      "passedChecks": 37
+    },
+    {
+      "file": "cn-shared-queue-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 36,
+      "passedChecks": 36
+    },
+    {
+      "file": "cn-short-peak-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 34,
+      "passedChecks": 34
+    },
+    {
+      "file": "cn-storage-mapping.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 27,
+      "passedChecks": 27
+    },
+    {
+      "file": "cn-storage-observations.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 29,
+      "passedChecks": 29
+    },
+    {
+      "file": "component-network.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 1081,
+      "passedChecks": 1081
+    },
+    {
+      "file": "current-candidate-review.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 17,
+      "passedChecks": 17
+    },
+    {
+      "file": "design-workspace-flow.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08
+    },
+    {
+      "file": "design-workspace.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07
+    },
+    {
+      "file": "dn-capacity-matching.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 76,
+      "passedChecks": 76
+    },
+    {
+      "file": "dn-local-workload.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 81,
+      "passedChecks": 81
+    },
+    {
+      "file": "dn-reserve-review.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23
+    },
+    {
+      "file": "dual-stack-capacity.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 591,
+      "passedChecks": 591
+    },
+    {
+      "file": "fixed-constraints.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24
+    },
+    {
+      "file": "frozen-alignment.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.88
+    },
+    {
+      "file": "infrastructure-contract.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 323,
+      "passedChecks": 323
+    },
+    {
+      "file": "joint-structural-planner.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 885,
+      "passedChecks": 885
+    },
+    {
+      "file": "leader-balance.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.29,
+      "checks": 355,
+      "passedChecks": 355
+    },
+    {
+      "file": "network-fabric.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 110,
+      "passedChecks": 110
+    },
+    {
+      "file": "network-forwarding.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 283,
+      "passedChecks": 283
+    },
+    {
+      "file": "network-identities.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 49,
+      "passedChecks": 49
+    },
+    {
+      "file": "network-mtu.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 256,
+      "passedChecks": 256
+    },
+    {
+      "file": "network-physical.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 156,
+      "passedChecks": 156
+    },
+    {
+      "file": "network-routing.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23,
+      "checks": 686,
+      "passedChecks": 686
+    },
+    {
+      "file": "network-selection.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 58,
+      "passedChecks": 58
+    },
+    {
+      "file": "network-shared-risk.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 71,
+      "passedChecks": 71
+    },
+    {
+      "file": "planned-host-bom.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 19,
+      "passedChecks": 19
+    },
+    {
+      "file": "planning-contract.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 46,
+      "passedChecks": 46
+    },
+    {
+      "file": "planning-guidance.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 167,
+      "passedChecks": 167
+    },
+    {
+      "file": "planning-result-view.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 12,
+      "passedChecks": 12
+    },
+    {
+      "file": "planning-review.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23
+    },
+    {
+      "file": "production-contract.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 86,
+      "passedChecks": 86
+    },
+    {
+      "file": "rd-14c-industry-arithmetic.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04
+    },
+    {
+      "file": "rd-14f-scenario-constraints.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.4,
+      "checks": 19,
+      "passedChecks": 19
+    },
+    {
+      "file": "rd-14g-expansion-evidence.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.45,
+      "checks": 12,
+      "passedChecks": 12
+    },
+    {
+      "file": "rd-14h-incremental-placement.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 15,
+      "passedChecks": 15
+    },
+    {
+      "file": "rd-14i-incremental-delivery.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.28,
+      "checks": 11,
+      "passedChecks": 11
+    },
+    {
+      "file": "rd-14j-expansion-change-evidence.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 13,
+      "passedChecks": 13
+    },
+    {
+      "file": "rd-14k-expansion-handoff.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 6,
+      "passedChecks": 6
+    },
+    {
+      "file": "rd-14l-field-checklist.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 5,
+      "passedChecks": 5
+    },
+    {
+      "file": "rd-15b1-lite-v7.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08
+    },
+    {
+      "file": "rd-16b-wizard.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07
+    },
+    {
+      "file": "rd-18-implementation-review.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07
+    },
+    {
+      "file": "rd-20-pilot-recovery.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12
+    },
+    {
+      "file": "rd-21-frozen-delivery.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18
+    },
+    {
+      "file": "rd-22-storage-specialty.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07
+    },
+    {
+      "file": "rd-23-htap-capacity.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 9,
+      "passedChecks": 9
+    },
+    {
+      "file": "rd-24-htap-telemetry.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.34,
+      "checks": 10,
+      "passedChecks": 10
+    },
+    {
+      "file": "rd-27-workbook-compare.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23
+    },
+    {
+      "file": "rd-b2-builds.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04
+    },
+    {
+      "file": "rd-b3-physical-calibration.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08
+    },
+    {
+      "file": "rd-b4-shard-candidate.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04
+    },
+    {
+      "file": "rd-b5-tenant-isolation.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04
+    },
+    {
+      "file": "rd-b6-deployment-matrix.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07
+    },
+    {
+      "file": "rd-c1-gtm-window.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07
+    },
+    {
+      "file": "rd-c2-gtm-capacity.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 46,
+      "passedChecks": 46
+    },
+    {
+      "file": "rd-c3-gtm-fault-window.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 56,
+      "passedChecks": 56
+    },
+    {
+      "file": "rd-c4-gtm-fault-capacity.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.39,
+      "checks": 61,
+      "passedChecks": 61
+    },
+    {
+      "file": "rd-c5-joint-recovery.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.3,
+      "checks": 34,
+      "passedChecks": 34
+    },
+    {
+      "file": "rd-c5-transaction-ledger.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.3,
+      "checks": 45,
+      "passedChecks": 45
+    },
+    {
+      "file": "rd-d1-fault-domains.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 38,
+      "passedChecks": 38
+    },
+    {
+      "file": "rd-d2-component-membership.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 54,
+      "passedChecks": 54
+    },
+    {
+      "file": "rd-d3-shared-fault-scopes.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.28,
+      "checks": 49,
+      "passedChecks": 49
+    },
+    {
+      "file": "rd-d4a-power-conditions.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.34,
+      "checks": 49,
+      "passedChecks": 49
+    },
+    {
+      "file": "rd-d4b-network-failure.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.4,
+      "checks": 42,
+      "passedChecks": 42
+    },
+    {
+      "file": "rd-d4c-routing-snapshots.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.6,
+      "checks": 38,
+      "passedChecks": 38
+    },
+    {
+      "file": "rd-d5a-control-resource-bom.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 39,
+      "passedChecks": 39
+    },
+    {
+      "file": "rd-d5b-control-storage-bom.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.29,
+      "checks": 38,
+      "passedChecks": 38
+    },
+    {
+      "file": "rd-d6a-drsp-boundary.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23,
+      "checks": 39,
+      "passedChecks": 39
+    },
+    {
+      "file": "rd-d6b-replication-scope.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.29,
+      "checks": 62,
+      "passedChecks": 62
+    },
+    {
+      "file": "rd-d6c-evidence-linkage.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.49,
+      "checks": 74,
+      "passedChecks": 74
+    },
+    {
+      "file": "rd-d6d1-evidence-files.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 1.78,
+      "checks": 36,
+      "passedChecks": 36
+    },
+    {
+      "file": "rd-d6d2a-content.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.61,
+      "checks": 49,
+      "passedChecks": 49
+    },
+    {
+      "file": "rd-e2a-intake.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 38,
+      "passedChecks": 38
+    },
+    {
+      "file": "rd-e2b1-mapping.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 41,
+      "passedChecks": 41
+    },
+    {
+      "file": "rd-e2b2-trial.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 21,
+      "passedChecks": 21
+    },
+    {
+      "file": "rd-e2c1-apply.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 18,
+      "passedChecks": 18
+    },
+    {
+      "file": "remediation-r18b1-baseline.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 189,
+      "passedChecks": 189
+    },
+    {
+      "file": "remediation-r18b2a-locks.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 117,
+      "passedChecks": 117
+    },
+    {
+      "file": "service-listeners.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 373,
+      "passedChecks": 373
+    },
+    {
+      "file": "tenant-input-view.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 25,
+      "passedChecks": 25
+    },
+    {
+      "file": "tenant-sizing-review.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08
+    },
+    {
+      "file": "version-capabilities.cjs",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 75,
+      "passedChecks": 75
+    }
+  ],
+  "browser": [
+    {
+      "file": "design-workspace-ui.mjs",
+      "exitCode": 1,
+      "status": "failed",
+      "durationSeconds": 0.29,
+      "classification": "browser-launch-aborted"
+    },
+    {
+      "file": "rd-16b-wizard-ui.mjs",
+      "exitCode": 1,
+      "status": "failed",
+      "durationSeconds": 0.29,
+      "classification": "browser-launch-aborted"
+    },
+    {
+      "file": "rd-16e-release-ui.mjs",
+      "exitCode": 1,
+      "status": "failed",
+      "durationSeconds": 0.29,
+      "classification": "browser-launch-aborted"
+    }
+  ],
+  "browserDownloads": [
+    {
+      "type": "draft",
+      "sha256": "7aaefee8c9a53c78bfa560aef018150df28f7f84c4bfe358f08822239e4ae541",
+      "revision": 36,
+      "roundTrip": true
+    },
+    {
+      "type": "project",
+      "sha256": "5efcbfdde3e3549dff83e8e3e2be8cec9eb86cfd1c3a1dfcfd22574c310a7f61",
+      "revision": 36,
+      "roundTrip": true
+    },
+    {
+      "type": "draft",
+      "sha256": "30a6f5a026f062117e49be77ae3f09ffdda89c2b3f125a4dc182da7e077276cc",
+      "revision": 20,
+      "roundTrip": true
+    },
+    {
+      "type": "project",
+      "sha256": "6f8057638c5d751f961abf7f93c0e67e061d01e2a817d88f257252ee118b3ed3",
+      "revision": 20,
+      "roundTrip": true
+    }
+  ],
+  "observationChanges": [
+    "scriptSha256",
+    "sha256",
+    "inputInventory",
+    "cityDecisions"
+  ],
+  "scope": "本机 Chrome 访问解压包，合成数据。独立启动的三套自动化未进入页面，未做生产演练。",
+  "sourceSha256": {
+    "README-delivery.md": "436b08638757e9d6c704d4e67fcdda5dcda291e1b80735f1a684031da5f2a472",
+    "app.js": "7e6ab7d1e4878d1962d818e9bb7c56389732950ffa7035cede9e1373985a61cb",
+    "business-intake-mapping-ui.js": "b10873a1336091291ec088b0c0025afe79a9b175f46867b8e24eac98e351eaf4",
+    "business-intake-mapping.js": "4a61d0b048bda92b93d7622aad3dc7ed68a3066a15030c5b958c092ef505c21f",
+    "design-workspace.js": "9183211ed1fd1520fad6831b577e92276d23fb4a29c1fe421c83941e7cb6b867",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/recheck.cjs": "5581804bf3cc6f44f3e330cfa094c92978b51bd47e41889a63ca91663cd3aaeb",
+    "docs/independent-review-20261212/verify-dual.py": "732953bb7f74baeb277884273261dbdd5fac49f5bfda3589a0bb81c25b8f38c2",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "expert-workspace.js": "d2280022a12cee8b423fb5e5a10fe05376df68ad747f998949787d4b7b9fa9f9",
+    "planning-wizard-ui.js": "b90dcf727b275738fc6474af5cb3fbe96df31befa55c2be5c48f08013954977b",
+    "planning-wizard.js": "acc4c85fcd347d8b12901d835c1d1a50c4d21214467977694555cb548f46438e",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "strict-json-source.js": "5d6ab23c05ced5e55f88eee9bc27ff3ac9fb78dfcacd4ed5a0eb12c7fb3d4b05",
+    "tests/design-workspace-flow.cjs": "fe352d9d0b26a01d3e80df9ebd4abbed9905ee0a7cf6326d11ce680435ba0d34",
+    "tests/design-workspace-ui.mjs": "577b79d2a8f9bdfe29f2f0e8a33ee73172debc055b93c4d64cc360960dfc1982",
+    "tests/planning-review.cjs": "a0c90d3825bb531331198d55c08f7a6e90aa3cbfca9730318b19cb2e6154370a",
+    "tests/rd-16b-wizard-ui.mjs": "8e36351d0f5be69a77a9fbc9206dff6a6ee286ad53a7a6fe3d7c9f24a47621e6",
+    "tests/rd-16e-release-ui.mjs": "2d2ee85b0badd4a00ddb4027a7f3c627c4fe7b277109cc83c1850e7ed56c8eb0",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "wizard.css": "2c53ddc3a196caa41c68abd8a7ff2003932d83b440f708acb02da039f38bac9d",
+    "wizard.html": "6e8ac2b50d4a71e828ff410717b034a414841759e6ed996eb1f1c8518dc2b9b1"
+  },
+  "observations": "observations-round13.json",
+  "observationsSha256": "dfe41a2a5afc5515d40b7d1b260db33c9a66d67322d35c2486f4d31cd1fb1cd3",
+  "canDeploy": false
+}

@@ -1,0 +1,289 @@
+{
+  "date": "2026-12-16",
+  "timezone": "Asia/Shanghai",
+  "status": "第十三轮完成自定义站点的异地城市数和 DRSP 双集群确认，新增四中心、五中心专项比较和过期选择清理。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第十三轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第十三轮验证结果.json",
+  "resultsSha256": "510a9b35b0b984733c2069d2427d8c13413617f8f353025d915406d0e38458b0",
+  "archive": "GoldenDB-双页组网设计-第十三轮-20261216.zip",
+  "archiveSha256": "d3256b4ea11c7153649c3436a1882d27fcd3eda581643626dd0a185f175ccd53",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "101/101",
+    "unpackedFocused": "13/13",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "customSiteDecisions": 96,
+    "remoteCityDecisions": 128,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "newCoreCases": 3,
+    "planningReviewCases": 46,
+    "browserSpotChecks": [
+      390,
+      1440
+    ],
+    "checksPerWidth": 26,
+    "downloadedFilesReadBack": 4,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 3,
+    "cancelReloadBothWidthsVerified": false,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过",
+    "T13 同版逐实例落位、历史只读与派生工作簿核对，核心和解压包通过",
+    "T14 定位与返回、下载回读和重试、未确认保存时的刷新保护通过核心及解压包回归",
+    "T14 文件与文本导入、修订冲突确认、取消替换后保留输入和重试链接通过核心及解压包回归",
+    "T14 未载入文本独立保护、延迟读取失效、原生选择文件、离线取消刷新、从下载草稿重读",
+    "第十一轮完成八类业务场景搜索，桌面和窄屏分别通过选择与取消检查。",
+    "第十二轮完成 T05 自定义站点基础盘点，现有与拟新增机房分开判断，保留城市失效与零丢失限制。",
+    "第十三轮完成自定义站点的异地城市数和 DRSP 双集群确认，新增四中心、五中心专项比较和过期选择清理。"
+  ],
+  "next": "下一轮继续 T05/T09，核对专项组网在快速页、专业页和业务映射报告中的标识。保留需求试算，明确区分字段匹配、组网适配和现场验收。",
+  "resume": [
+    {
+      "file": "planning-wizard.js",
+      "anchor": "const special=",
+      "line": 228,
+      "scope": "下一轮继续 T05/T09，核对专项组网在快速页、专业页和业务映射报告中的标识。保留需求试算，明确区分字段匹配、组网适配和现场验收。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "expert-workspace.js",
+      "anchor": "function modeAllowed(",
+      "line": 51,
+      "scope": "复核显式选择专项备选时的摘要与对齐按钮。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "business-intake-mapping.js",
+      "anchor": "const {network,data}=project.result",
+      "line": 55,
+      "scope": "验证三地五中心同名模式下的需求映射和评审提示。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/planning-review.cjs",
+      "anchor": "T01/T03/T05 expert rejects",
+      "line": 400,
+      "scope": "覆盖预设及自定义，故障范围为机房和城市，验证普通方案不回退。",
+      "task": "T05/T09"
+    },
+    {
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "在可启动独立 Chrome 的环境复跑 11 套自动化，复验指定双宽度的原生取消刷新。",
+      "task": "T14"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T14 |",
+      "line": 121,
+      "scope": "五名首次使用者独立计时，至少四人应在两分钟内判断候选和缺口。",
+      "task": "T14"
+    },
+    {
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9131,
+      "scope": "使用可保存的桌面 Excel 另存并重开两份工作簿。",
+      "task": "T13"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T15 |",
+      "line": 122,
+      "scope": "隔离环境复核实装偏差。",
+      "task": "T15"
+    },
+    {
+      "file": "docs/independent-review-20261212/测试记录与验收用例.md",
+      "anchor": "| T16 |",
+      "line": 123,
+      "scope": "在获批环境中验证切换、回切和回退。",
+      "task": "T16"
+    }
+  ],
+  "pending": [
+    "T14 复跑 11 套浏览器自动化，指定两种宽度分别取消刷新，完成五人独立计时",
+    "T13 桌面 Excel 原生另存和重读（已验证打开）",
+    "T15、T16 隔离复建、切换回退与审批原件",
+    "T05/T09 专项组网提示与业务映射核对，历史浏览器阻塞范围见第十二轮记录。"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round12.json",
+  "changes": [
+    {
+      "file": "planning-wizard.js",
+      "anchor": "function siteQuestions(",
+      "line": 18,
+      "scope": "按现有异地机房数、城市数和生产城市机房数确定追问条件。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard.js",
+      "anchor": "const questions=siteQuestions(data)",
+      "line": 88,
+      "scope": "拒绝城市多于机房、错位确认和非法选项。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard.js",
+      "anchor": "else if(cities&&remoteCityCount===null)",
+      "line": 199,
+      "scope": "城市数和集群关系未知时单独核对，排除普通异步满足零丢失。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard.js",
+      "anchor": "else if(pair&&drspPair==='yes')",
+      "line": 203,
+      "scope": "确认后按两地四中心专项比较。生产城两站、异地三站分布于两座城市时匹配三地五中心。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard.js",
+      "anchor": "// Custom projects with no new facts",
+      "line": 344,
+      "scope": "无新增信息的交接沿用上一轮可识别的字段。",
+      "task": "T05"
+    },
+    {
+      "file": "wizard.html",
+      "anchor": "id=\"cityCountGroup\"",
+      "line": 55,
+      "scope": "自定义盘点中增加异地城市数和双集群确认，默认首页不增加控件。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard-ui.js",
+      "anchor": "raw[id]=id==='drspPair'",
+      "line": 211,
+      "scope": "空选择读为待确认。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard-ui.js",
+      "anchor": "const questions=api.siteQuestions(",
+      "line": 358,
+      "scope": "单一显示规则，导入后恢复需确认的字段。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard-ui.js",
+      "anchor": "if(id==='remoteSiteCount')",
+      "line": 578,
+      "scope": "修改现有站点时撤销依赖确认，拟新增数量不改变现有站点判断。",
+      "task": "T05"
+    },
+    {
+      "file": "planning-wizard-ui.js",
+      "anchor": "field('drspLink').hidden",
+      "line": 500,
+      "scope": "自定义候选撤下后隐藏过期的 DRSP 快捷入口。",
+      "task": "T05"
+    },
+    {
+      "file": "design-workspace.js",
+      "anchor": "const customFive=",
+      "line": 17,
+      "scope": "自定义三地五中心的五个图示节点按生产城、异地一、异地二标识。",
+      "task": "T05"
+    },
+    {
+      "file": "tests/planning-review.cjs",
+      "anchor": "const multiCity=",
+      "line": 338,
+      "scope": "新增三项，覆盖待核、拒绝矛盾文件、旧文件、修订、选择和恢复。",
+      "task": "T05"
+    },
+    {
+      "file": "tests/design-workspace-flow.cjs",
+      "anchor": "const paired=",
+      "line": 150,
+      "scope": "专业页展示组网声明，不自动改写当前模式。",
+      "task": "T05"
+    },
+    {
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "q('cityCountGroup').isVisible()",
+      "line": 74,
+      "scope": "双宽度检查四、五中心图和旧确认清理。",
+      "task": "T05"
+    },
+    {
+      "file": "docs/independent-review-20261212/recheck.cjs",
+      "anchor": "result.cityDecisions=",
+      "line": 119,
+      "scope": "八种业务、两组 RPO、八种机房与城市组合，共 128 项。",
+      "task": "T05"
+    },
+    {
+      "file": "docs/independent-review-20261212/verify-dual.py",
+      "anchor": "check(obs['cityDecisions']",
+      "line": 97,
+      "scope": "解压后重播并核对新增矩阵。",
+      "task": "T05"
+    },
+    {
+      "file": "README-delivery.md",
+      "anchor": "异地有两个及以上机房",
+      "line": 6,
+      "scope": "盘点规则、旧文件和专项复核边界。",
+      "task": "T05"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "436b08638757e9d6c704d4e67fcdda5dcda291e1b80735f1a684031da5f2a472",
+    "app.js": "7e6ab7d1e4878d1962d818e9bb7c56389732950ffa7035cede9e1373985a61cb",
+    "business-intake-mapping-ui.js": "b10873a1336091291ec088b0c0025afe79a9b175f46867b8e24eac98e351eaf4",
+    "business-intake-mapping.js": "4a61d0b048bda92b93d7622aad3dc7ed68a3066a15030c5b958c092ef505c21f",
+    "design-workspace.js": "9183211ed1fd1520fad6831b577e92276d23fb4a29c1fe421c83941e7cb6b867",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/recheck.cjs": "5581804bf3cc6f44f3e330cfa094c92978b51bd47e41889a63ca91663cd3aaeb",
+    "docs/independent-review-20261212/verify-dual.py": "732953bb7f74baeb277884273261dbdd5fac49f5bfda3589a0bb81c25b8f38c2",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "expert-workspace.js": "d2280022a12cee8b423fb5e5a10fe05376df68ad747f998949787d4b7b9fa9f9",
+    "planning-wizard-ui.js": "b90dcf727b275738fc6474af5cb3fbe96df31befa55c2be5c48f08013954977b",
+    "planning-wizard.js": "acc4c85fcd347d8b12901d835c1d1a50c4d21214467977694555cb548f46438e",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "strict-json-source.js": "5d6ab23c05ced5e55f88eee9bc27ff3ac9fb78dfcacd4ed5a0eb12c7fb3d4b05",
+    "tests/design-workspace-flow.cjs": "fe352d9d0b26a01d3e80df9ebd4abbed9905ee0a7cf6326d11ce680435ba0d34",
+    "tests/design-workspace-ui.mjs": "577b79d2a8f9bdfe29f2f0e8a33ee73172debc055b93c4d64cc360960dfc1982",
+    "tests/planning-review.cjs": "a0c90d3825bb531331198d55c08f7a6e90aa3cbfca9730318b19cb2e6154370a",
+    "tests/rd-16b-wizard-ui.mjs": "8e36351d0f5be69a77a9fbc9206dff6a6ee286ad53a7a6fe3d7c9f24a47621e6",
+    "tests/rd-16e-release-ui.mjs": "2d2ee85b0badd4a00ddb4027a7f3c627c4fe7b277109cc83c1850e7ed56c8eb0",
+    "tests/regression-inventory.json": "8faff921046e32020f21ec057d9ed6b2b8f92d9f80f18f48d783c451f4738c46",
+    "wizard.css": "2c53ddc3a196caa41c68abd8a7ff2003932d83b440f708acb02da039f38bac9d",
+    "wizard.html": "6e8ac2b50d4a71e828ff410717b034a414841759e6ed996eb1f1c8518dc2b9b1"
+  },
+  "previousSha256": "7644977020f88c7ea751adfc2d9c75cbfebee1f4d56afa4dfff15073cf4c1d2b",
+  "currentSha256": "e28288efa52913feb3783f6774374ee2bb3c56b0fad1a3120db5e1834c0dc6cc",
+  "observations": "observations-round13.json",
+  "observationsSha256": "dfe41a2a5afc5515d40b7d1b260db33c9a66d67322d35c2486f4d31cd1fb1cd3"
+}

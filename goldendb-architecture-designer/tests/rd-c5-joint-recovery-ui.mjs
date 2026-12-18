@@ -29,9 +29,9 @@ function complete(context,material){
 }
 let input,material,group,original;
 try{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);
+ await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
  await read(()=>{
-  for(const [key,value]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',gtmBindMode:'shared',cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic GTM demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic management demand'}))$(key).value=value;
+  for(const [key,value]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',environmentType:'poc',businessManagementNodes:3,businessGtmReplicasPerGroup:3,gtmBindMode:'shared',cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic GTM demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic management demand'}))$(key).value=value;
   businessTenantSpecs.push(createBusinessTenantSpec(2));businessTenantSpecs.forEach(t=>Object.assign(t,{deploymentStrategy:'shared',dataTb:.2,qps:3000,transactionTps:100,dnLocalTxnTps:100,dnLocalQps:3000}));render();
  });
  await page.locator('#gtmWindowPanel > summary').click();await page.locator('#gtmWindowTemplate').click();input=JSON.parse(await editor.inputValue());

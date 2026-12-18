@@ -13,7 +13,7 @@ async function upload(side,value,name=side+'.json'){await page.locator('#'+side+
 async function workspace(value){await page.locator('#workspaceFile').setInputFiles({name:'workspace.json',mimeType:'application/json',buffer:Buffer.from(typeof value==='string'?value:JSON.stringify(value))});if(typeof value!=='string')await page.waitForFunction(id=>GoldenDBDrspView.state().source?.packageId===id,value.source?.packageId);else await page.waitForFunction(()=>document.getElementById('fileErrors').textContent.includes('读取失败'));}
 let source,target,saved;
 try{
- await page.goto(url('index.html'));
+ await page.goto(url('index.html')+'?view=expert');
  await check('business export is disabled without product/build; actual8host16component package keeps frozen server specs',async()=>{
   await page.locator('#planningProduct').selectOption('');assert(await page.locator('#exportClusterPackage').isDisabled());
   await read(()=>{for(const [key,v]of Object.entries({planningProduct:'v6-distributed',planningBuild:'6.1.4-P2',onlineSizingBasis:'dual',deploymentMode:'local1az',environmentType:'poc',businessManagementNodes:3,businessGtmReplicasPerGroup:3,cnReferenceQpsPerCore:2000,dnReferenceQps:10000,gtmInstanceCores:4,gtmInstanceMemory:16,gtmInstanceSource:'Synthetic demand',managementInstanceCores:4,managementInstanceMemory:16,managementInstanceSource:'Synthetic demand'}))$(key).value=v;Object.assign(businessTenantSpecs[0],{dataTb:.2,qps:3000,transactionTps:100,dnLocalTxnTps:100,dnLocalQps:3000});render();});

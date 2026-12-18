@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium } from '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const root = process.cwd();
 const out = process.env.REMEDIATION_TEST_OUTPUT || path.join(root, 'outputs/goldendb-remediation-20260906/b3a/evidence');
 fs.mkdirSync(out, { recursive: true });
@@ -10,7 +10,7 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const results = [];
 try {
-  await page.goto('file://' + path.join(root, 'goldendb-architecture-designer/index.html'));
+  await page.goto('file://' + path.join(root, 'goldendb-architecture-designer/index.html')+'?view=expert');
   for (const k of [25, 50, 100]) for (const limit of [0.5, 0.7]) for (const count of [1, 2, 4, 8]) {
     const result = await page.evaluate(({ k, limit, count }) => {
       $('singleCoreTps').value = k;
@@ -48,7 +48,7 @@ try {
   }));
   await page.locator('#designModule').selectOption('reverse');
   const actual = await page.evaluate(() => JSON.stringify(latestDesignData));
-  await page.goto('file://' + path.join(root, 'outputs/goldendb-remediation-20260906/b3a/baseline/goldendb-architecture-designer/index.html'));
+  await page.goto('file://' + path.join(process.env.GOLDENDB_HISTORICAL_ROOT || root, 'outputs/goldendb-remediation-20260906/b3a/baseline/goldendb-architecture-designer/index.html')+'?view=expert');
   await page.locator('#designModule').selectOption('reverse');
   const before = await page.evaluate(() => JSON.stringify(latestDesignData));
   results.push({ name: 'reverse-model-unchanged', pass: actual === before });

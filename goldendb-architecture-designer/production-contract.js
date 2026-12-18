@@ -17,6 +17,7 @@ const networkFailure=root.GoldenDBNetworkFailureConditions||(typeof module==='ob
 const routingSnapshots=root.GoldenDBNetworkRoutingSnapshots||(typeof module==='object'&&module.exports?require('./network-routing-snapshots.js'):null);
 const controlBom=root.GoldenDBControlResourceBom||(typeof module==='object'&&module.exports?require('./control-resource-bom.js'):null);
 const controlStorage=root.GoldenDBControlStorageBom||(typeof module==='object'&&module.exports?require('./control-storage-bom.js'):null);
+const scenarioConstraints=root.GoldenDBScenarioConstraints||(typeof module==='object'&&module.exports?require('./scenario-constraints-review.js'):null);
 const SCHEMA='goldendb-production-review-v1';
 const CATEGORIES=Object.freeze({versionSupport:'版本与组件支持',inventory:'物理库存与故障域',network:'网络与访问控制',capacity:'正常及故障容量',ha:'复制选主与容灾',backupRestore:'备份与恢复',security:'安全与授权',operations:'监控与运维',cutover:'部署割接与回退',acceptance:'环境验收与审批'});
 const LIMIT=4*1024*1024;
@@ -39,17 +40,18 @@ function template(context){
  const infra=infrastructure?infrastructure.template(context):null;
  const topology={clusters:[],dcs:[],azs:[],racks:[],hosts:context.hostIds.map(id=>({id,physicalId:null,clusterId:null,azId:null,rackId:null}))};
  const connections=connectivity?connectivity.template(context):null;
- return {schema:SCHEMA,controlStorageBom:null,controlResourceBom:null,networkRoutingSnapshots:null,networkFailureConditions:null,powerConditions:null,sharedFaultScopes:null,replicaMembership:null,capacityProfiles:null,dnMatching:null,cnEnvelope:null,infrastructure:infra,connectivity:connections,capabilities:capabilities?capabilities.template(context,infra,topology,connections,context.snapshot?.product?.productId):null,design:{id:null,revision:null,targetVersion:context.snapshot?.product?.targetVersion??null,productId:context.snapshot?.product?.productId??null,environmentId:null,entry:context.entry,snapshot:clone(context.snapshot)},
+ return {schema:SCHEMA,scenarioConstraints:null,controlStorageBom:null,controlResourceBom:null,networkRoutingSnapshots:null,networkFailureConditions:null,powerConditions:null,sharedFaultScopes:null,replicaMembership:null,capacityProfiles:null,dnMatching:null,cnEnvelope:null,infrastructure:infra,connectivity:connections,capabilities:capabilities?capabilities.template(context,infra,topology,connections,context.snapshot?.product?.productId):null,design:{id:null,revision:null,targetVersion:context.snapshot?.product?.targetVersion??null,productId:context.snapshot?.product?.productId??null,environmentId:null,entry:context.entry,snapshot:clone(context.snapshot)},
   topology,
   evidence:Object.keys(CATEGORIES).map(category=>({id:category,category,designId:null,revision:null,targetVersion:null,environmentId:null,source:null,sourceVersion:null,sha256:null,collectedAt:null,validUntil:null,owner:null,result:'unknown',limitations:null}))};
 }
 function evaluate(input,context,now=new Date().toISOString()){
- const issues=[],rows=[],cnCountPoints=[];let membershipReport=null,sharedScopeReport=null,powerReport=null,networkFailureReport=null,connectionReport=null,routingSnapshotReport=null,controlBomReport=null,controlStorageReport=null;let materialsComplete=true,cnUsable=[],dnMatches=[],validatedRates=[],cnFailoverReport=null;
+ const issues=[],rows=[],cnCountPoints=[];let scenarioReport=null,membershipReport=null,sharedScopeReport=null,powerReport=null,networkFailureReport=null,connectionReport=null,routingSnapshotReport=null,controlBomReport=null,controlStorageReport=null;let materialsComplete=true,cnUsable=[],dnMatches=[],validatedRates=[],cnFailoverReport=null;
  const add=(severity,code,path,message)=>{issues.push({severity,code,path,message});materialsComplete=false;};
  const missing=(path,message)=>add('unknown','missing',path,message);
  const error=(code,path,message)=>add('error',code,path,message);
  const finish=()=>{const blocked=issues.some(x=>x.severity==='error');return {schema:SCHEMA,checkedAt:now,designId:id(input?.design?.id)?input.design.id:null,revision:id(input?.design?.revision)?input.design.revision:null,
   status:blocked?'阻断':materialsComplete?'待独立核验':'未评估',productionStatus:blocked?'未通过':'未评估',canDeploy:false,materialsComplete,
+  scenarioReport:blocked&&scenarioReport?scenarioConstraints.withdraw(scenarioReport):scenarioReport,
   controlStorageReport:blocked&&controlStorageReport?controlStorage.withdraw(controlStorageReport):controlStorageReport,
   controlBomReport:blocked&&controlBomReport?controlBom.withdraw(controlBomReport):controlBomReport,
   routingSnapshotReport:blocked&&routingSnapshotReport?routingSnapshots.withdraw(routingSnapshotReport):routingSnapshotReport,
@@ -58,7 +60,7 @@ function evaluate(input,context,now=new Date().toISOString()){
   sharedScopeReport:blocked&&sharedScopeReport?sharedScopes.withdraw(sharedScopeReport):sharedScopeReport,
   membershipReport:blocked&&membershipReport?membership.withdraw(membershipReport):membershipReport,
   cnCountPoints:blocked?[]:cnCountPoints,cnFailoverReport:blocked?null:cnFailoverReport,
-  rows:blocked?rows.map(r=>['component-membership','shared-fault-scopes','power-conditions','network-failure-conditions','network-routing-snapshots','control-resource-bom','control-storage-bom'].includes(r.category)?{...r,status:'未评估（上层已阻断）'}:['cn-environment','cn-failover'].includes(r.category)?{...r,status:'未评估（上层已阻断）',detail:'上层材料已阻断；运行环境声明须重新核对，不能沿用正向覆盖结论。'}:['cn-envelope','dn-capacity-match','capacity-profile'].includes(r.category)&&r.safeRate!=null?{...r,status:'未评估（上层已阻断）',safeRate:null,relativeThroughput:null,detail:'上层结构、证据或资源存在阻断，先修正后再评估；不提供可用候选能力。'}:r):rows,issues,errorCount:issues.filter(x=>x.severity==='error').length,unknownCount:issues.filter(x=>x.severity==='unknown').length,
+  rows:blocked?rows.map(r=>['table-distribution','metro-rtt'].includes(r.category)&&r.status==='声明条件满足，待独立核验'?{...r,status:'未评估（上层已阻断）'}:['component-membership','shared-fault-scopes','power-conditions','network-failure-conditions','network-routing-snapshots','control-resource-bom','control-storage-bom'].includes(r.category)?{...r,status:'未评估（上层已阻断）'}:['cn-environment','cn-failover'].includes(r.category)?{...r,status:'未评估（上层已阻断）',detail:'上层材料已阻断；运行环境声明须重新核对，不能沿用正向覆盖结论。'}:['cn-envelope','dn-capacity-match','capacity-profile'].includes(r.category)&&r.safeRate!=null?{...r,status:'未评估（上层已阻断）',safeRate:null,relativeThroughput:null,detail:'上层结构、证据或资源存在阻断，先修正后再评估；不提供可用候选能力。'}:r):rows,issues,errorCount:issues.filter(x=>x.severity==='error').length,unknownCount:issues.filter(x=>x.severity==='unknown').length,
   limitation:'仅检查材料结构、设计绑定和适用性；未读取或认证证据正文/签名，填写通过不等于生产核验。'};};
  const fields=(o,allowed,path)=>{if(!object(o)){error('type',path,'应为对象');return false;}for(const k of Object.keys(o))if(!allowed.includes(k))error('unknown-field',path+'.'+k,'未知字段，不能作为核验或批准依据');return true;};
  const required=(o,keys,path)=>{for(const k of keys)if(!id(o[k]))missing(path+'.'+k,'请填写明确值，不能以空值代替核验');};
@@ -73,14 +75,30 @@ function evaluate(input,context,now=new Date().toISOString()){
  if(context.structuralStatus==='unknown')missing('$context','当前规划结构尚未验证');
  for(const tenant of Array.isArray(context.snapshot?.tenantPlans)?context.snapshot.tenantPlans:[])if(tenant?.dnLocalWorkload){missing('$.dnLocalWorkload','DN本地工作量尚未匹配可信规格/正常及故障能力，旧TPS声明不能替代');rows.push({category:'dn-local-workload',label:'DN本地工作量 / '+(typeof tenant.tenantId==='string'?tenant.tenantId:'租户'),status:'未评估',detail:'本地工作量已进入当前快照；规格/分片推荐与故障性能未验证，不能使用旧TPS标定补齐'});}
  const selected=context.snapshot?.product;
- if(selected?.key && capabilities?.assessPlanningDeployment){
-  const matrix=capabilities.assessPlanningDeployment({key:selected.key,rawBuild:selected.targetVersion,
-   carrier:'physical',topology:context.snapshot.mode});
-  if(!matrix.canPlan||matrix.product.productId!==selected.productId)error('planning-deployment-matrix','$.design','快照的产品、构建或组网与当前物理机诊断模型不匹配。');
+ if (context.entry==='fixed' && selected===null) {
+  missing('$.design.productId','当前固定数量规划仅做结构诊断。请先在规划页面绑定产品和完整构建，再生成候选和评审材料。');
  }
- if(input==null){missing('$','尚未导入与当前规划绑定的生产评审材料');return finish();}
+ if(selected!=null && capabilities?.assessPlanningDeployment){
+  const matrix=capabilities.assessPlanningDeployment({key:selected.key,rawBuild:selected.targetVersion,
+   carrier:'physical',topology:context.snapshot.mode,entry:context.entry});
+  const fixedMode=context.entry==='fixed'?context.snapshot.config?.productMode:null;
+  if(!matrix.canPlan||matrix.product.productId!==selected.productId||matrix.product.targetVersion!==selected.targetVersion
+    ||fixedMode!=null&&(fixedMode!==matrix.product.mode||fixedMode!==selected.mode))error('planning-deployment-matrix','$.design','快照的产品、构建或组网与当前物理机诊断模型不匹配。');
+ }
+ const reviewScenarios=()=>{
+  const relevant=Array.isArray(context.components)&&context.components.some(v=>v?.type==='DN');
+  if(!relevant&&input?.scenarioConstraints==null)return;
+  const required=relevant&&(context.snapshot?.environment??context.snapshot?.config?.environment)==='production';
+  if(!scenarioConstraints){if(required||input?.scenarioConstraints!=null)missing('$.scenarioConstraints','表级与同城链路评审模块未加载');return;}
+  const stale=issues.some(i=>['planning-product-mismatch','snapshot','entry','schema'].includes(i.code));
+  scenarioReport=scenarioConstraints.evaluate(stale?null:input?.scenarioConstraints,context,stale?null:input,
+   {connection:connectionReport,scopes:sharedScopeReport,membership:membershipReport},now,{required:required&&!stale});
+  for(const i of scenarioReport.issues)add(i.severity,i.code,'$.scenarioConstraints'+i.path.slice(1),i.message);
+  rows.push(...scenarioReport.rows);
+ };
+ if(input==null){missing('$','尚未导入与当前规划绑定的生产评审材料');reviewScenarios();return finish();}
  try{if(new TextEncoder().encode(canonical(input)).length>LIMIT){error('size','$','材料超过4MiB检查上限');return finish();}}catch{error('json','$','材料须为有限、非稀疏的JSON数据');return finish();}
- if(!fields(input,['schema','design','topology','evidence','infrastructure','capabilities','connectivity','capacityProfiles','dnMatching','cnEnvelope','replicaMembership','sharedFaultScopes','powerConditions','networkFailureConditions','networkRoutingSnapshots','controlResourceBom','controlStorageBom'],'$'))return finish();
+ if(!fields(input,['schema','design','topology','evidence','infrastructure','capabilities','connectivity','capacityProfiles','dnMatching','cnEnvelope','replicaMembership','sharedFaultScopes','powerConditions','networkFailureConditions','networkRoutingSnapshots','controlResourceBom','controlStorageBom','scenarioConstraints'],'$'))return finish();
  if(input.schema!==SCHEMA)error('schema','$.schema','不支持此材料版本');
  if(!fields(input.design,['id','revision','targetVersion','environmentId','entry','snapshot','productId'],'$.design'))return finish();
  const d=input.design;
@@ -163,6 +181,7 @@ function evaluate(input,context,now=new Date().toISOString()){
   if(!sharedScopes)missing('$.sharedFaultScopes','共享故障作用域模块未加载');
   else{sharedScopeReport=sharedScopes.evaluate(input.sharedFaultScopes,context,input,now);for(const issue of sharedScopeReport.issues)add(issue.severity,issue.code,'$.sharedFaultScopes'+(issue.path.startsWith('$')?issue.path.slice(1):'.'+issue.path),issue.message);rows.push({category:'shared-fault-scopes',label:'共享依赖及组合场景曝险',status:sharedScopeReport.status,detail:sharedScopeReport.limitation});}
  }
+ reviewScenarios();
  if(context.replicaGroups||input.powerConditions!=null){
   if(!power)missing('$.powerConditions','供电条件模块未加载');
   else{powerReport=power.evaluate(input.powerConditions,context,input,sharedScopeReport,now);for(const issue of powerReport.issues)add(issue.severity,issue.code,'$.powerConditions'+(issue.path.startsWith('$')?issue.path.slice(1):'.'+issue.path),issue.message);rows.push({category:'power-conditions',label:'供电路径与共同带载必要条件',status:powerReport.status,detail:powerReport.limitation});}
@@ -196,6 +215,15 @@ function networkFailureTemplate(context,material){if(!networkFailure)throw Error
 function routingSnapshotTemplate(context,material){if(!routingSnapshots)throw Error('故障后选路快照模块未加载');if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前材料不是有效评审对象，请先清除或修正');const base=material==null?template(context):clone(material);base.networkRoutingSnapshots=routingSnapshots.template(context,base);return base;}
 function controlBomTemplate(context,material){if(!controlBom)throw Error('控制进程资源模块未加载');if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前材料不是有效评审对象，请先清除或修正');const base=material==null?template(context):clone(material);base.controlResourceBom=controlBom.template(context,base);return base;}
 function controlStorageTemplate(context,material){if(!controlStorage)throw Error('控制存储账本模块未加载');if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前材料不是有效评审对象，请先清除或修正');const base=material==null?template(context):clone(material);base.controlStorageBom=controlStorage.template(context,base);return base;}
+function scenarioConstraintsTemplate(context,material){
+ if(!scenarioConstraints)throw Error('表级与同城链路评审模块未加载');
+ if(material!=null&&(!object(material)||material.schema!==SCHEMA||!object(material.design)))throw Error('当前材料不是有效评审对象，请先清除或修正');
+ const base=material==null?template(context):clone(material);
+ base.scenarioConstraints=null;
+ const previous=evaluate(base,context).scenarioReport;
+ base.scenarioConstraints=scenarioConstraints.template(context,previous);
+ return base;
+}
 function summary(r){return `生产设计门禁：${r.status}；设计 ${r.designId||'待登记'} / ${r.revision||'待登记'}；阻断${r.errorCount}项、缺失${r.unknownCount}项；生产准入${r.productionStatus}。${r.limitation}`;}
-const api={SCHEMA,CATEGORIES,LIMIT,canonical,template,membershipTemplate,sharedScopeTemplate,powerTemplate,networkFailureTemplate,routingSnapshotTemplate,controlBomTemplate,controlStorageTemplate,cnRecoveryTemplate,cnFailoverTemplate,cnEnvironmentTemplate,capacityTemplate,dnMatchingTemplate,cnEnvelopeTemplate,evaluate,summary};root.GoldenDBProductionContract=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={SCHEMA,CATEGORIES,LIMIT,canonical,template,membershipTemplate,sharedScopeTemplate,powerTemplate,networkFailureTemplate,routingSnapshotTemplate,controlBomTemplate,controlStorageTemplate,scenarioConstraintsTemplate,cnRecoveryTemplate,cnFailoverTemplate,cnEnvironmentTemplate,capacityTemplate,dnMatchingTemplate,cnEnvelopeTemplate,evaluate,summary};root.GoldenDBProductionContract=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

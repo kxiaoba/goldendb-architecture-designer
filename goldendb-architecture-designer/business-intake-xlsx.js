@@ -9,6 +9,7 @@
   const TYPES = 'http://schemas.openxmlformats.org/package/2006/content-types';
   const limits = Object.freeze({ ...zip.LIMITS, cells: 4500, sharedStrings: 4500, textBytes: 512 * 1024 });
   const parts = /^(?:\[Content_Types\]\.xml|_rels\/\.rels|docProps\/(?:app|core|custom)\.xml|xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|theme\/theme[1-3]\.xml|worksheets\/sheet[1-3]\.xml))$/;
+  const directories = new Set(['_rels/', 'docProps/', 'xl/', 'xl/_rels/', 'xl/theme/', 'xl/worksheets/']);
   const children = (node, name, ns = NS) => [...(node?.children ?? [])].filter(e => e.namespaceURI === ns && e.localName === name);
   const col = index => String.fromCharCode(65 + index);
   const encoder = new TextEncoder();
@@ -72,18 +73,20 @@
   function formats(packageParts) {
     if (!packageParts.has('xl/styles.xml')) return [true];
     const styles = readXml(packageParts, 'xl/styles.xml', 'styleSheet');
-    const custom = new Map();
+    const explicitFormats = new Map();
     for (const format of children(children(styles, 'numFmts')[0], 'numFmt')) {
-      const id = Number(format.getAttribute('numFmtId'));
-      if (!Number.isSafeInteger(id) || id < 164 || custom.has(id))
-        invalid('xl/styles.xml', '自定义数字格式编号无效或重复。');
-      custom.set(id, format.getAttribute('formatCode') ?? '');
+      const rawId = format.getAttribute('numFmtId'), id = Number(rawId);
+      if (!/^\d{1,10}$/.test(rawId) || id > 0xffffffff || explicitFormats.has(id))
+        invalid('xl/styles.xml', '数字格式编号无效或重复。');
+      explicitFormats.set(id, format.getAttribute('formatCode') ?? '');
     }
     const plainNumber = style => {
       const id = Number(style?.getAttribute('numFmtId') ?? 0);
-      if (id >= 0 && id <= 4 && Number.isInteger(id)) return true;
-      // Display-only grouping or fixed decimals, without scaling or units.
-      return /^(?:0|#,##0)(?:\.0{1,15})?$/.test(custom.get(id) ?? '');
+      // Native writers may include unused built-in formats. Only plain formats
+      // can supply numeric inputs, including when a built-in ID is explicit.
+      const code = explicitFormats.get(id);
+      if (id >= 0 && id <= 4 && Number.isInteger(id) && code == null) return true;
+      return (id <= 4 || id >= 164) && /^(?:General|(?:0|#,##0)(?:\.0{1,15})?)$/i.test(code ?? '');
     };
     const parents = children(children(styles, 'cellStyleXfs')[0], 'xf');
     return children(children(styles, 'cellXfs')[0], 'xf').map(xf => {
@@ -221,7 +224,7 @@
 
   async function evaluate(bytes) {
     try {
-      const pkg = await zip.read(bytes, part => parts.test(part));
+      const pkg = await zip.read(bytes, part => parts.test(part), part => directories.has(part));
       const types = readXml(pkg, '[Content_Types].xml', 'Types', TYPES);
       if (children(types, 'Override', TYPES).some(e => !parts.test(e.getAttribute('PartName')?.slice(1) ?? '')) ||
           [...types.children].some(e => /macro|activex|external|oleobject/i.test(e.getAttribute('ContentType') ?? '')))

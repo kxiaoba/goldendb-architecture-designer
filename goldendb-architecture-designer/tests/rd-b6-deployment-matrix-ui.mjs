@@ -38,7 +38,7 @@ async function download(name){
 }
 
 try{
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(pathToFileURL(path.resolve(process.env.GOLDENDB_RELEASE_DIR||'.','index.html')).href+'?view=expert');
   await matrix.locator('summary').click();
   await check('missing or shorthand builds keep a readable concept with no deployment outputs',async()=>{
     await noPlan();
@@ -72,6 +72,9 @@ try{
   });
   await check('full V7 and Lite preserve distinct architecture without reusing V6 counts',async()=>{
     await product.selectOption('v7-distributed');
+    await build.fill('GoldenDB Lite V7.2.1');
+    assert.match(await status.textContent(),/Lite 产品标识与所选产品不符/);
+    await noPlan();
     await build.fill('V7.2.1');
     assert.match(await status.textContent(),/完整 V7 不能套用 V6/);
     assert.match(await rows.textContent(),/分布式.*具体组件/);
@@ -80,6 +83,7 @@ try{
     await build.fill('GoldenDB Lite V7.2.1');
     assert.match(await rows.textContent(),/驱动可直连 DN，无 CN\/GTM/);
     assert.match(await rows.textContent(),/完整构建已填写/);
+    assert.match(await rows.textContent(),/GoldenDB Lite V7.*OpenCloudOS 9、TencentOS 4/);
     await noPlan();
     await product.selectOption('v6-centralized');
     await build.fill('6.1.4-P2');

@@ -1,0 +1,22 @@
+{
+  "batch": "RD-42",
+  "previous": "RD-41",
+  "date": "2026-12-07",
+  "suites": 232,
+  "counts": {
+    "('required', 'passed')": 150,
+    "('discovery', 'failed')": 72,
+    "('discovery', 'passed')": 10
+  },
+  "hostFitAssertions": 34,
+  "excelVerifiedCenterACandidateRows": 14,
+  "evidence": "/Users/xiaoba/Documents/Codex/2026-10-25/referenced-chatgpt-conversation-this-is-an/outputs/GoldenDB-RD42-全量复验-20261206",
+  "effectiveResultsSha256": "c49c69da06297aaebe8e1420bb9d09dcc73c59d500fb673f702766563edc67c4",
+  "canDeploy": false,
+  "next": [
+    "逐项修复剩余历史回归，先处理 CN 正常负载与中心故障用例的显式产品、构建和标定输入，再核对原断言",
+    "客户 V7 发行清单、同构建厂商支持与 PoC 原件对照",
+    "RD-38 真实业务流水和补偿签审",
+    "RD-39 已激活桌面 Excel 原生另存回读"
+  ]
+}

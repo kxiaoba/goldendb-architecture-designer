@@ -4,7 +4,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
-const root=fileURLToPath(new URL('../',import.meta.url));
+const root=path.resolve(process.env.GOLDENDB_RELEASE_DIR||fileURLToPath(new URL('../',import.meta.url)));
 const out=path.resolve(process.env.REMEDIATION_TEST_OUTPUT||'test-artifacts/rd-14d');
 await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
@@ -59,6 +59,28 @@ async function save(file,v){await fs.writeFile(path.join(out,file),JSON.stringif
 
 try{
   await page.goto(pathToFileURL(path.join(root,'index.html')).href+'?inputs=all');
+  await check('TC-03 explicit two Groups and five copies reconcile the draft package',async()=>{
+    await setup({dataTb:3,tps:100,qps:2500,localQps:2500});
+    await field('business','minShards').fill('2');
+    await field('business','followReplicaRecommendation').check();
+    await page.locator('#businessManagementNodes').fill('0');
+    await page.locator('#deploymentMode').selectOption('twoSiteThreeDc');
+    const d=await read();
+    assert.deepEqual(d.tenants.map(t=>[t.groups,t.replicas]),[[2,5]]);
+    assert.deepEqual([d.gtm,d.management,d.canDeploy],[5,5,false]);
+    const p=await download('#exportClusterPackage','tc-03.json');
+    assert.equal(p.plan.snapshot.tenantPlans[0].dnInstances,10);
+    const nodes=p.plan.components.filter(row=>row.type==='DN');
+    assert.equal(nodes.length,10);
+    const groupIds=new Set(nodes.map(row=>row.group));
+    assert.equal(groupIds.size,2);
+    for(const group of groupIds){
+      const members=nodes.filter(row=>row.group===group);
+      assert.equal(new Set(members.map(row=>row.hostId)).size,5);
+      assert.deepEqual(['0','1','2'].map(zone=>members.filter(row=>row.zone===zone).length),[2,2,1]);
+    }
+    await download('#downloadExcelBtn','tc-03.xlsx');
+  });
   await check('T07 0.9, 1.5 and 2.5 TB advise independently and leave explicit V6 shape intact',async()=>{
     const result=[];
     for(const [dataTb,expected] of [[.9,'可评估集中式'],[1.5,'集中式与分布式均需评审'],[2.5,'优先评估分布式']]){
@@ -146,13 +168,60 @@ try{
     await field('business','replicaCount').fill('2');
     await page.locator('#deploymentMode').selectOption('twoSiteThreeDc');
     const d=await read();
-    assert.deepEqual([d.tenants[0].requested,d.tenants[0].replicas,d.tenants[0].recommendation,d.management],[2,2,5,3]);
+    assert.deepEqual([d.tenants[0].requested,d.tenants[0].replicas,d.tenants[0].recommendation,d.management],[2,2,5,5]);
     assert.equal(d.review,'阻断');
     assert(d.hints.some(x=>x.error&&x.text.includes('无法覆盖 3 个规划中心')));
     assert.equal(d.canDeploy,false);
     await save('manual-shortfall.json',d);
     await download('#downloadExcelBtn','manual-shortfall.xlsx');
   });
+  for(const entry of ['business','reverse']){
+    await check(entry+' V6 centralized candidates share replica placement and preserve manual settings',async()=>{
+      await setup({entry,product:'v6-centralized',dataTb:.5});
+      if(entry==='reverse')await page.locator('button[data-action="remove-reverse-tenant"][data-index="1"]').click();
+      const mode=page.locator(entry==='business'?'#deploymentMode':'#reverseDeploymentMode');
+      const managers=page.locator(entry==='business'?'#businessManagementNodes':'#reverseManagementNodes');
+      assert.equal(await managers.inputValue(),'0');
+      await field(entry,'replicaCount').fill('2');
+      await field(entry,'followReplicaRecommendation').check();
+      const verify=async(expected,siteCounts,surviving,majority)=>{
+        const d=await read(),audit=await page.evaluate(()=>{
+          const d=latestDesignData;
+          const fault=getFaultDomainAudit(d);
+          return {groups:fault.groups.filter(g=>g.type==='DN'),sites:getReplicaSiteAudit(d),
+            management:fault.rows.filter(r=>r.type==='MGR'&&r.domainKind==='planned-zone'),
+            hosts:getPlanServers(d).filter(h=>h.roles.some(isDnRole)).map(h=>h.id)};
+        });
+        assert.deepEqual([d.tenants[0].groups,d.tenants[0].replicas,d.gtm,d.management,d.canDeploy],expected);
+        assert(d.tenants[0].cn>0);
+        assert.deepEqual(audit.groups[0].distribution.map(x=>x.count),siteCounts);
+        assert.equal(new Set(audit.hosts).size,expected[1]);
+        assert.deepEqual(audit.sites.map(row=>row.remaining),surviving);
+        assert(audit.sites.every(row=>row.referenceMajority===majority&&row.electionStatus.includes('未评估')));
+        return {d,audit};
+      };
+      const metro=await verify([1,4,0,3,false],[2,2],[2,2],3);
+      assert.deepEqual(metro.audit.management.map(r=>r.remaining),[1,2]);
+      await mode.selectOption('twoSiteThreeDc');
+      const geo=await verify([1,5,0,5,false],[2,2,1],[3,3,4],3);
+      assert.deepEqual(geo.audit.management.map(r=>r.remaining),[3,3,4]);
+      assert(geo.audit.management.every(r=>r.referenceMajority===null&&r.actualVoters===null&&r.electionStatus==='未评估'));
+      await managers.fill('3');
+      const savedManagement=await read();
+      assert.deepEqual([savedManagement.management,savedManagement.configuredManagement,savedManagement.canDeploy],[3,3,false]);
+      assert(!savedManagement.redlines.some(line=>String(line).includes('低于工具结构检查阈值')));
+      await field(entry,'followReplicaRecommendation').uncheck();
+      const manual=await read();
+      assert.deepEqual([manual.tenants[0].requested,manual.tenants[0].replicas,
+        manual.tenants[0].recommendation,manual.configuredManagement,manual.management,manual.review],[2,2,5,3,3,'阻断']);
+      await field(entry,'followReplicaRecommendation').check();
+      await mode.selectOption('local1az');
+      const single=await read();
+      assert.deepEqual([single.tenants[0].groups,single.tenants[0].replicas,single.gtm,single.management,single.review],[1,3,0,3,'阻断']);
+      assert(single.redlines.some(line=>JSON.stringify(line).includes('风险接受审批')));
+      await save(entry+'-v6-centralized-fault-domains.json',{metro,geo,manual,single});
+    });
+  }
   await check('T10 three Groups with five copies fit existing hosts while preserving site and host anti-affinity',async()=>{
     await page.evaluate(()=>{
       resetForm();

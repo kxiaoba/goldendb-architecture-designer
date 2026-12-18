@@ -1,0 +1,22 @@
+{
+  "batch": "RD-17",
+  "date": "2026-11-30",
+  "scope": [
+    "quick-entry",
+    "industry-profiles",
+    "project-handoff",
+    "delivery-stage"
+  ],
+  "verification": {
+    "requiredCorePassed": 87,
+    "runtimeFiles": 142,
+    "reproducibleZip": true,
+    "chromeE2E": "blocked-before-page-browser-launch",
+    "productionApproved": false
+  },
+  "next": [
+    "run documented browser suites on an authorized working Chrome environment",
+    "bind a real project full build, assets, capacity and recovery evidence"
+  ],
+  "published": false
+}

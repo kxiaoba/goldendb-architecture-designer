@@ -1,0 +1,29 @@
+{
+  "batch": "RD-34",
+  "previous": "RD-33",
+  "date": "2026-12-05",
+  "runtimeFiles": 160,
+  "sha256": "1b17b27db81e4404f0a73709cfe1a58b7424a5908536e7540cad9a5905d21fa9",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 4,
+  "browserChecks": 44,
+  "historicalPairChecks": 3,
+  "restoredMemberReplay": {
+    "synthetic": true,
+    "copies": 168,
+    "outages": 42,
+    "oneMemberChanged": {
+      "matched": 167,
+      "conflicts": 1,
+      "completedOutages": 41,
+      "status": "阻断"
+    }
+  },
+  "productionApproved": false,
+  "next": [
+    "现场采集恢复完成时的成员清单、演练日志和同版本资产台账并交叉核实",
+    "核对源与目标的复制追平点、事务边界和业务对账",
+    "桌面 Excel 原生另存回读",
+    "完整 V7 分布式构建支持矩阵及试点证据"
+  ]
+}

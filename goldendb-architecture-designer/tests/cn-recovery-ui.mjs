@@ -1,21 +1,22 @@
-import fs from'node:fs';import path from'node:path';import crypto from'node:crypto';import{createRequire}from'node:module';import{chromium}from'/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs';
+import fs from'node:fs';import path from'node:path';import crypto from'node:crypto';import{createRequire}from'node:module';const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const require=createRequire(import.meta.url),comparison=require('../cn-controlled-comparison.js'),{addComparisonEvidence,attachComparison}=require('./cn-controlled-comparison-fixture.cjs'),bottleneck=require('../cn-bottleneck-review.js'),{attachBottleneck}=require('./cn-bottleneck-fixture.cjs'),replicationBacklog=require('../cn-replication-backlog.js'),{attachReplicationBacklog}=require('./cn-replication-backlog-fixture.cjs'),shortPeak=require('../cn-short-peak-observations.js'),{attachShortPeak}=require('./cn-short-peak-fixture.cjs'),queueObservation=require('../cn-shared-queue-observations.js'),{attachQueueObservation}=require('./cn-shared-queue-fixture.cjs'),sharedLinks=require('../cn-shared-link-observations.js'),{addSwitchUplink,attachSharedLink}=require('./cn-shared-link-fixture.cjs'),fieldCollection=require('../cn-field-collection.js'),{attachFieldCollection}=require('./cn-field-collection-fixture.cjs'),networkMapping=require('../cn-network-mapping.js'),{attachNetworkMapping}=require('./cn-network-mapping-fixture.cjs'),{attachMapping,LUN}=require('./cn-storage-mapping-fixture.cjs'),storage=require('../cn-storage-observations.js'),{attachStorage}=require('./cn-storage-fixture.cjs'),{attachEnvironment}=require('./cn-environment-fixture.cjs'),{attach}=require('./cn-envelope-fixture.cjs'),{makeInfrastructure}=require('./infrastructure-fixture.cjs'),{fillCapabilities}=require('./capability-fixture.cjs'),{attachNetwork}=require('./cn-network-fixture.cjs'),network=require('../cn-network-observations.js'),{attachReplicas}=require('./cn-replica-fixture.cjs'),replicas=require('../cn-replica-observations.js'),resources=require('../cn-resource-observations.js'),{attachResources}=require('./cn-resource-fixture.cjs'),routing=require('../cn-failover-routing.js'),joint=require('../cn-joint-services.js'),out=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(out,{recursive:true});const b=await chromium.launch({channel:'chrome',headless:true}),p=await b.newPage({viewport:{width:1600,height:1100}}),results=[],errors=[],ck=(name,pass)=>results.push({name,pass:!!pass});p.on('pageerror',e=>errors.push(e.message));const load=async m=>{await p.locator('[data-file]').setInputFiles({name:'recovery-synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(m))});await p.waitForTimeout(100);},get=()=>p.evaluate(()=>getFailoverReview(latestDesignData)),download=async name=>{
  const model=await p.evaluate(()=>({sheets:buildExcelSheets(latestDesignData),plan:latestDesignData,review:getFailoverReview(latestDesignData)}));
  const button=p.locator('#downloadExcelBtn');
- let file;
- for (let attempt=0;attempt<2;attempt++){
-  await p.waitForFunction(()=>document.getElementById('downloadExcelBtn')?.dataset.busy!=='true');
-  try{
-   [file]=await Promise.all([p.waitForEvent('download',{timeout:15000}),button.click()]);
-   break;
-  }catch(error){
-   if(attempt || error.name!=='TimeoutError' || await button.getAttribute('title')){
-    throw Error('Excel '+name+' did not download: '+(await button.getAttribute('title'))+' / '+(await button.textContent()),{cause:error});
-   }
-   console.log('Retrying one missing browser download event for '+name);
-  }
+ await p.waitForFunction(()=>document.getElementById('downloadExcelBtn')?.dataset.busy!=='true');
+ try{
+  // This click also builds the full workbook synchronously on the page.
+  await button.click({timeout:45000});
+  const prepared=p.locator('#preparedFullExcel');
+  await prepared.waitFor({state:'visible',timeout:10000});
+  const pending=p.waitForEvent('download',{timeout:15000,predicate:item=>item.suggestedFilename().endsWith('.xlsx')});
+  const [file]=await Promise.all([pending,prepared.click({timeout:10000})]);
+  console.log('Downloaded prepared Excel '+name);
+  const failure=await file.failure();
+  if(failure)throw Error(failure);
+  await file.saveAs(path.join(out,name+'.xlsx'));
+ }catch(error){
+  throw Error('Excel '+name+' did not download: '+(await button.getAttribute('title'))+' / '+(await button.textContent()),{cause:error});
  }
- await file.saveAs(path.join(out,name+'.xlsx'));
  fs.writeFileSync(path.join(out,name+'-expected.json'),JSON.stringify(model,null,2));
 };
 // Keep synthetic identifiers short: nested evidence bindings must fit the existing 4 MiB ceiling.
@@ -32,7 +33,14 @@ async function selectPlanningFixture(page){
   });
 }
 function fill(x,context){const m=structuredClone(x);Object.assign(m.design,{id:'S',revision:'r1',targetVersion:context.snapshot.product.targetVersion,environmentId:'T'});const zones=[...new Set(context.hostZones.map(h=>h.zone))];m.topology.clusters=[{id:'C'}];m.topology.dcs=zones.map(z=>({id:'D'+z,region:'SYNTHETIC'}));m.topology.azs=zones.map(z=>({id:'Z'+z,dcId:'D'+z}));m.topology.racks=zones.map(z=>({id:'R'+z,azId:'Z'+z,powerDomain:'P'+z,networkDomain:'N'+z}));m.topology.hosts.forEach(h=>{const z=context.hostZones.find(v=>v.id===h.id).zone;Object.assign(h,{physicalId:'S'+h.id.slice('Server-'.length),clusterId:'C',azId:'Z'+z,rackId:'R'+z})});m.infrastructure=makeInfrastructure(context,m.design.targetVersion);for(const h of m.infrastructure.hosts)Object.assign(h,{cpuPhysicalCores:256,memoryGiB:4096,dataUsableGiB:100000});m.evidence.forEach(e=>Object.assign(e,{designId:m.design.id,revision:'r1',targetVersion:context.snapshot.product.targetVersion,environmentId:'T',source:'t:'+e.id,sourceVersion:'r1',sha256:'a'.repeat(64),collectedAt:'2026-01-01T00:00:00Z',validUntil:'2099-01-01T00:00:00Z',owner:'T',result:'pass',limitations:'Synthetic'}));return addComparisonEvidence(fillCapabilities(addSwitchUplink(fillCapabilities(m,context)),context));}try{
-await p.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');await selectPlanningFixture(p);ck('ordinary-plan-no-empty-observation-sheets',await p.evaluate(()=>!buildExcelSheets(latestDesignData).some(s=>['受控对照证据','多资源同窗核对','DN复制积压核对','短区间与设备高水位','端口与出口队列','共享链路区间计数','现场采集核对','网络接口与共享链路','存储设备映射','块设备区间观测','物理网卡区间观测','DN副本采集核对','联合资源观测','恢复观测','追赶曲线','联合服务负载','未决事务核对','故障覆盖矩阵','跑批全窗口观测'].includes(s.name))));ck('helper-hidden-before-cases',await p.locator('[data-cn-recovery-template]').isHidden());
+await p.goto('file://'+path.resolve('goldendb-architecture-designer/index.html')+'?inputs=all');
+// Exercise the user-initiated link for all workbooks. Standard export tests cover the automatic path.
+await p.evaluate(()=>{
+  document.addEventListener('click',event=>{
+    if(!event.isTrusted&&event.target.matches('#preparedFullExcel'))event.preventDefault();
+  },true);
+});
+await selectPlanningFixture(p);ck('ordinary-plan-no-empty-observation-sheets',await p.evaluate(()=>!buildExcelSheets(latestDesignData).some(s=>['受控对照证据','多资源同窗核对','DN复制积压核对','短区间与设备高水位','端口与出口队列','共享链路区间计数','现场采集核对','网络接口与共享链路','存储设备映射','块设备区间观测','物理网卡区间观测','DN副本采集核对','联合资源观测','恢复观测','追赶曲线','联合服务负载','未决事务核对','故障覆盖矩阵','跑批全窗口观测'].includes(s.name))));ck('helper-hidden-before-cases',await p.locator('[data-cn-recovery-template]').isHidden());
 await p.evaluate(()=>{resetForm();setSyntheticPlanningInputs();$('deploymentMode').value='local2az';$('growthFactor').value='1';const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);Object.assign(t,{qps:16000,workloadMode:'split',onlineSqlPerTxn:20,onlineCoreTps:50,onlineBenchmarkSource:'Test',onlineCount:4,batchCount:2,batchRateMode:'work',batchAmount:360000,batchWindow:1,batchCoreTps:100,batchCpuLimit:.7,batchGrowth:1,batchWindowCheck:true,batchEfficiency:.8,batchLostCn:0,batchPauseMinutes:5,batchRetryRatio:.1,batchBenchmarkSource:'Test',jointDnTps:1000});render();const plan=latestDesignData.tenantPlans[0];t.dnGroupDataInput=JSON.stringify(Array(plan.shardCount).fill(plan.futureDataTb/plan.shardCount));render();});
 const payload=await p.evaluate(()=>{const context=getProductionContext(latestDesignData);return {context,material:GoldenDBProductionContract.template(context),plan:JSON.stringify(latestDesignData)}}),context=payload.context;let material=attach(fill(payload.material,context),context);const first=context.cnPools.find(x=>x.workloadKey==='online'&&x.az==='0'),lost=[context.components.find(c=>c.id===first.memberIds[0]).hostId],caseId='PARTIAL-HOST';
 for(const pool of context.cnPools){const base=material.cnEnvelope.points.find(x=>x.poolId===pool.id),source=material.capacityProfiles.records.find(x=>x.id===base.profileId),record=structuredClone(source),point=structuredClone(base),q=structuredClone(material.cnEnvelope.requests.find(x=>x.poolId===pool.id));record.id='PART-'+source.id;record.scenario='host-loss';record.measurement.unavailableHostIds=[...lost];record.rate={basis:'safe',factor:null,unit:pool.unit,value:pool.workloadKey==='online'?(pool.az==='0'?352:528):(pool.az==='0'?70:90)};point.id='PART-'+base.id;point.profileId=record.id;point.caseId=caseId;point.run={id:'partial-joint',start:'2026-10-02T00:00:00Z',end:'2026-10-02T01:00:00Z'};point.activeCnIds=point.activeCnIds.filter(id=>!lost.includes(context.components.find(c=>c.id===id).hostId));q.id='PART-'+q.id;q.pointId=point.id;q.caseId=caseId;q.unavailableHostIds=[...lost];q.targetScope='routed';q.window=null;material.capacityProfiles.records.push(record);material.cnEnvelope.points.push(point);material.cnEnvelope.requests.push(q);}

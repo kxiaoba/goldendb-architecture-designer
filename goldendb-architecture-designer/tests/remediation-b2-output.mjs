@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto';
 import { normalizeTenantIdentity } from './normalize-tenant-identity.mjs';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const archive = path.join(path.dirname(project), 'outputs/goldendb-remediation-20260906/b2');
-const out = process.env.REMEDIATION_TEST_OUTPUT || path.join(archive, 'evidence');
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '/Users/xiaoba/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs');
+const archive = path.join(process.env.GOLDENDB_HISTORICAL_ROOT || path.dirname(project), 'outputs/goldendb-remediation-20260906/b2');
+const out = process.env.REMEDIATION_TEST_OUTPUT || path.join(path.dirname(project), 'outputs/goldendb-remediation-20260906/b2/evidence');
+const { chromium } = await import(process.env.PLAYWRIGHT_ENTRY || process.env.PLAYWRIGHT_MODULE || 'playwright');
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
@@ -16,7 +16,7 @@ page.on('pageerror', error => errors.push(error.message));
 const results = [];
 const hash = value => createHash('sha256').update(value).digest('hex');
 async function setup(source, module, environment, mode, count) {
-  await page.goto('file://' + path.join(source, 'index.html'));
+  await page.goto('file://' + path.join(source, 'index.html')+'?view=expert');
   return page.evaluate(({ module, environment, mode, count }) => {
     $('designModule').value = module;
     $('environmentType').value = environment;

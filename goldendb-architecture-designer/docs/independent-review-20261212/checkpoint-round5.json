@@ -1,0 +1,262 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "status": "第五轮 T11 模块和归档通过，浏览器实机待验。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第五轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第五轮验证结果.json",
+  "resultsSha256": "bdac9179d726c4ac8a44f60e8755496db895cd6e338e0bf1b62152cf20998d88",
+  "archive": "GoldenDB-双页组网设计-第五轮-20261213.zip",
+  "archiveSha256": "d3036b7c2e5bc98a5ac9e2c4192e63e843eaab723eff3609c30dad9be783161c",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "99/99",
+    "unpackedFocused": "9/9",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 6,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读"
+  ],
+  "next": "下次从 T12 同中心 DN 重建开始，复算 34、36、38 台，区分结构通过、业务接管与可用重建位置。",
+  "resume": [
+    {
+      "task": "T12",
+      "file": "fixed-planner.js",
+      "anchor": "function assessDnRebuild(",
+      "line": 208,
+      "scope": "下次从 T12 同中心 DN 重建开始，复算 34、36、38 台，区分结构通过、业务接管与可用重建位置。"
+    },
+    {
+      "task": "T12",
+      "file": "docs/independent-review-20261212/recheck.cjs",
+      "anchor": "function placement(serverCount",
+      "line": 137,
+      "scope": "复用四租户样例。34 台不足，36 台有 8 个 DN 故障情景存在位置缺口，38 台空闲主机的资格须另核。"
+    },
+    {
+      "task": "T12",
+      "file": "app.js",
+      "anchor": "function getDnRebuildAudits(",
+      "line": 1507,
+      "scope": "核对专业页备用主机的资源、同组反亲和、可用主机池与故障域，避免把空闲槽位当作有效余量。"
+    },
+    {
+      "task": "T12",
+      "file": "power-conditions.js",
+      "anchor": "function evaluate(input,c,m,scopeReport",
+      "line": 14,
+      "scope": "增加不同机柜共用电源和不合规空闲机两个反例。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-dn-rebuild-evidence.js",
+      "anchor": "function review(input,expected,",
+      "line": 121,
+      "scope": "核验重建证据与当前设计的一致性，保留未知和阻断。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "在 Chrome 能启动时复跑六套浏览器用例，补验专业页确认应用、真实导出回读和 1440、390 像素布局，再做首次使用者计时。"
+    }
+  ],
+  "pending": [
+    "T12 DN 重建与共用电源故障域",
+    "T14 浏览器实机与五人计时",
+    "T13、T15、T16 跨制品、现场演练及签审",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round4.json",
+  "changes": [
+    {
+      "task": "T11",
+      "file": "fixed-planner.js",
+      "anchor": "function assessCnHostLoss(",
+      "line": 179,
+      "scope": "按业务 CN 角色和租户编号逐台移除，同中心计算剩余数量，运维 CN 不计入业务。"
+    },
+    {
+      "task": "T11",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "function cnHostLossHtml(",
+      "line": 146,
+      "scope": "固定台数页与部署清单 HTML 共用同一份逐机影响表。"
+    },
+    {
+      "task": "T11",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "cnHostLoss:api.assessCnHostLoss",
+      "line": 364,
+      "scope": "诊断 JSON 新增 cnHostLoss，冻结快照不变。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function getCnHostInventory(",
+      "line": 7746,
+      "scope": "按租户、负载、中心、主机建立有效实例清单，排除重复主机编号、异常角色和资源预算问题。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function getActualCnCapacityAudits(",
+      "line": 7782,
+      "scope": "按每台主机实际承载的同一租户 CN 数，分别计算失效后的 TPS 和 QPS。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function getActualBatchWindowAudits(",
+      "line": 7816,
+      "scope": "跑批按同机损失和申报不可用数中的较大值核算，事务和 SQL 共用一个窗口。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function getCnFailureObservations(",
+      "line": 7855,
+      "scope": "仅列出匹配本次单机失效和幸存主机的同次资源观测，发送和接收方向分开。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function getCnHostLossReview(",
+      "line": 7881,
+      "scope": "统一组织逐机失效、主机资源和观测明细，生成同机多租户提示。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "function renderCnHostLossReview(",
+      "line": 7950,
+      "scope": "校验与交付显示情景和明细，每表最多预览 80 行。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "renderCnHostLossReview(data)+",
+      "line": 5525,
+      "scope": "接入专业页。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "const hostLossReview=getCnHostLossReview(data);",
+      "line": 8605,
+      "scope": "写入 Excel 方案摘要。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "hostLossReview.warnings.forEach",
+      "line": 8779,
+      "scope": "逐机写入风险水位。精简版沿用风险表中的问题与待办。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "anchor": "hostLossReview?.tables",
+      "line": 8922,
+      "scope": "完整审计 Excel 新增三张表，保留全部数据行。反推模式不带出业务吞吐。"
+    },
+    {
+      "task": "T11",
+      "file": "styles.css",
+      "anchor": ".cn-host-loss {",
+      "line": 2671,
+      "scope": "折叠明细与表格局部滚动。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/cn-host-loss.cjs",
+      "anchor": "const planFor=",
+      "line": 14,
+      "scope": "固定数量落位、同机多个实例、跑批窗口、资源观测与工作表回读。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/rd-12a-delivery-sites-ui.mjs",
+      "anchor": "const report=getCnHostLossReview(d);",
+      "line": 85,
+      "scope": "专业页与完整审计表一致性、反推和窄屏。待实机。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/rd-12b-fixed-drsp-delivery-ui.mjs",
+      "anchor": "const loss=sourceJson.cnHostLoss;",
+      "line": 93,
+      "scope": "固定数量页面、诊断 JSON 和部署 HTML 主机编号一致性。待实机。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/regression-inventory.json",
+      "anchor": "\"file\": \"cn-host-loss.cjs\"",
+      "line": 19,
+      "scope": "登记核心回归。"
+    },
+    {
+      "task": "验证",
+      "file": "docs/independent-review-20261212/verify-dual.py",
+      "anchor": "'cn-host-loss.cjs'",
+      "line": 17,
+      "scope": "在解压副本中执行新增用例及合成观测核对。"
+    },
+    {
+      "task": "交付",
+      "file": "README-delivery.md",
+      "anchor": "在固定台数页展开",
+      "line": 17,
+      "scope": "补充两个入口、预算和剩余承载口径。"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "1d647c5ddd078dfbccd6a967f7b3c72dd66fdfe7b05ad5d0176a68d7679db8a0",
+    "app.js": "c351af23063aba226645bb2fd2fb934b6a5a14d403376b1b6fadb569408005f2",
+    "docs/independent-review-20261212/recheck.cjs": "fc80eb399777bd87cb2d97e9ae498be30d2921e7145459dd383053ca503c76a9",
+    "docs/independent-review-20261212/verify-dual.py": "b853e0854b1711597fd23a12300d46f08e69d808b97f0b713efd0f8ee862cb6d",
+    "fixed-constraints-ui.js": "ea4ceee8a02040bdde5a3a131a7c935f3644e4ccd36261858d2e42011905aa39",
+    "fixed-dn-rebuild-evidence.js": "ee4b219b67ec988d4c3e58b0906dbdb381043b13b95160aa3bc6905605559bb3",
+    "fixed-planner.js": "d51e92c5bce7d0e8566d5a0cc0413d1fbbfde04afbbc4f17ed387c3ae941c562",
+    "power-conditions.js": "20ced5723d0fdec38cbe9933a836248087655de9b06ff32f1ee1f21c6b3ea719",
+    "styles.css": "b93415a465c31fc6233ed07f4b672c5802fea084d4236a6e7bd80b846f612387",
+    "tests/cn-host-loss.cjs": "dc69169bee0f856cbbc0e67ac9ac416af04b90f3433c0eb5e6c477775b91dc3f",
+    "tests/design-workspace-ui.mjs": "b4d3b8340c5c0e8ed19295b2be8debca8724c4209d940896ce984c1cb516f7ef",
+    "tests/rd-12a-delivery-sites-ui.mjs": "843a65ce556cbfd9a79d81f50042eae6f9a0d539eed5997ceffde0d6423003ee",
+    "tests/rd-12b-fixed-drsp-delivery-ui.mjs": "1338a4789df83e244fa8eb2568e62093acc9d5a0cd8e413ed1b3229b2c92dc2a",
+    "tests/regression-inventory.json": "fa951bbd6e4197b01b1d2f7a86c1ab4c37c1d27010cb190d4c0b524cbfb0c741"
+  },
+  "previousSha256": "a1e3a72b84847a9b495bf1013522aa11e43048d1a486ef59b9c34abc6779bc07",
+  "currentSha256": "ce2f4c8d51889c7327e9976190597c5b00386199ce9a85dccd6eaa0cddcd2b99",
+  "observations": "observations-round5.json",
+  "observationsSha256": "c5eebff92a2629afa5a90746c5ab58769e5e3b002c6e0a722d7e23bb045f7fed"
+}

@@ -1,0 +1,26 @@
+{
+  "batch": "RD-20",
+  "date": "2026-12-01",
+  "scope": ["A 同城 V6 物理行存清单和预检", "B 业务实测计算、逐笔对账及 BenchBase 证据接口"],
+  "verification": {
+    "requiredCorePassed": 89,
+    "browserSuitesBlockedBeforePage": 52,
+    "browserBlock": "required suites lack Playwright in this connected workspace; exact unpacked bundle entry test also stops at import",
+    "runtimeFilesVerified": 147,
+    "reproducibleZip": true,
+    "archiveSha256": "5edce86a71c359d3d58f4d59b146dadfb99dca25b191dc1f3e59534486b6638c",
+    "syntheticDnCases": 42,
+    "saturatedReplicaSlotsPerHostLoss": 4,
+    "actualCpSat": "pending: approved distribution of pinned dependency not available",
+    "actualBenchBase": "pending: no Java runtime and no target GoldenDB isolated build/driver",
+    "productionApproved": false
+  },
+  "deferred": [
+    "按批准资料验证真实 V6 构建、资产、OR-Tools 求解及项目故障演练",
+    "同冻结 C 交付包与跨会话只读续审，另行授权",
+    "真实 Chrome 离线下载、导入和窄屏，Excel 打开和回存",
+    "独立核验日志容量口径和真实取数后再变更默认估算",
+    "异地、列存/HTAP、完整V7专项"
+  ],
+  "published": false
+}

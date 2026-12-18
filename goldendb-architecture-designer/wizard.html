@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GoldenDB 快速设计</title>
+  <link rel="stylesheet" href="./wizard.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <nav aria-label="规划导航">
+      <span class="mode-mark" aria-current="page">快速设计</span>
+      <button type="button" id="proNav" class="mode-link">专业设计</button>
+      <a href="./business-intake.html">调研模板</a>
+      <a href="./storage-specialty.html">行存／列存／HTAP 专项</a>
+      <a href="./fixed-constraints.html">固定台数</a>
+      <a href="./drsp-planning.html">DRSP</a>
+    </nav>
+    <h1>GoldenDB 组网设计</h1>
+    <p>先确认业务和故障范围，再核对站点缺口。容量、负载和主机资料可稍后补齐。</p>
+  </div>
+</header>
+<main class="wrap workspace">
+  <section class="input-pane" aria-labelledby="facts-heading">
+    <div class="panel-heading">
+      <h2 id="facts-heading">四项组网条件</h2>
+      <button id="resetWizard" class="quiet" type="button">清空</button>
+    </div>
+    <p id="wizardStartup" role="status">正在初始化。如选项持续为空，请检查解压目录是否完整后刷新。</p>
+    <div id="wizardInputs">
+      <div class="quick-groups" id="baseFields">
+        <label>1　规划用途<select id="purpose"><option value="unknown">待确认</option><option value="new">新建</option><option value="replacement">数据库替换</option><option value="expansion">扩容</option></select></label>
+        <div class="scene-picker">
+          <label for="sceneSearch">2　业务场景 <small>可搜索</small></label>
+          <select id="scene" hidden></select>
+          <input id="sceneSearch" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+            aria-controls="sceneOptions" aria-describedby="sceneHelp" autocomplete="off" spellcheck="false"
+            maxlength="80" placeholder="输入行业或业务，如清算">
+          <span id="sceneHelp" class="scene-sr">输入关键词筛选，方向键上下移动，回车选定，Esc 取消。</span>
+          <div class="scene-popup" id="scenePopup" hidden>
+            <div id="sceneOptions" role="listbox" aria-label="业务场景"></div>
+            <div id="sceneStatus" role="status"></div>
+          </div>
+        </div>
+        <label>3　需要承受的故障<select id="failureScope"></select></label>
+        <label>4　现有机房<select id="siteInventory"></select></label>
+      </div>
+      <fieldset id="customSites" hidden aria-describedby="customSitesHelp">
+        <legend>按城市盘点机房</legend>
+        <p id="customSitesHelp">只统计现有可用机房。城市归属或数量未确认时留空，确认没有请填 0。切换到预设会清空本栏。</p>
+        <div class="fields">
+          <label>生产城市现有机房数<input id="localSiteCount" type="number" min="0" step="1" inputmode="numeric" placeholder="待盘点"></label>
+          <label>异地现有机房数<input id="remoteSiteCount" type="number" min="0" step="1" inputmode="numeric" placeholder="待盘点"></label>
+          <label id="cityCountGroup" hidden>异地城市数<input id="remoteCityCount" type="number" min="1" step="1" inputmode="numeric" placeholder="未知留空"><small>只统计现有异地机房所在的城市。</small></label>
+          <label id="drspPairGroup" hidden>按 DRSP 双集群规划<select id="drspPair"><option value="">待确认</option><option value="yes">是，各地一个集群</option><option value="no">否，另行评估</option></select><small>仅用于比较方案，仍需核对复制范围。</small></label>
+          <label>拟新增机房数<input id="plannedSiteCount" type="number" min="0" step="1" inputmode="numeric" placeholder="不计入现有资源"></label>
+          <label>站点备注（可选）<input id="siteMemo" type="text" maxlength="200" placeholder="如 A、B 同城，C 拟建"></label>
+        </div>
+      </fieldset>
+      <button type="button" id="jumpToAdvice" aria-controls="networkCard">
+        <span id="compactAdvice"></span><span>查看建议 ↓</span>
+      </button>
+      <details id="targetFields">
+        <summary>恢复目标、指定组网与兼容要求</summary>
+        <div class="fields">
+          <label id="dependencyBox" hidden>中断是否阻断核心交易<select id="criticalDependency"><option value="unknown">待确认</option><option value="yes">会阻断</option><option value="no">不会阻断</option></select></label>
+          <label>指定评估的组网<select id="topology"></select></label>
+          <label>目标兼容需求<select id="compatibility"></select></label>
+          <label>RPO（秒）<input id="rpoSeconds" type="number" min="0" step="1"><small>本次故障允许丢失的数据时长。零丢失请填 0。</small></label>
+          <label>RTO（秒）<input id="rtoSeconds" type="number" min="1" step="1"><small>恢复业务所需的最长时间。改变故障范围后需重填。</small></label>
+        </div>
+      </details>
+      <details id="demandFields">
+        <summary>容量、联机峰值与跑批窗口</summary>
+        <fieldset><legend>单份数据量</legend><div class="fields">
+          <label>容量口径<select id="capacityBasis"><option value="planned">目标期单份净量</option><option value="current">当前业务数据总量</option><option value="unknown">待确认</option></select></label>
+          <label><span id="capacityLabel">目标期单份净量（TB）</span><input id="dataTb" type="number" min="0" step="any" inputmode="decimal"><small id="capacityHint">按单实例／单租户填写，已含增长、索引和随副本日志，不重复累计副本。</small></label>
+          <label id="growthGroup" hidden>数据年增长（%）<input id="growthPercent" type="number" min="0" step="any" inputmode="decimal"><small id="growthHint">未知留空。默认按 3 年初算，可在高级项调整。</small></label>
+        </div>
+          <details id="capacityDetails">
+            <summary>容量明细与独立备份（选填）</summary>
+            <div class="fields">
+              <label id="indexGroup" hidden>索引占表数据（%）<input id="indexPercent" type="number" min="0" step="any" inputmode="decimal"><small>可大于 100%。未知请留空。</small></label>
+              <label id="logGroup" hidden>随副本日志（TB）<input id="replicaLog" type="number" min="0" step="any" inputmode="decimal"><small>每份数据的日志预留，按当前量填写。</small></label>
+              <label>独立备份池（TB）<input id="externalBackup" type="number" min="0" step="any" inputmode="decimal"><small>单独列出，不并入单份容量。未知请留空。</small></label>
+            </div>
+          </details>
+        </fieldset>
+        <fieldset><legend>同一峰值窗口</legend><div class="fields">
+          <label>SQL QPS<input id="qps" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>事务 TPS<input id="tps" type="number" min="0" step="any" inputmode="decimal"></label>
+        </div></fieldset>
+        <fieldset><legend>跑批</legend>
+          <label>是否跑批<select id="batch"><option value="unknown">待确认</option><option value="none">已确认无跑批</option><option value="present">有跑批</option></select></label>
+          <div class="fields" id="batchDetails" hidden>
+            <label>总事务数<input id="batchTransactions" type="number" min="0" step="1"></label>
+            <label>SQL 总数<input id="batchSql" type="number" min="0" step="1"></label>
+            <label>完整窗口（秒）<input id="batchWindowSeconds" type="number" min="1" step="1"></label>
+            <label>与联机重叠<select id="batchOverlap"><option value="unknown">待确认</option><option value="none">不重叠</option><option value="present">有重叠</option></select></label>
+          </div>
+          <details id="batchEvidence" hidden>
+            <summary>按采样核对截止时间与热点分片</summary>
+            <label>跑批工作量时点<select id="batchBasis"><option value="unknown">待确认</option><option value="current">当前</option><option value="planned">目标期</option></select></label>
+            <label>窗口采样明细
+              <small id="sampleFormat">按窗口起点计秒，每段一行，按逗号或制表符分隔。可从表格粘贴，无表头。</small>
+              <small>开始秒、结束秒、联机事务数、联机 SQL 数、跑批事务数、跑批 SQL 数</small>
+              <textarea id="batchSamples" rows="4" spellcheck="false" aria-describedby="sampleFormat" placeholder="0,30,3000,150000,360000,2400000&#10;30,60,6000,30000,240000,3600000"></textarea>
+            </label>
+            <small>填同段内互不重复的完成量，不能填速率或累计读数。每行末尾可追加分片的本地计数，例如 ,G1:1200:9500,G2:800:7100。各段须使用同一分片清单。</small>
+            <label>跑批与采样来源<input id="batchSource" type="text" maxlength="400" placeholder="作业或报告编号、起始时间与时区"><small>修改采样、窗口或工作量后请重新确认来源。</small></label>
+          </details>
+        </fieldset>
+      </details>
+      <details id="advancedFields">
+        <summary>项目、来源、机型与判断口径</summary>
+        <p id="sourceHistory" class="subtle" hidden></p>
+        <div class="fields">
+          <label>项目编号<input id="projectId" type="text" maxlength="200" placeholder="待确认"><small>导入项目的编号只读。切换项目请清空或重新导入。</small></label>
+          <label>目标期（年）<input id="years" type="number" min="0" max="100" step="1"><small>初筛参考 3 年。填 0 表示当期。</small></label>
+          <label>联机负载时点<select id="onlineBasis"><option value="current">当前峰值</option><option value="planned">目标期峰值</option><option value="unknown">待确认</option></select></label>
+          <label>主机档位<select id="host"></select></label>
+          <label>数据盘 RAID<select id="raid"><option value="unknown">待确认</option><option value="raid10">RAID10</option><option value="other">其他或外部存储</option></select></label>
+          <label>容量来源<input id="capacitySource" type="text" maxlength="400" placeholder="容量报告编号、日期或位置"></label>
+          <label>负载来源<input id="onlineSource" type="text" maxlength="400" placeholder="同窗监控或压测记录"></label>
+          <label>形态判断口径<select id="policy"><option value="guide">金融应用指南参考</option><option value="comparison">项目矩阵 · 仅比较</option><option value="project">参考矩阵 · 登记项目批准记录</option></select></label>
+          <label id="policyRefLabel" hidden>项目策略版次及批准记录
+            <input id="policyRef" type="text" maxlength="240" placeholder="填写可追溯文件和批准单号">
+          </label>
+        </div>
+        <fieldset id="customHost" hidden>
+          <legend>实际机型</legend>
+          <p class="subtle" id="retainedHostNote" hidden></p><div class="fields">
+            <label>物理核<input id="cores" type="number" min="1" step="1"></label>
+            <label>内存（GB）<input id="memoryGb" type="number" min="1" step="any"></label>
+            <label>数据盘块数<input id="diskCount" type="number" min="1" step="1"></label>
+            <label>单盘标称 TB<input id="diskTb" type="number" min=".001" step="any"></label>
+          </div>
+        </fieldset>
+      </details>
+    </div>
+    <button type="button" id="firstIssue" hidden></button>
+    <div class="file-section">
+      <details id="filePanel"><summary>从文件继续</summary>
+      <label for="wizardFile">选择草稿、完整交接或业务调研（JSON / XLSX）
+        <input type="file" id="wizardFile" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      </label>
+      <details id="textPanel">
+        <summary>粘贴 JSON 内容</summary>
+        <label for="importText">草稿、完整交接或基础调研</label>
+        <textarea id="importText" rows="5" aria-describedby="textHint fileStatus textPending" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在此粘贴完整的 JSON 文本"></textarea>
+        <p id="textHint" class="subtle">仅在本机校验，载入项目后清空文本。编辑文本会取消正在读取的文件或待确认的选择。Excel 请用上方文件选择器。</p>
+        <div class="next-actions">
+          <button type="button" id="importJson">校验并导入</button>
+          <button type="button" class="quiet" id="clearImportText">清空文本</button>
+        </div>
+      </details>
+      </details>
+      <p id="textPending" class="subtle" role="status" hidden>粘贴的内容尚未载入，不随当前项目保存。刷新或关闭前请另存原文。</p>
+      <label for="intakeTenant" id="intakeTenantBox" hidden>选择要初筛的业务
+        <select id="intakeTenant"></select>
+      </label>
+      <p id="fileStatus" role="status"></p>
+      <section class="unit-review" id="unitReview" hidden aria-labelledby="unitTitle">
+        <h3 id="unitTitle">核对容量单位</h3>
+        <p>1 TiB = 1.099511627776 TB。仅换算容量，索引比例和年限保持原值，独立备份另计。</p>
+        <ul id="unitValues"></ul>
+        <button type="button" id="confirmUnit">确认换算为 TB 并载入</button>
+      </section>
+      <button id="cancelImport" class="quiet" type="button" hidden>取消导入，返回原项目</button>
+      <p id="projectStamp" class="subtle"></p>
+      <p id="unitHistory" class="subtle" hidden></p>
+      <p id="changeStatus" class="subtle" role="status"></p>
+      <p id="expertChanges" role="status" hidden>专业参数已修改，仅保留在当前窗口。向导草稿和完整项目交接均不含专业参数，刷新或关闭前请另行导出专业结果。</p>
+      <button id="saveDraft" class="quiet" type="button">保存向导草稿 JSON</button>
+      <div class="download-note" id="draftDownload" role="status" hidden>
+        <span id="draftNotice"></span>
+        <div class="download-actions">
+          <a id="draftRetry" hidden></a>
+          <button id="draftConfirm" type="button" class="quiet" hidden>确认已保存草稿</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="result-pane" id="resultPane" aria-labelledby="result-heading">
+    <div class="panel-heading">
+      <h2 id="result-heading">组网建议</h2>
+      <span class="subtle" id="reviewStage"></span>
+    </div>
+    <div class="result-summary" id="networkCard">
+      <h3 id="networkTitle" role="status" tabindex="-1"></h3>
+      <p id="networkReason"></p>
+      <p id="networkSelection" class="subtle"></p>
+      <button id="useRecommendation" type="button" hidden>采用此候选进行评估</button>
+      <button id="nextCheck" type="button" class="quiet" hidden></button>
+    </div>
+    <div id="issues" aria-live="polite"></div>
+    <section id="quickDiagram" class="result-section" hidden>
+      <h3 id="quickDiagramTitle"></h3>
+      <div id="quickSites" class="quick-sites" role="list" aria-label="候选中心布局"></div>
+      <p class="subtle" id="diagramScope"></p>
+    </section>
+    <section id="deskActions" class="result-section">
+      <button type="button" id="openProfessional">进入专业设计</button>
+      <p class="subtle" id="deskStatus" role="status">自动带入当前资料。切换页面时专业参数保留在本窗口。</p>
+      <div id="proOverview" hidden></div>
+    </section>
+    <section id="profileSection" class="result-section" hidden>
+      <h3>场景验收重点</h3>
+      <p id="profileSummary"></p>
+      <p id="purposeNote"></p>
+      <details><summary>更多核对项</summary><ul id="profileNotes"></ul></details>
+    </section>
+    <div class="result-section" id="shapeSection">
+      <h3>容量与联机形态初筛</h3>
+      <p id="conclusion" role="status"></p>
+      <a id="source" href="#" target="_blank" rel="noopener" hidden>查看依据</a>
+      <p id="policySummary"></p>
+    </div>
+    <dl class="measurements" id="measures">
+      <div><dt>目标期容量参考</dt><dd id="volume">—</dd><small id="volumeSignal"></small></div>
+      <div><dt>SQL QPS</dt><dd id="qpsValue">—</dd><small id="qpsSignal"></small></div>
+      <div><dt>事务 TPS</dt><dd id="tpsValue">—</dd><small id="tpsSignal"></small></div>
+    </dl>
+    <p id="capacityFormula" class="subtle"></p>
+    <p id="targetSummary" class="subtle"></p>
+    <section id="quickStorage" class="result-section" hidden>
+      <h3>单份数据的存储下限</h3>
+      <p id="diskMinimum"></p><p id="diskNote" class="subtle"></p>
+    </section>
+    <section id="batchPanel" class="result-section" hidden aria-label="跑批窗口复核">
+      <h3>跑批窗口复核</h3>
+      <p id="batchRates" class="subtle" hidden></p>
+      <div id="batchReview" hidden aria-live="polite"></div>
+      <details id="batchTrace" hidden></details>
+      <button type="button" id="reviewSamples" class="quiet">查看或补充采样</button>
+      <p class="subtle">完整项目交接保留采样原文。基础调研只保留工作量、窗口、时点和来源。</p>
+    </section>
+    <p id="loadCaution" hidden></p>
+    <section id="deploymentReference" class="result-section" hidden>
+      <h3 id="deploymentReferenceTitle"></h3><p id="deploymentReferenceText"></p>
+      <a id="deploymentReferenceSource" target="_blank" rel="noopener">典型组网依据</a>
+    </section>
+    <section id="candidateSection" class="result-section" hidden>
+      <h3>产品评估入口</h3>
+      <ul id="candidates"></ul>
+    </section>
+    <section class="result-section">
+      <details id="pendingDetails">
+        <summary id="pendingSummary">查看待核对事项</summary>
+        <ul id="pending"></ul>
+      </details>
+      <p class="subtle">有匹配的构建、硬件、标定和业务资料后，在专家页先预览差异，再隔离试算。初筛结论供规划评审。</p>
+      <div class="next-actions">
+        <button id="saveProject" type="button" disabled>下载完整项目交接</button>
+        <button id="saveIntake" class="quiet" type="button" disabled>仅下载基础调研 JSON</button>
+        <span class="standalone-link">独立入口 · <a href="./index.html?view=expert">打开专家规划</a>（不带入资料）</span>
+        <a id="drspLink" href="./drsp-planning.html" hidden>核对 DRSP 双集群</a>
+      </div>
+      <div class="download-note" id="handoffDownload" role="status" hidden>
+        <span id="handoffNotice"></span>
+        <div class="download-actions">
+          <a id="handoffRetry" hidden></a>
+          <button id="handoffConfirm" type="button" class="quiet" hidden>确认已保存交接文件</button>
+        </div>
+      </div>
+      <p id="handoffHint" class="subtle"></p>
+    </section>
+  </section>
+</main>
+<section id="professionalDesk" hidden aria-label="专业设计">
+  <header class="desk-bar">
+    <button type="button" id="backToQuick">返回快速设计</button>
+    <strong>专业设计</strong><span id="deskProject"></span>
+    <span id="deskConnection" role="status">正在连接…</span>
+  </header>
+  <div id="deskFrame"></div>
+</section>
+<script src="./strict-json-source.js"></script>
+<script src="./version-capabilities.js"></script>
+<script src="./business-intake.js"></script>
+<script src="./business-intake-xlsx-zip.js"></script>
+<script src="./business-intake-xlsx-fields.js"></script>
+<script src="./business-intake-xlsx.js"></script>
+<script src="./batch-window-review.js"></script>
+<script src="./planning-wizard.js"></script>
+<script src="./design-workspace.js"></script>
+<script src="./quick-workspace.js"></script>
+<script src="./planning-wizard-ui.js"></script>
+</body>
+</html>

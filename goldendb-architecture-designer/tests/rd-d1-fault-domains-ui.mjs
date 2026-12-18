@@ -13,14 +13,14 @@ async function download(selector,file){const pending=page.waitForEvent('download
 async function load(material){await page.locator('#productionReview [data-file]').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(material))});await page.waitForFunction(expected=>JSON.stringify(GoldenDBProductionView.material(getProductionContext(latestDesignData)))===expected,JSON.stringify(material));}
 let original,material,forwardReport;
 try{
- await page.goto(pathToFileURL(path.resolve('index.html')).href);
+ await page.goto(pathToFileURL(path.resolve('index.html')).href+'?view=expert');
  await read(()=>{$('planningProduct').value='v6-distributed';$('planningBuild').value='6.1.4-P2';$('deploymentMode').value='twoSiteThreeDc';$('onlineSizingBasis').value='converted';$('sqlPerTxn').value=20;$('sqlPerTxnSource').value='Synthetic paired-count regression';render();});
  await check('forward counts DN/GTM/MGR independently and preserves original placement and snapshot',async()=>{
   const value=await read(()=>{const before=JSON.stringify(latestDesignData),r=getFaultDomainAudit(latestDesignData);return {r,changed:before!==JSON.stringify(latestDesignData),totals:[latestDesignData.totalCn,latestDesignData.dnInstances,latestDesignData.gtmNodes,getPlanServers(latestDesignData).length]};});
   assert(!value.changed);original=value.totals;forwardReport=value.r;
   const g=forwardReport.rows.filter(x=>x.groupId==='TID1-DN-G1'&&x.domainKind==='planned-zone');
   assert.deepEqual(g.map(x=>x.remaining),[2,3,3]);assert(g.every(x=>x.referenceMajority===3&&x.electionStatus==='未评估'));
-  assert.equal(forwardReport.groups.find(x=>x.type==='GTM').expected,5);assert.equal(forwardReport.groups.find(x=>x.type==='MGR').expected,3);assert(forwardReport.rows.filter(x=>x.type==='MGR').every(x=>x.referenceMajority===null));
+  assert.equal(forwardReport.groups.find(x=>x.type==='GTM').expected,5);assert.equal(forwardReport.groups.find(x=>x.type==='MGR').expected,5);assert(forwardReport.rows.filter(x=>x.type==='MGR').every(x=>x.referenceMajority===null));
   assert.match(await page.locator('#haGuide .fault-diagnostics').textContent(),/管理部署单元不套多数公式/);
  });
  await check('actual full JSON and Excel share every diagnostic row with explicit hypotheses',async()=>{

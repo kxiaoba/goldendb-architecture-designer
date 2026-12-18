@@ -12,7 +12,7 @@ const results=[], errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const build=page.locator('#planningBuild');
 const status=page.locator('#planningInputStatus');
-const url=pathToFileURL(path.resolve('index.html')).href;
+const url=pathToFileURL(path.resolve('index.html')).href+'?view=expert';
 async function check(name,fn) {
   try { await fn(); results.push({name,pass:true}); }
   catch(e){results.push({name,pass:false,error:e.stack}); console.error(name,e.message);}

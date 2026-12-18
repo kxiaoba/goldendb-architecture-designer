@@ -43,7 +43,7 @@
     return result;
   }
 
-  async function read(bytes, allowPart) {
+  async function read(bytes, allowPart, allowDirectory) {
     if (!(bytes instanceof Uint8Array) || bytes.length < 22 || bytes.length > LIMITS.file)
       fail('请选择有效 XLSX，文件上限为 2 MiB。');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -65,15 +65,19 @@
       const next = position + 46 + nameSize + short(position + 30) + short(position + 32);
       if (!nameSize || next > end || short(position + 34)) fail('ZIP 成员信息无效。');
       const name = utf8.decode(bytes.subarray(position + 46, position + 46 + nameSize));
-      if (!allowPart(name)) fail('发现 v1 模板之外的部件。旧版《系统调研表》请按迁移说明转填 v1 模板。模板内请移除宏、外部链接、嵌入对象或额外工作表。', name);
+      const isDirectory = name.endsWith('/');
+      if (isDirectory ? !allowDirectory?.(name) : !allowPart(name)) fail('发现 v1 模板之外的部件。旧版《系统调研表》请按迁移说明转填 v1 模板。模板内请移除宏、外部链接、嵌入对象或额外工作表。', name);
       if (entries.has(name)) fail('ZIP 成员名重复。', name);
       const flags = short(position + 8), method = short(position + 10);
       const compressed = long(position + 20), size = long(position + 24), offset = long(position + 42);
       if ((flags & ~0x080e) || ![0, 8].includes(method) || size > LIMITS.member ||
           (method === 0 && compressed !== size)) fail('成员超限，或使用了不支持的加密／压缩方式。', name);
+      const crc = long(position + 16);
+      if (isDirectory && (method !== 0 || size || compressed || crc || (flags & 8)))
+        fail('目录项必须为空，不能包含工作簿数据。', name);
       promised += size;
       if (promised > LIMITS.total) fail('声明解压总量超过 8 MiB。', name);
-      entries.set(name, { name, flags, method, compressed, size, offset, crc: long(position + 16) });
+      entries.set(name, { name, flags, method, compressed, size, offset, crc, isDirectory });
       position = next;
     }
     if (position !== end) fail('ZIP 目录大小不一致。');
@@ -105,7 +109,7 @@
       const data = e.method === 0 ? input : await inflate(input, e, LIMITS.total - actual);
       actual += data.length;
       if (actual > LIMITS.total || crc32(data) !== e.crc) fail('ZIP 校验值不一致或解压超限。', e.name);
-      parts.set(e.name, utf8.decode(data));
+      if (!e.isDirectory) parts.set(e.name, utf8.decode(data));
     }
     return parts;
   }

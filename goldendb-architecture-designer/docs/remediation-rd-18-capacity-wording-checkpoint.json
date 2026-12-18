@@ -1,0 +1,12 @@
+{
+  "scope": "快速推荐及专家交接容量口径文案",
+  "formulaOrSchemaChanged": false,
+  "checks": [
+    "rd-16b-wizard.cjs",
+    "rd-18-implementation-review.cjs",
+    "145 离线文件 SHA-256"
+  ],
+  "archiveSha256": "0df2d2a8d9f2b6c3ecf1543838a7f6ca198cce260d5d85a8d3ef3fe3b449adf9",
+  "published": false,
+  "next": "Chrome 端到端验收仍待"
+}

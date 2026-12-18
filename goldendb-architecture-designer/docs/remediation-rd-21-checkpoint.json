@@ -1,0 +1,17 @@
+{
+  "batch": "RD-21",
+  "date": "2026-12-01",
+  "scope": "C：同一冻结出包、项目包独立基线和只读复核",
+  "verification": {
+    "requiredCorePassed": 90,
+    "runtimeFilesVerified": 150,
+    "syntheticProjectArtifactsVerified": 22,
+    "reproducibleRuntimeZip": true,
+    "archiveSha256": "677f7617d66ff94efb0373960234714b7bd48dca5c4f3f2a62c744ee78b90cce",
+    "browser": "待验：Playwright 缺失，隔离 Chrome 启动退出码 134",
+    "desktopExcel": "待验：仅核对了生成的 OOXML 文件和冻结首表",
+    "productionApproved": false
+  },
+  "deferred": ["真实 Chrome 文件导入下载及窄屏，桌面 Excel 打开和回存", "A/B 的 CP-SAT 实跑、BenchBase 实库和正式项目签审", "D 产品扩面"],
+  "published": false
+}

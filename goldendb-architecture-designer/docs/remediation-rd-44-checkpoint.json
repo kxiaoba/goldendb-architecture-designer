@@ -1,0 +1,57 @@
+{
+  "batch": "RD-44",
+  "previous": "RD-43",
+  "tests": [
+    {
+      "file": "cn-envelope-ui.mjs",
+      "kind": "browser",
+      "cwd": "parent",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 8.02,
+      "checks": 24,
+      "passedChecks": 24,
+      "classification": null,
+      "resultError": null,
+      "log": "cn-envelope-ui/run.log"
+    },
+    {
+      "file": "cn-failover-ui.mjs",
+      "kind": "browser",
+      "cwd": "parent",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 16.61,
+      "checks": 32,
+      "passedChecks": 32,
+      "classification": null,
+      "resultError": null,
+      "log": "cn-failover-ui/run.log"
+    },
+    {
+      "file": "cn-measured-candidates-ui.mjs",
+      "kind": "browser",
+      "cwd": "parent",
+      "scope": "discovery",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 15.94,
+      "checks": 37,
+      "passedChecks": 37,
+      "classification": null,
+      "resultError": null,
+      "log": "cn-measured-candidates-ui/run.log"
+    }
+  ],
+  "evidence": "/Users/xiaoba/Documents/Codex/2026-10-25/referenced-chatgpt-conversation-this-is-an/outputs/GoldenDB-RD44/browser",
+  "remainingHistoricalSuites": 69,
+  "next": [
+    "current-candidate-ui.mjs 当前候选方案与落位校验",
+    "客户 V7 发行清单、同构建厂商支持与 PoC 原件对照",
+    "RD-38 真实业务流水和补偿签审",
+    "RD-39 已激活桌面 Excel 原生另存回读"
+  ],
+  "canDeploy": false
+}

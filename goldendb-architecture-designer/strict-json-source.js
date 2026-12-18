@@ -2,12 +2,12 @@
 (function(root){'use strict';
  const NUMBER=Symbol('original-json-number'),LIMITS={bytes:2*1024*1024,depth:64,nodes:50000,numberChars:256,pointerChars:4096};
  function problem(code,message){const e=Error(message);e.code=code;return e;}
- function parse(bytes){
-  if(bytes?.byteLength>LIMITS.bytes)throw problem('budget','JSON原文超过2MiB工具保护，非产品上限；不截断解析。');
+ function parse(bytes,profile=LIMITS){
+  if(bytes?.byteLength>profile.bytes)throw problem('budget','JSON原文超过'+profile.bytes/1024/1024+'MiB工具保护，非产品上限；不截断解析。');
   let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw problem('format','原文不是可解码的UTF-8 JSON；不猜测UTF-16或日志格式。');}
   let i=0,count=0;const ws=()=>{while(i<s.length&&/[\x20\t\r\n]/.test(s[i]))i++;},bad=()=>{throw problem('format','原文不符合本工具严格JSON格式（偏移'+i+'）；不自动修复或改写。');};
   function string(){const start=i++;while(i<s.length){const c=s[i++];if(c==='"'){let v;try{v=JSON.parse(s.slice(start,i));}catch{bad();}if(/[\uD800-\uDFFF]/u.test(v))throw problem('format','原文含未配对Unicode代理字符。');return v;}if(c==='\\')i++;else if(c.charCodeAt(0)<32)bad();}bad();}
-  function value(depth){if(depth>LIMITS.depth||++count>LIMITS.nodes)throw problem('budget','JSON超过64层或50000节点工具保护，非产品上限；不截断核对。');ws();const c=s[i];if((c==='{'||c==='[')&&depth>=LIMITS.depth)throw problem('budget','JSON容器超过64层工具保护，非产品上限。');
+  function value(depth){if(depth>LIMITS.depth||++count>profile.nodes)throw problem('budget','JSON超过64层或'+profile.nodes+'节点工具保护，非产品上限；不截断核对。');ws();const c=s[i];if((c==='{'||c==='[')&&depth>=LIMITS.depth)throw problem('budget','JSON容器超过64层工具保护，非产品上限。');
    if(c==='"')return string();
    if(c==='{'){i++;ws();const out=Object.create(null),keys=new Set();if(s[i]==='}'){i++;return out;}for(;;){ws();if(s[i]!=='"')bad();const key=string();if(keys.has(key))throw problem('ambiguous','JSON对象包含重复键：'+key.slice(0,100)+'；不采用最后一项覆盖前项。');keys.add(key);ws();if(s[i++]!==':')bad();out[key]=value(depth+1);ws();if(s[i]==='}'){i++;return out;}if(s[i++]!==',')bad();}}
    if(c==='['){i++;ws();const out=[];if(s[i]===']'){i++;return out;}for(;;){out.push(value(depth+1));ws();if(s[i]===']'){i++;return out;}if(s[i++]!==',')bad();}}

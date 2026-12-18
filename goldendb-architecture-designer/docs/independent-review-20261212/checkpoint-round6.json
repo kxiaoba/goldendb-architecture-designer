@@ -1,0 +1,293 @@
+{
+  "date": "2026-12-13",
+  "timezone": "Asia/Shanghai",
+  "status": "第六轮 T12 核心与解压包通过，浏览器和现场实测待验。",
+  "firstRound": "修改位置与续接.md",
+  "current": "第六轮修改位置与续接.md",
+  "plan": "GoldenDB组网工具独立评估与开发计划.md",
+  "cases": "测试记录与验收用例.md",
+  "baseline": "observations-after.json",
+  "baselineVerified": true,
+  "results": "第六轮验证结果.json",
+  "resultsSha256": "67542b9176f927d0fd12f7a8c1ffa671d45a5034a28909ca07d301de49fa6de0",
+  "archive": "GoldenDB-双页组网设计-第六轮-20261213.zip",
+  "archiveSha256": "95b83d7983ae44642adcd8be7720d6cd04be49aec10ce4fab5fe07201c7b07e4",
+  "verify": "verify-dual.py",
+  "entryFromRoot": "index.html",
+  "professionalFromRoot": "index.html?view=expert",
+  "quickHandoffSchema": "goldendb-project-handoff-v2",
+  "verified": {
+    "core": "100/100",
+    "unpackedFocused": "10/10",
+    "runtimeFileHashes": "165/165",
+    "identicalBuilds": true,
+    "handoffs": 80,
+    "siteDecisions": 64,
+    "initialControls": 4,
+    "riskRecurrences": 0,
+    "browserPassed": 0,
+    "browserAbortedAtLaunch": 8,
+    "humanTimingTested": false
+  },
+  "completed": [
+    "同一窗口双页往返和专业页五步输入",
+    "组网示意图、单份容量下限和条件式主机汇总",
+    "T07 当前表量、索引、日志、年增长和独立备份分开处理",
+    "第五步入口修复与重复 CN 身份检查",
+    "T07 TiB 换算与按资料分组交接",
+    "T08 跑批计数、采样缺口、重叠与热点分片",
+    "T09 标定构建与整机规格核对",
+    "T10 下调和恢复后的图表缺口",
+    "T14 快速页未保存保护",
+    "T11 四租户共享或独占 CN 的逐机失效、同中心吞吐与窗口核算、合成表格及 HTML 回读",
+    "T12 同中心 DN 重建资格与跨机柜共用电源压力情景，模块和离线包通过"
+  ],
+  "next": "下次从 T13 同一冻结版本的逻辑图、物理图、两份 Excel、实施表和 ZIP 逐项对账开始。",
+  "resume": [
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "function views(frozen)",
+      "line": 51,
+      "scope": "下次从 T13 同一冻结版本的逻辑图、物理图、两份 Excel、实施表和 ZIP 逐项对账开始。"
+    },
+    {
+      "task": "T13",
+      "file": "project-release-review.js",
+      "anchor": "async function freeze(",
+      "line": 76,
+      "scope": "先用同一组真实导出函数生成同一版材料，记录冻结摘要、主机、组件和关系。"
+    },
+    {
+      "task": "T13",
+      "file": "app.js",
+      "anchor": "function buildFrozenDeliveryWorkbooks(",
+      "line": 9125,
+      "scope": "核对两份真实工作簿的冻结标识和逐项内容，再验证原生 Excel 打开、另存和重读。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "async function inspect(",
+      "line": 153,
+      "scope": "修改一个组件后重读旧包，旧包只作历史查看。"
+    },
+    {
+      "task": "T13",
+      "file": "project-delivery.js",
+      "anchor": "async function compareWorkbook(",
+      "line": 204,
+      "scope": "编辑副本不得替代签收原件。"
+    },
+    {
+      "task": "T13",
+      "file": "tests/rd-21-frozen-delivery.cjs",
+      "anchor": "const fixture=()=>",
+      "line": 38,
+      "scope": "保留已有冻结样例，补真实导出内容比对，避免只核对模拟表。"
+    },
+    {
+      "task": "T14",
+      "file": "tests/design-workspace-ui.mjs",
+      "anchor": "async function exercise(width)",
+      "line": 12,
+      "scope": "Chrome 可用后复跑本轮 8 套用例，补 1440 与 390 像素、真实下载回读和五人计时。"
+    }
+  ],
+  "pending": [
+    "T13 同版逻辑图、物理图、两份工作簿、实施表、ZIP 与原件复核",
+    "T14 浏览器实机验证与五人计时",
+    "T15、T16 现场复建、切换回退与审批原件",
+    "自定义站点和场景搜索"
+  ],
+  "sessionOnly": "同窗口保留专业参数，刷新或关闭无法恢复整个专业工作区。",
+  "canDeploy": false,
+  "productionApproved": false,
+  "published": false,
+  "previous": "checkpoint-round5.json",
+  "changes": [
+    {
+      "task": "T12",
+      "file": "fixed-planner.js",
+      "anchor": "function pack(",
+      "line": 52,
+      "scope": "保留正常装箱规则，仅在重建试排时取单机剩余位置与逐机申报上限的较小值。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-planner.js",
+      "anchor": "function assessDnRebuild(",
+      "line": 213,
+      "scope": "先复核主机与组件目录，再输出原池及理想空闲机两种假设。保留原取证格式。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-planner.js",
+      "anchor": "function matchDnReserve(",
+      "line": 242,
+      "scope": "同中心约束匹配，保留幸存落位和同组反亲和。单机失效和供电范围同时失效分开试排。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-dn-rebuild-evidence.js",
+      "anchor": "function reserveTemplate(",
+      "line": 323,
+      "scope": "绑定当前方案、库存来源及完整物理拓扑。核对唯一资产和两个机房。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-dn-rebuild-evidence.js",
+      "anchor": "function reserveReview(",
+      "line": 342,
+      "scope": "逐机核对新增副本预算、可用性、网络和许可。区分确定缺口、待补依据及申报可排。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-dn-rebuild-evidence.js",
+      "anchor": "const outages=[]",
+      "line": 378,
+      "scope": "纯电源情景按影响范围去重，合并供电预算不足主机。另列跨机柜同名电源压力假设。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-constraints.html",
+      "anchor": "id=\"dnReserveControls\"",
+      "line": 21,
+      "scope": "新增库存模板与备用资格清单入口。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "function dnReserveHtml(",
+      "line": 143,
+      "scope": "逐机列出未落实副本、拟放位置、申报余量与供电压力结果。部署 HTML 复用该表。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "function clearReserve(",
+      "line": 198,
+      "scope": "参数或材料变更时撤销旧结果并取消在途读取。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "function paintReserve(",
+      "line": 211,
+      "scope": "当前方案与物理映射共同核算。库存模板不继承原有支持结论。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "function loadReservePreset(",
+      "line": 292,
+      "scope": "新增四租户试算入口，不预填目标构建号。原 60 台默认方案不变。"
+    },
+    {
+      "task": "T12",
+      "file": "fixed-constraints-ui.js",
+      "anchor": "dnReserve:reserveReports.get(current)",
+      "line": 466,
+      "scope": "诊断 JSON 导出逐副本试排，冻结方案保持原格式。"
+    },
+    {
+      "task": "T12",
+      "file": "app.js",
+      "anchor": "function getDnRebuildAudits(",
+      "line": 1507,
+      "scope": "专业页校验主机身份、密度、隔离和资源账本。空闲主机须有零用量审计。"
+    },
+    {
+      "task": "T12",
+      "file": "app.js",
+      "anchor": "const outstanding=new Set();",
+      "line": 1585,
+      "scope": "先排除跨池、跨 AZ、同组及超密度目标，再按待补副本分别判断潜在目标资料缺口。"
+    },
+    {
+      "task": "T12",
+      "file": "app.js",
+      "anchor": "function getDnRebuildSummary(",
+      "line": 1627,
+      "scope": "摘要和导出说明资源初算、供电影响与业务恢复的适用范围。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/dn-reserve-review.cjs",
+      "anchor": "const samples=[]",
+      "line": 12,
+      "scope": "34、36、38 台及库存、供电、账本反例。复用专业页既有 30 个独立断言。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/dn-reserve-review.cjs",
+      "anchor": "async function exercisePanel(",
+      "line": 114,
+      "scope": "核对资格模板回读、诊断、HTML、失效和异步切换。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/rd-12b-fixed-drsp-delivery-ui.mjs",
+      "anchor": "four tenants: structural minimum",
+      "line": 282,
+      "scope": "浏览器预置与重置用例已加入，实机待验。"
+    },
+    {
+      "task": "验证",
+      "file": "tests/regression-inventory.json",
+      "anchor": "\"file\": \"dn-reserve-review.cjs\"",
+      "line": 63,
+      "scope": "登记核心回归。"
+    },
+    {
+      "task": "验证",
+      "file": "docs/independent-review-20261212/recheck.cjs",
+      "anchor": "function placement(serverCount",
+      "line": 137,
+      "scope": "复算四租户落位与无证据时的判定。"
+    },
+    {
+      "task": "验证",
+      "file": "docs/independent-review-20261212/replay-dn-reserve.cjs",
+      "anchor": "async function run()",
+      "line": 37,
+      "scope": "从解压包加载实际脚本，在内存中模拟交互与文件回读。"
+    },
+    {
+      "task": "验证",
+      "file": "docs/independent-review-20261212/verify-dual.py",
+      "anchor": "replay = json.loads",
+      "line": 79,
+      "scope": "在归档复验中检查新增用例与完整脚本事件模拟。"
+    },
+    {
+      "task": "交付",
+      "file": "README-delivery.md",
+      "anchor": "固定台数页可加载 38 台",
+      "line": 18,
+      "scope": "新增试算、库存、资格和共用电源操作指引。"
+    }
+  ],
+  "sourceSha256": {
+    "README-delivery.md": "6fbffd6c5b70575b8878e37842ec80296f04ad74e99e382cd9038ec683913554",
+    "app.js": "06ba2582991dc7af309e162fedd41938c4914e9a404486b0374e677d998b6661",
+    "docs/independent-review-20261212/recheck.cjs": "e500b2141fd9ff2da5ff262de3d35f510469fa46a2952d612076a87e5ffbf99a",
+    "docs/independent-review-20261212/replay-dn-reserve.cjs": "9a332a1f408597ab2dbbf77827a7e6234800d51564cb84de2a6fb3ee7a190113",
+    "docs/independent-review-20261212/verify-dual.py": "2d8b0c3c22dc65b5504fa07e8e6c69cef30366ff1b9e6f3b81748df4e087762c",
+    "fixed-constraints-ui.js": "3413668f1c82440db046db1b5a26f09e053e51a3f005c5986880e62c9f7f0c61",
+    "fixed-constraints.html": "67d12967487ab74a48dfac0aa297913e4c00f64bc1791abf96a1f770c08d50fd",
+    "fixed-dn-rebuild-evidence.js": "6d15b98b00c19fcba95bbf4986ca3080d11812d6a8f5de0cd3b0213a3c64782d",
+    "fixed-planner.js": "80ba88929d596a13b9c110f7f33899aa11d214ef8e690c4a32e2e3fef5c7c58b",
+    "project-delivery.js": "a4c8ee98382a2d68d974ec99afbfc1f32444294891052d06c9a7db5cc03c97f3",
+    "project-release-review.js": "baabc086c0e32f560d51648591881af6c3064fcc88807671aa15bce5777cb7d6",
+    "tests/design-workspace-ui.mjs": "b4d3b8340c5c0e8ed19295b2be8debca8724c4209d940896ce984c1cb516f7ef",
+    "tests/dn-reserve-review.cjs": "6f128973e834f6076f505ffa76af1abad200e5e05677a2b07c0f635ecf160d52",
+    "tests/rd-12b-fixed-drsp-delivery-ui.mjs": "4b9dd7e03226149a64d4f84567972cb3b2387e0e6b16e9368bcd895cbcc61af5",
+    "tests/rd-21-frozen-delivery.cjs": "f537565f25656f75eb2580246fae57901a4409d6b76c9959241f67ec591a8998",
+    "tests/regression-inventory.json": "d9b0dffc0f1acbda3ce0479faf031cab79372dcb98e76eb7b729b7a645e5830c"
+  },
+  "previousSha256": "6b5b763d3511081b57df0fe0295cfa4120ef21c3584450a96e55d8cb8bd196ba",
+  "currentSha256": "95f05a993b810edab23762172eba407d457326115e3f55546733fcbc93eba221",
+  "observations": "observations-round6.json",
+  "observationsSha256": "f0f49701b746a035122e570b906397450f4cad61f5deaf210b383863777ee112"
+}

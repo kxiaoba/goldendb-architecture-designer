@@ -1,0 +1,22 @@
+{
+  "batch": "RD-19",
+  "scope": [
+    "租户交接与独立增长",
+    "实施标准冻结 v2"
+  ],
+  "verification": {
+    "requiredCorePassed": 88,
+    "runtimeFilesVerified": 145,
+    "archiveSha256": "bd0c4237c9b727c447bf8db268099e0d6efd9fc2e44b023c5ec730b871f2576f",
+    "reproducibleZip": true,
+    "chromeE2E": "pending",
+    "productionApproved": false
+  },
+  "deferred": [
+    "交付件对账",
+    "跨会话恢复",
+    "真实浏览器验收",
+    "真实项目签审"
+  ],
+  "published": false
+}

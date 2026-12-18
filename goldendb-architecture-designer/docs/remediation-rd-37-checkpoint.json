@@ -1,0 +1,17 @@
+{
+  "batch": "RD-37",
+  "previous": "RD-36",
+  "closed": "2026-12-06",
+  "runtimeFiles": 160,
+  "sha256": "ee6a8696159d77a223baa25a63c926011a233331e693ffcf1225deed2271c095",
+  "requiredCorePassed": 94,
+  "browserSuitesPassed": 3,
+  "separateMobileReadback": true,
+  "syntheticCases": 7,
+  "productionApproved": false,
+  "next": [
+    "逐笔外部效果与重复、补偿核对",
+    "收集指定构建的实际项目日志与业务方签审",
+    "桌面 Excel 另存回读、V7 构建矩阵与试点"
+  ]
+}
