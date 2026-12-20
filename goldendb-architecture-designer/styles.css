@@ -2685,6 +2685,15 @@ a {
 .cn-host-loss h4, .cn-host-loss p { margin: 8px 0; line-height: 1.6; }
 .cn-host-loss details { min-width: 0; max-width: 100%; padding: 8px 0; }
 .cn-host-loss summary { cursor: pointer; color: var(--teal); }
+.cn-physical-tools, .cn-owner-pages { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; font-size:13px; }
+.cn-physical-tools label { display:grid; gap:4px; min-width:0; max-width:100%; flex:1 1 15rem; }
+.cn-physical-tools > [role=status] { flex:1 0 100%; }
+.cn-physical-tools select { text-overflow:ellipsis; }
+.cn-physical-tools button, .cn-owner-pages button { padding:6px 10px; font-size:inherit; }
+.cn-physical-tools button:disabled, .cn-owner-pages button:disabled { opacity:.55; cursor:default; }
+.cn-physical-list > p { margin-bottom:4px; }
+.cn-resource-owners { overflow-wrap:anywhere; margin-bottom:12px; padding-left:10px; border-left:2px solid var(--teal); }
+.cn-resource-owners li { margin:6px 0; }
 .cn-loss-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
 .cn-loss-pages button { padding: 6px 10px; font-size: inherit; }
 .cn-loss-pages button:disabled { opacity: .55; cursor: default; }
@@ -2692,3 +2701,82 @@ a {
 .cn-loss-scroll table { min-width: 940px; font-size: 13px; }
 .cn-loss-scroll th, .cn-loss-scroll td { text-align: left; padding: 8px 10px; min-width: 72px; }
 .cn-loss-scroll th { position: sticky; top: 0; background: #142e25; }
+
+/* Deployment matrix. The same host cards are cloned for the PNG export. */
+.ppt-network-board, .physical-topology-board {
+  min-width: calc(var(--site-count) * 330px + 16px);
+}
+.deployment-guide {
+  color: #c3d8cf;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 0 0 12px;
+}
+.ppt-network-board .ppt-logical-server-grid, .physical-topology-board .physical-server-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 286px), 1fr));
+  align-items: start;
+}
+.ppt-network-board .ppt-host-group-title strong, .physical-topology-board .rack-title strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.deployment-host.physical-server, .deployment-host.ppt-logical-server {
+  display: block;
+  padding: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid #35594f;
+  border-radius: 5px;
+  background: #0a1916;
+  line-height: 1.45;
+}
+.deployment-host.placement-error { border-color: #ff8d83; }
+.deployment-host .deployment-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 7px 9px 2px;
+  background: #17332c;
+  color: #b4cdc4;
+  font-size: 11px;
+}
+.deployment-id strong { color: #f5fffc; font-size: 13px; }
+.deployment-pool, .deployment-host p {
+  margin: 0;
+  padding: 2px 9px 6px;
+  font-size: 11px;
+  color: #c4d7cd;
+  background: #17332c;
+}
+.deployment-instance {
+  --role-color: #ccd9e5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  border-top: 1px solid #213b32;
+  padding: 5px 9px;
+}
+.deployment-instance.cn { --role-color: #6ae1de; }
+.deployment-instance.gtm { --role-color: #f6c577; }
+.deployment-instance.dn { --role-color: #94c5ff; }
+.deployment-instance.primary { --role-color: #78efac; background: #103628; }
+.deployment-instance .ppt-role-pill {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #edf7f3;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.deployment-instance b { color: var(--role-color); font-size: 11px; }
+.deployment-instance small { grid-column: 1 / -1; color: #b0c5bd; font-size: 11px; }
+.ppt-host-groups, .rack-grid { grid-template-columns: minmax(0, 1fr); }
+.deployment-host.reserve { opacity: 1; border-style: dashed; }
+.deployment-host.placement-error p { color: #ffbdb5; }

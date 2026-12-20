@@ -61,6 +61,7 @@ function withdraw(report, reason) {
   if (!report) return;
   report.declarationsMatched = false;
   report.observedDevices = 0;
+  report.hostWindows = [];
   report.status = '未评估（' + reason + '）';
   storageMapping.withdraw(report.mappingReport, reason);
   for (const row of report.rows) {
@@ -186,7 +187,7 @@ function matchedHostWindows(caseData, hostId) {
 
 function audit(caseData, context, material, parentReport) {
   const report = {
-    issues: [], rows: [], status: '未评估', expectedDevices: null, observedDevices: 0,
+    issues: [], rows: [], hostWindows: [], status: '未评估', expectedDevices: null, observedDevices: 0,
     declarationsMatched: false, collectionCertified: false, instantPeakValidated: false,
     storageBottleneckValidated: false, authenticated: false, canDeploy: false, canRecover: false,
     detail: '仅核对本次声明的本地整盘采集、区间均值及宿主机同桶峰值下界。'
@@ -278,7 +279,7 @@ function audit(caseData, context, material, parentReport) {
   }
 
   const used = new Set();
-  const hostDeltas = new Map();
+  const hostDeltas = new Map(), deviceCounts = new Map();
   for (const item of input.observations) {
     const before = report.issues.length;
     if (!fields(item, ['assetId', 'policyEvidenceIds', 'limitIops', 'limitMiBps', 'samples'], 'storage-observation')) continue;
@@ -288,6 +289,7 @@ function audit(caseData, context, material, parentReport) {
       continue;
     }
     used.add(device.assetId);
+    deviceCounts.set(device.hostId, (deviceCounts.get(device.hostId) || 0) + 1);
     const row = {
       ...device, matched: false, intervals: [], intervalCount: 0, maxAverageIops: null, maxAverageMiBps: null,
       status: '未评估', detail: '区间均值 = 完成计数差÷秒，或扇区差×512÷2^20÷秒。'
@@ -310,8 +312,12 @@ function audit(caseData, context, material, parentReport) {
       if (!fields(sample, ['tSeconds', 'majorMinor', 'counterEpoch', ...COUNTERS], 'storage-sample')) continue;
       const expectedTime = index ? windows.iops[index - 1].endSeconds : 0;
       const counters = readCounters(sample);
-      if (sample.tSeconds !== expectedTime || sample.majorMinor !== device.majorMinor || counters.some(value => value === null)) {
-        note('error', 'storage-sample', '时间边界、设备 major:minor 或无符号 64 位十进制计数不符');
+      if (sample.tSeconds !== expectedTime) {
+        note('error', 'storage-sample', '主机 ' + device.hostId + ' 整盘 ' + device.assetId + ' 第 ' + (index+1) + ' 个计数边界与主机区间不一致');
+        continue;
+      }
+      if (sample.majorMinor !== device.majorMinor || counters.some(value => value === null)) {
+        note('error', 'storage-sample', '设备 major:minor 或无符号 64 位十进制计数不符');
         continue;
       }
       if (!token(sample.counterEpoch)) {
@@ -343,7 +349,9 @@ function audit(caseData, context, material, parentReport) {
         break;
       }
       if (limitsValid && (exceeds(rates.iops, item.limitIops) || exceeds(rates.mibps, item.limitMiBps))) {
-        note('unknown', 'storage-over-limit', '设备 ' + device.assetId + ' 的区间平均值超过逐盘阈值');
+        const exceeded = [exceeds(rates.iops, item.limitIops) ? 'IOPS' : '', exceeds(rates.mibps, item.limitMiBps) ? 'MiB/s' : ''];
+        note('unknown', 'storage-over-limit', '主机 ' + device.hostId + ' 整盘 ' + device.assetId + ' 区间 ' +
+          previous.time + '–' + current.time + ' 秒 ' + exceeded.filter(Boolean).join('、') + ' 均值超过逐盘阈值');
       }
       deltas.push(delta);
       intervals.push({
@@ -366,15 +374,23 @@ function audit(caseData, context, material, parentReport) {
       aggregate[index].sectors += delta.sectors;
     });
   }
-  if (used.size !== devices.size) note('error', 'storage-device-coverage', '观测未逐一对应目录内全部设备');
+  for (const device of devices.values()) {
+    if (!used.has(device.assetId)) note('error', 'storage-device-coverage', '主机 ' + device.hostId + ' 缺少整盘 ' + device.assetId + ' 的记录');
+  }
   if (report.issues.length === 0) {
     for (const [hostId, deltas] of hostDeltas) {
       const windows = matchedHostWindows(caseData, hostId);
       deltas.forEach((delta, index) => {
         const interval = windows.iops[index];
         const rates = deriveRates(delta, interval.startSeconds, interval.endSeconds);
-        if (exceeds(rates.iops, interval.value) || exceeds(rates.mibps, windows.mibps[index].value)) {
-          note('error', 'storage-host-lower-bound', '宿主机 ' + hostId + ' 同桶 I/O 峰值低于目录内整盘均值之和');
+        for (const [metric, rate, peak] of [['IOPS',rates.iops,interval.value],['吞吐 MiB/s',rates.mibps,windows.mibps[index].value]]) {
+          if (exceeds(rate, peak)) {
+            note('error', 'storage-host-lower-bound', '宿主机 ' + hostId + ' 区间 ' + interval.startSeconds + '–' +
+              interval.endSeconds + ' 秒 ' + metric + ' 峰值低于目录内整盘均值之和');
+          } else {
+            report.hostWindows.push({hostId, count:deviceCounts.get(hostId), start:interval.startSeconds,
+              end:interval.endSeconds, metric, average:recovery.number(rate), peak});
+          }
         }
       });
     }

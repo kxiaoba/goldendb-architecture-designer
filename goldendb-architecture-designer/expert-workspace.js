@@ -15,6 +15,8 @@ const hints={
   all:'显示全部输入。切换步骤不会重置参数。'
 };
 const groups=new Map();
+const sessionNotice=' 专业参数已修改，刷新或关闭前请先导出所需结果。';
+let standaloneEdited=false;
 let step='all',port=null,epoch=0,file=null,applied=null,handed=false;
 function classify(){
   for(const node of panel.children){
@@ -39,6 +41,7 @@ function show(which){
     b.disabled=reverse&&b.dataset.step!=='all';
   }
   $('expertStepHint').textContent=reverse?'资源反推保留完整输入。切回业务场景后可分步设计。':hints[step];
+  if(standaloneEdited)$('expertStepHint').textContent+=sessionNotice;
   $('verifyActions').hidden=step!=='verify';
 }
 function reveal(field){
@@ -159,7 +162,28 @@ $('alignMode').onclick=()=>{
 $('viewHandoff').onclick=()=>{show('tenant');jump($('businessMappingPanel'));};
 show(embedded?'project':'all');
 root.GoldenDBProfessionalView={reveal,applied:receiveApplied};
-if(!embedded)return;
+// The quick workspace owns its frame's warning. A direct expert entry has no parent guard.
+if(!embedded){
+  function protectSession(){
+    if(standaloneEdited)return;
+    standaloneEdited=true;
+    $('expertStepHint').textContent+=sessionNotice;
+    root.addEventListener('beforeunload',event=>{
+      event.preventDefault();
+      event.returnValue=true;
+    });
+  }
+  panel.addEventListener('input',protectSession);
+  panel.addEventListener('change',protectSession);
+  // Count button-only edits as well. Navigation, help and downloads leave the plan alone.
+  const edits=new Set(['adjust-business-cn','adjust-business-shards','auto-business-cn','auto-business-shards',
+    'remove-business-tenant','remove-reverse-tenant','reset-business-capacity-projection','load-shard-candidate-template']);
+  panel.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(button&&(['addBusinessTenantBtn','addReverseTenantBtn'].includes(button.id)||edits.has(button.dataset.action)))protectSession();
+  });
+  return;
+}
 $('expertLinks').hidden=true;
 document.body.classList.add('integrated-expert');
 // Keep local specialist pages from replacing the active planner in this frame.

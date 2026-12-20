@@ -31,6 +31,9 @@ try{
  const criteria=JSON.parse(await field('implementationCriteria').inputValue());
  Object.assign(criteria,{changeId:'SYNTHETIC-CHANGE',approvalRecord:'SYNTHETIC-APPROVAL',approvalSha256:'0'.repeat(64),requireSameCenterDnRebuild:true});
  Object.assign(criteria.pilot,{deployment:'physical-v6-rowstore',buildSupportRef:'synthetic fixture',buildSupportSha256:'1'.repeat(64)});
+ for(const [i,t] of criteria.loadTargets.entries())Object.assign(t,{probeId:'business',intervalSeconds:30,
+  startAt:'2026-12-01T07:0'+i+':00Z',endAt:'2026-12-01T07:0'+(i+1)+':00Z',
+  minGoodPerSecond:33,maxErrorsPermille:10,maxP99Ms:200});
  for(const target of criteria.targets){target.rpoTargetSeconds=0;target.rtoTargetSeconds=120;Object.assign(target.method,{probeId:'fixture-app',intervalSeconds:30,steadyWindows:2,minRequests:30,minGoodPerSecond:1,maxP99Ms:400,maxErrorsPermille:10,confirmationWindowSeconds:300});}
  await field('implementationCriteria').fill(JSON.stringify(criteria));
  assert(await field('freezeImplementation').isEnabled());
@@ -39,6 +42,10 @@ try{
  const inventory=await download('saveImplementationPreflight','preflight.json');
  assert.equal(inventory.freezeSha256,freeze.sha256);
  const runs=await download('saveRecoveryTemplate','sample-recovery.json');
+ assert.equal(runs.fieldLoad.freezeSha256,freeze.sha256);
+ assert.equal(runs.capacityTrace.freezeSha256,freeze.sha256);
+ assert.equal(runs.capacityTrace.percentileMethod,'nearest-rank-success-ms-v1');
+ assert.deepEqual(runs.fieldLoad.workloads.map(w=>w.mode),['normal','peak-batch']);
  assert(runs.scenarios.some(x=>x.scenarioId==='rollback-after-write'));
  assert(runs.scenarios.every(s=>s.schema==='goldendb-business-recovery-v1'));
  await field('includeTransactionRegisters').check();

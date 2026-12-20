@@ -11,6 +11,8 @@ const types=Object.freeze({freeze:'data/freeze.json',implementation:'data/implem
  concise:'data/planning-concise.xlsx',full:'data/planning-full.xlsx',evidence:'data/evidence-index.json',runbook:'data/cutover-rollback.md'});
 const enc=new TextEncoder(),utf=new TextDecoder('utf-8',{fatal:true});
 const verifiedPackages=new WeakMap();
+const rebuild=root.GoldenDBProjectRebuild||(req?require('./project-rebuild.js'):null);
+const MAX_REBUILD=16*1024*1024;
 const json=x=>enc.encode(JSON.stringify(x,null,2)+'\n');
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
 const exact=(x,keys)=>obj(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -206,6 +208,86 @@ function tableRows(bytes){
  required(i===end,bad);
  return rows;
 }
+// Planned totals can exceed actual placements in a draft. Check each against its own source.
+function checkPlanningRows(rows,p,role){
+ const d=p.design,full=role==='full',name=full?'方案摘要':'规划概览';
+ const summary=rows(name),tenants=rows('租户资源');
+ const field=key=>{
+  const found=summary.filter(r=>r[0]===key);
+  required(found.length===1,name+'缺少或重复字段「'+key+'」。');
+  return found[0];
+ };
+ for(const [key,value] of [['实际服务器',p.hosts.length],['租户数量',d.tenantPlans.length],
+  ['CN 总实例',d.totalCn],['DN Group 总数',d.shardCount],['DN 副本实例',d.dnInstances],
+  ['GTM 实例',d.gtmNodes],['管理节点',d.managementNodes]]){
+  required(field(key)[1]===value,name+'的「'+key+'」与冻结不一致。');
+ }
+ const {gaps,unknown}=p.foundation.rebuild;
+ const recovery=field(full?'DN整机重建必要条件':'接管与恢复');
+ const pattern=/^DN整机重建必要条件：(\d+)个单机失效场景，预算内可排布(\d+)、存在缺口(\d+)、未评估(\d+)。/;
+ const counts=typeof recovery[2]==='string'?pattern.exec(recovery[2])?.slice(1).map(Number):null;
+ required(recovery[1]===(full?'未评估':'未完成独立生产验收')&&
+  counts?.every(Number.isSafeInteger)&&counts[2]===gaps&&counts[3]===unknown,
+  name+'的 DN 重建缺口或未评估数与冻结不一致。');
+ const [scenarios,placed]=counts;
+ const dnHostCount=new Set(p.components.filter(c=>c.type==='DN').map(c=>c.hostId)).size;
+ // Early exits produce one unassessed context row with no host, not one assessed host.
+ const notStarted=scenarios===0&&placed===0&&gaps===0&&unknown===1;
+ required(notStarted||(scenarios>0&&scenarios===dnHostCount&&scenarios===placed+gaps+unknown),
+  name+'的 DN 重建场景数或预算内可排布数与冻结 DN 宿主及结果分类不一致。');
+ required(tenants.length===d.tenantPlans.length,'租户资源行数与冻结不一致。');
+ const sites=d.mode==='local2az'?['中心A','中心B']:['中心A','中心B','中心C'];
+ const totals=sites.map(()=>({cn:0,dn:0,groups:0,missingCn:0,missingDn:0,missingGroups:0}));
+ for(const [i,t] of d.tenantPlans.entries()){
+  const r=tenants[i],bad='租户资源第 '+(i+3)+' 行的身份、规划数量或有效落位与冻结不一致。';
+  required(r.length===24&&r[20]===t.tenantId&&r[5]===t.cnPerAz&&r[6]===(t.recommendedCnPerAz||t.cnPerAz)&&
+   r[9]===t.totalCn&&r[10]===t.shardCount&&r[11]===(t.dnLocalWorkload?'未评估':t.recommendedShardCount||t.shardCount)&&
+   r[13]===t.replicasPerShard&&r[14]===t.dnInstances&&typeof r[23]==='string',bad);
+  const lines=r[23].split('\n');
+  required(lines.length===sites.length,bad);
+  let replicas=0;
+  for(const [j,line] of lines.entries()){
+   const m=/^(中心[ABC])  CN (\d+)\/(\d+) · DN 副本 (\d+)\/(\d+) · Group (\d+)\/(\d+)$/.exec(line);
+   required(m&&m[1]===sites[j],bad);
+   const [cn,targetCn,dn,targetDn,groups,targetGroups]=m.slice(2).map(Number);
+   required(cn<=targetCn&&targetCn===(t.cnByAz?.[j]??t.cnPerAz)&&dn<=targetDn&&groups<=dn&&
+    groups<=targetGroups&&targetGroups<=t.shardCount&&targetGroups<=targetDn&&targetGroups-groups<=targetDn-dn,bad);
+   // Invalid, misplaced or duplicate roles can reduce effective coverage in blocked drafts.
+   const assigned=p.components.filter(c=>c.tenantId===t.tenantId&&c.zone===String(j));
+   const copies=assigned.filter(c=>c.type==='DN');
+   const available=[assigned.filter(c=>c.type==='CN').length,copies.length,new Set(copies.map(c=>c.group)).size];
+   required([cn,dn,groups].every((v,k)=>p.foundation.structuralStatus==='passed'?v===available[k]:v<=available[k]),bad);
+   replicas+=targetDn;
+   const site=totals[j];
+   site.cn+=targetCn;site.dn+=targetDn;site.groups+=targetGroups;
+   site.missingCn+=targetCn-cn;site.missingDn+=targetDn-dn;site.missingGroups+=targetGroups-groups;
+  }
+  required(replicas===t.dnInstances,bad);
+ }
+ const network=rows('组网规划'),centers=network[2];
+ required(centers?.[0]==='中心摘要','组网规划缺少中心摘要。');
+ for(const [j,t] of totals.entries()){
+  const hosts=p.hosts.filter(h=>h.zone===String(j)),members=p.components.filter(c=>c.zone===String(j));
+  const used=new Set(members.map(c=>c.hostId)),count=type=>members.filter(c=>c.type===type).length;
+  const lines=String(centers[1+6*j]).split('\n');
+  const share=n=>Math.floor(n/sites.length)+(j<n%sites.length?1:0);
+  const groups=d.gtmBinding.groupCount;
+  const extra=groups?d.gtmNodes%groups:0,base=groups?Math.floor(d.gtmNodes/groups):0;
+  const gtm=(groups-extra)*share(base)+extra*share(base+1);
+  const dn=members.filter(c=>c.type==='DN');
+  required(lines[0]==='规划主机 '+hosts.length+' 台（'+(hosts.length-used.size)+' 台无实例落位）'&&
+   lines[1]==='落位 / 目标：CN '+count('CN')+'/'+t.cn+' · DN '+count('DN')+'/'+t.dn&&
+   lines[2]==='落位 / 目标：GTM '+count('GTM')+'/'+gtm+' · 管理 '+count('MGR')+'/'+share(d.managementNodes)&&
+   lines[3]==='DN 主 '+dn.filter(c=>c.role==='M').length+' 个 · 覆盖 '+new Set(dn.map(c=>c.group)).size+'/'+d.shardCount+' Group'&&
+   lines[5]==='有效落位缺口：CN '+t.missingCn+' · DN 副本 '+t.missingDn+' · Group '+t.missingGroups,
+   '组网规划的'+sites[j]+'主机、实例或有效落位缺口与冻结及租户资源不一致。');
+  const unscheduled=d.shardCount-t.groups;
+  required(Number.isSafeInteger(unscheduled)&&unscheduled>=0&&
+   (unscheduled===0?lines.length===6:lines.length===7&&lines[6]==='本中心未安排副本：'+unscheduled+' 个 Group'),
+   '组网规划的'+sites[j]+'未安排副本 Group 与租户规划目标不一致。');
+ }
+ return {tenants,centers,rebuild:counts};
+}
 function checkTables(parts,frozen,role){
  const xml=utf.decode(parts.get('xl/workbook.xml')),rels=parts.get('xl/_rels/workbook.xml.rels');
  required(xml.length<=262144&&rels&&rels.length<=262144,'工作簿目录或关系表缺失或超限。');
@@ -244,6 +326,12 @@ function checkTables(parts,frozen,role){
     (!plan||r[1]===locations.get(c.hostId).az&&r[2]===locations.get(c.hostId).rack&&JSON.stringify([r[0],r[7]])===c.id);
   }),'组件实例的编号、类型、机柜或宿主与冻结不一致。');
  }else required(!names.has('组件实例'),'精简／完整 Excel 内容与角色不一致。');
+ if(plan)return checkPlanningRows(rows,p,role);
+}
+function checkWorkbookPair(books,frozen,legacy=false){
+ const concise=workbookBound(books.concise,frozen,'concise',legacy);
+ const full=workbookBound(books.full,frozen,'full',legacy);
+ if(full)required(canonical(concise)===canonical(full),'两版 Excel 的租户资源或组网规划中心摘要不一致。');
 }
 
 function workbookBound(bytes,frozen,role,legacy=false){
@@ -289,7 +377,7 @@ async function build({frozen,workbooks,index=null,files=[],allowOriginals=false,
  const buildStage=part.report?.status==='资料齐备，待独立签审'?'review':'draft';
  const payload={...v,freeze:json(frozen),concise:workbooks?.concise,full:workbooks?.full,
   evidence:json({schema:'goldendb-delivery-evidence-v1',freezeSha256:frozen.sha256,index}),runbook:handbook(frozen,part.report,index)};
- workbookBound(payload.concise,frozen,'concise');workbookBound(payload.full,frozen,'full');
+ checkWorkbookPair(payload,frozen);
  const entries=[],contents=[];
  async function add(role,path,content,originalName){
   required(fileBytes(content)&&zip.safe(path),'缺失必需制品或文件为空：'+role);
@@ -331,7 +419,7 @@ async function inspect(bytes,{baseline=null,purpose='history',activeFreeze=undef
   frozen?.payload?.product?.targetVersion===m.build,'冻结与清单身份不一致。');
  await validateFreeze(frozen,now);
  const legacy=m.schema===LEGACY;
- workbookBound(parts.get(types.concise),frozen,'concise',legacy);workbookBound(parts.get(types.full),frozen,'full',legacy);
+ checkWorkbookPair({concise:parts.get(types.concise),full:parts.get(types.full)},frozen,legacy);
  const v=views(frozen,legacy);
  for(const [role,b] of Object.entries(v))required(await hash(b)===await hash(parts.get(types[role])),'制品与冻结重新生成结果不一致：'+role);
  const e=review.read(parts.get(types.evidence));
@@ -352,9 +440,104 @@ async function inspect(bytes,{baseline=null,purpose='history',activeFreeze=undef
   idleHosts:frozen.payload.hosts.filter(h=>!frozen.payload.components.some(c=>c.hostId===h.id)).length,
   project:projectLabel(frozen.payload)};
  const result={status,alignment,baselineMatched:isBound,integrityMatched:true,manifest:m,manifestSha256,report,canDeploy:false,authenticated:false};
- verifiedPackages.set(result,{placement:legacy?null:placementSnapshot(frozen.payload),freezeSha256:m.freezeSha256,manifestSha256,entries:m.entries.filter(x=>x.role==='full'||x.role==='concise')
+ // Keep the verified source private. Neither a changed result object nor a returned
+ // work copy may supply the planned values for the next comparison.
+ const binding={changeId:m.changeId,build:m.build,stage:m.stage,freezeSha256:m.freezeSha256,manifestSha256};
+ const eligible=!legacy&&(purpose==='history'||purpose==='current'&&isBound);
+ const makeRecord=eligible&&rebuild?()=>rebuild.template(frozen.payload,binding):null;
+ verifiedPackages.set(result,{makeRecord,placement:legacy?null:placementSnapshot(frozen.payload),freezeSha256:m.freezeSha256,manifestSha256,entries:m.entries.filter(x=>x.role==='full'||x.role==='concise')
   .map(x=>({role:x.role,bytes:x.bytes,sha256:x.sha256}))});
  return result;
+}
+function canRecord(checked){
+ return !!verifiedPackages.get(checked)?.makeRecord;
+}
+function rebuildTemplate(checked){
+ required(canRecord(checked),'请先只读复核新版项目包。回退或基线未匹配的当前工单不提供复建记录。');
+ const bytes=json(verifiedPackages.get(checked).makeRecord());
+ required(bytes.length<=MAX_REBUILD,'复建模板超出 16 MiB 核对限额。');
+ return readLarge(bytes);
+}
+function readRebuild(checked,bytes){
+ const plan=rebuildTemplate(checked);
+ required(fileBytes(bytes)&&bytes.length<=MAX_REBUILD,'复建记录应为非空且不超过 16 MiB 的 JSON。');
+ const record=readLarge(bytes);
+ return {record,comparison:rebuild.compare(plan,record)};
+}
+function compareRebuild(checked,bytes){
+ return readRebuild(checked,bytes).comparison;
+}
+async function compareRebuildChanges(checked,previous,current){
+ required([previous,current].every(v=>fileBytes(v)&&v.length<=MAX_REBUILD),'两份复建记录均须非空且不超过 16 MiB。');
+ // Copy before hashing so the comparisons and their digests always describe the same bytes.
+ const a=new Uint8Array(previous),b=new Uint8Array(current);
+ const result=rebuild.changes(compareRebuild(checked,a),compareRebuild(checked,b));
+ const [previousSha256,currentSha256]=await Promise.all([hash(a),hash(b)]);
+ return {...result,previousSha256,currentSha256};
+}
+// An independent index supplies the expected hashes. The template never reads originals.
+const MAX_ORIGINALS=256;
+async function rebuildIndex(checked,bytes){
+ return indexForRecord(compareRebuild(checked,bytes),bytes);
+}
+async function indexForRecord(result,bytes){
+ const refs=new Set(result.rows.map(r=>r.evidenceRef).filter(rebuild.validReference));
+ required(refs.size,'请先在复建记录中填写受控证据编号。');
+ required(refs.size<=MAX_ORIGINALS,'独立证据编号超过 256 个，无法完整核对。');
+ return {schema:'goldendb-rebuild-index-v1',binding:result.binding,recordSha256:await hash(bytes),
+  entries:[...refs].map(evidenceRef=>({evidenceRef,name:'',sha256:''}))};
+}
+async function compareOriginals(checked,bytes,indexBytes,files){
+ required(fileBytes(indexBytes)&&indexBytes.length<=MAX_REBUILD,'证据清单应为非空且不超过 16 MiB 的 JSON。');
+ const index=readLarge(indexBytes),source=new Uint8Array(indexBytes);
+ required(Array.isArray(files)&&files.length<=MAX_ORIGINALS,'一次最多选择 256 份原件。');
+ const originals=new Map();
+ let total=0;
+ for(const f of files){
+  required(filename(f?.name)&&!originals.has(f.name),'原件名无效或重名，请按清单选择唯一文件。');
+  total+=f.size;
+  required(Number.isSafeInteger(f.size)&&f.size>0&&total<=zip.MAX,'原件须非空，合计不得超过 64 MiB。');
+  originals.set(f.name,f);
+ }
+ const {record,comparison}=readRebuild(checked,bytes);
+ const template=await indexForRecord(comparison,bytes);
+ required(exact(index,Object.keys(template))&&index.schema===template.schema&&
+  canonical(index.binding)===canonical(template.binding)&&index.recordSha256===template.recordSha256,
+  '清单与项目包或复建记录摘要不一致，请核对原始记录。');
+ const refs=new Set(template.entries.map(e=>e.evidenceRef)),entries=new Map(),names=new Set();
+ required(Array.isArray(index.entries)&&index.entries.length<=MAX_ORIGINALS,'清单条目无效。');
+ for(const e of index.entries){
+  required(exact(e,['evidenceRef','name','sha256'])&&refs.has(e.evidenceRef)&&!entries.has(e.evidenceRef),
+   '清单包含未引用或重复的证据编号，或条目格式无效。');
+  required(filename(e.name)&&!names.has(e.name)&&hex(e.sha256),'请核对唯一原件名和 64 位小写 SHA-256。');
+  names.add(e.name);entries.set(e.evidenceRef,e);
+ }
+ const links=rebuild.evidenceLinks(comparison,record);
+ let affectedRowCount=0;
+ const counts={'摘要相符':0,'摘要不符':0,'缺清单项':0,'缺原件':0,'清单外':0};
+ const rows=[];
+ function add(status,evidenceRef,name,expectedSha256,actualSha256){
+  const relatedRows=links.get(evidenceRef)||[];
+  if(status!=='摘要相符')affectedRowCount+=relatedRows.length;
+  counts[status]++;rows.push({status,evidenceRef,name,expectedSha256,actualSha256,relatedRows});
+ }
+ for(const ref of refs){
+  const e=entries.get(ref);
+  if(!e){add('缺清单项',ref,null,null,null);continue;}
+  const f=originals.get(e.name);
+  if(!f){add('缺原件',ref,e.name,e.sha256,null);continue;}
+  const data=new Uint8Array(await f.arrayBuffer());
+  required(data.length===f.size,'原件长度发生变化，请重新选择。');
+  const digest=await hash(data);
+  add(e.sha256===digest?'摘要相符':'摘要不符',ref,e.name,e.sha256,digest);
+ }
+ for(const name of originals.keys())if(!names.has(name))add('清单外',null,name,null,null);
+ const matched=counts['摘要相符']===rows.length;
+ return {schema:'goldendb-rebuild-digests-v1',binding:template.binding,recordSha256:template.recordSha256,
+  indexSha256:await hash(source),recordStatus:comparison.status,recordCounts:comparison.counts,
+  unreferencedRows:comparison.rows.filter(r=>!rebuild.validReference(r.evidenceRef)).length,
+  affectedRowCount,counts,rows,status:matched?'所引原件摘要相符，待独立复核':'证据清单或原件存在差异，阻断',
+  evidenceVerified:false,approved:false,canDeploy:false};
 }
 function baselineTemplate(purpose){
  required(purpose==='current'||purpose==='rollback','空白基线仅用于当前或回退工单。');
@@ -395,6 +578,6 @@ async function compareWorkbook(checked,bytes){
  return {classification:entry?'exact-member':'unbound',role:entry?.role??null,sha256,
   freezeSha256:context.freezeSha256,manifestSha256:context.manifestSha256,authenticated:false,canDeploy:false};
 }
-const api={SCHEMA,BASELINE,types,workbookTables,assertCurrentDesign,MAX:zip.MAX,build,inspect,baselineTemplate,comparePlacement,compareWorkbook};root.GoldenDBProjectDelivery=api;
+const api={SCHEMA,BASELINE,types,workbookTables,assertCurrentDesign,MAX:zip.MAX,build,inspect,baselineTemplate,comparePlacement,compareWorkbook,canRecord,rebuildTemplate,compareRebuild,compareRebuildChanges,MAX_REBUILD,rebuildIndex,compareOriginals};root.GoldenDBProjectDelivery=api;
 if(req)module.exports=api;
 })(globalThis);

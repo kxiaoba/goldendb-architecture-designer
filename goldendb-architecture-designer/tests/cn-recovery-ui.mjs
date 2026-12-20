@@ -40,7 +40,7 @@ await p.evaluate(()=>{
     if(!event.isTrusted&&event.target.matches('#preparedFullExcel'))event.preventDefault();
   },true);
 });
-await selectPlanningFixture(p);ck('ordinary-plan-no-empty-observation-sheets',await p.evaluate(()=>!buildExcelSheets(latestDesignData).some(s=>['受控对照证据','多资源同窗核对','DN复制积压核对','短区间与设备高水位','端口与出口队列','共享链路区间计数','现场采集核对','网络接口与共享链路','存储设备映射','块设备区间观测','物理网卡区间观测','DN副本采集核对','联合资源观测','恢复观测','追赶曲线','联合服务负载','未决事务核对','故障覆盖矩阵','跑批全窗口观测'].includes(s.name))));ck('helper-hidden-before-cases',await p.locator('[data-cn-recovery-template]').isHidden());
+await selectPlanningFixture(p);ck('ordinary-plan-no-empty-observation-sheets',await p.evaluate(()=>!buildExcelSheets(latestDesignData).some(s=>['共享资源去重','受控对照证据','多资源同窗核对','DN复制积压核对','短区间与设备高水位','端口与出口队列','共享链路区间计数','现场采集核对','网络接口与共享链路','存储设备映射','块设备区间观测','物理网卡区间观测','DN副本采集核对','联合资源观测','恢复观测','追赶曲线','联合服务负载','未决事务核对','故障覆盖矩阵','跑批全窗口观测'].includes(s.name))));ck('helper-hidden-before-cases',await p.locator('[data-cn-recovery-template]').isHidden());
 await p.evaluate(()=>{resetForm();setSyntheticPlanningInputs();$('deploymentMode').value='local2az';$('growthFactor').value='1';const t=businessTenantSpecs[0];renderWorkloadEditor(t,0);Object.assign(t,{qps:16000,workloadMode:'split',onlineSqlPerTxn:20,onlineCoreTps:50,onlineBenchmarkSource:'Test',onlineCount:4,batchCount:2,batchRateMode:'work',batchAmount:360000,batchWindow:1,batchCoreTps:100,batchCpuLimit:.7,batchGrowth:1,batchWindowCheck:true,batchEfficiency:.8,batchLostCn:0,batchPauseMinutes:5,batchRetryRatio:.1,batchBenchmarkSource:'Test',jointDnTps:1000});render();const plan=latestDesignData.tenantPlans[0];t.dnGroupDataInput=JSON.stringify(Array(plan.shardCount).fill(plan.futureDataTb/plan.shardCount));render();});
 const payload=await p.evaluate(()=>{const context=getProductionContext(latestDesignData);return {context,material:GoldenDBProductionContract.template(context),plan:JSON.stringify(latestDesignData)}}),context=payload.context;let material=attach(fill(payload.material,context),context);const first=context.cnPools.find(x=>x.workloadKey==='online'&&x.az==='0'),lost=[context.components.find(c=>c.id===first.memberIds[0]).hostId],caseId='PARTIAL-HOST';
 for(const pool of context.cnPools){const base=material.cnEnvelope.points.find(x=>x.poolId===pool.id),source=material.capacityProfiles.records.find(x=>x.id===base.profileId),record=structuredClone(source),point=structuredClone(base),q=structuredClone(material.cnEnvelope.requests.find(x=>x.poolId===pool.id));record.id='PART-'+source.id;record.scenario='host-loss';record.measurement.unavailableHostIds=[...lost];record.rate={basis:'safe',factor:null,unit:pool.unit,value:pool.workloadKey==='online'?(pool.az==='0'?352:528):(pool.az==='0'?70:90)};point.id='PART-'+base.id;point.profileId=record.id;point.caseId=caseId;point.run={id:'partial-joint',start:'2026-10-02T00:00:00Z',end:'2026-10-02T01:00:00Z'};point.activeCnIds=point.activeCnIds.filter(id=>!lost.includes(context.components.find(c=>c.id===id).hostId));q.id='PART-'+q.id;q.pointId=point.id;q.caseId=caseId;q.unavailableHostIds=[...lost];q.targetScope='routed';q.window=null;material.capacityProfiles.records.push(record);material.cnEnvelope.points.push(point);material.cnEnvelope.requests.push(q);}
@@ -271,6 +271,16 @@ ck('uplink-bounded-claims-and-other-resources-preserved', !uplink.lossValidated 
   !uplink.instantPeakValidated && !r.canDeploy && r.cases[0].resourceReport.fieldCollectionReport.declarationsMatched);
 ck('uplink-summary-readable', (await p.locator('.shared-link-observations').textContent()).includes('40% / 上限 40%'));
 await download('shared-link-positive');
+const unmappedCounters = structuredClone(uplinkMaterial);
+delete unmappedCounters.cnEnvelope.failover.cases[0].sharedLinkObservations;
+await load(unmappedCounters);
+const pendingLink = (await get()).cases[0].resourceReport.sharedLinkReport;
+ck('mapped-cable-without-observations-is-visible-and-not-zero', pendingLink.coverage.length === 2 &&
+  pendingLink.coverage[0].pathIds.length === 2 && !pendingLink.countersMatched && !pendingLink.rows.length &&
+  (await p.locator('.shared-link-observations').textContent()).includes('缺少本次共享线缆双端采集'));
+await download('shared-link-missing');
+await load(uplinkMaterial);
+
 const uplinkDownload = p.waitForEvent('download');
 await p.locator('[data-report]').click();
 await (await uplinkDownload).saveAs(path.join(out, 'shared-link-check.json'));
@@ -386,6 +396,8 @@ ck('short-peak-20ms-source-and-four-5ms-subintervals', peakReport.declarationsMa
 ck('short-peak-distinguishes-short-average-and-device-high-water', peak.rates.maxObservedAverageGbps === .6 &&
   peak.rates.maxAverageLowerBoundGbps < .6 && peak.watermarks[0].aboveBoundarySamples &&
   peak.watermarks[0].boundarySamplePeakBytes === '4096' && peak.watermarks[0].highWaterBytes === '16384');
+ck('short-peak-same-window-queue-projection', peak.portWindow.txDiscards === '3' && peak.queueWindows.length === 2 &&
+  peak.queueWindows[0].droppedPkts === '1' && (await p.locator('.short-peak-observations').textContent()).includes('出口队列丢弃 1 包'));
 ck('short-peak-does-not-claim-event-loss-or-sizing', !peakReport.instantPeakValidated && !peakReport.eventDetectionValidated &&
   !peakReport.lossValidated && !peakReport.appliedToSizing && !r.canDeploy);
 ck('short-peak-ui-discloses-event-boundary', (await p.locator('.short-peak-observations').textContent()).includes('微突发起止需设备事件证据'));
@@ -496,6 +508,38 @@ ck('cross-resource-uses-specific-units-and-diagnostic-thresholds', overlapReport
   overlapReport.rows[0].signals.every(x=>x.atOrAbove) && overlapReport.rows[0].totalGrowth.minBytes === '80');
 ck('cross-resource-finding-not-promoted-to-causal-or-deploy', !overlapReport.causalValidated &&
   !overlapReport.experimentVerified && !overlapReport.appliedToSizing && !r.canDeploy);
+ck('cross-resource-egress-aligned', overlapReport.rows[0].egress.queues.length===2 &&
+  (await p.locator('.bottleneck-review').textContent()).includes('采样最大占用'));
+ck('physical-window-table-and-page', await p.evaluate(()=>{
+  const sheets=buildExcelSheets(latestDesignData);
+  const table=sheets.find(s=>s.name==='共享资源去重');
+  const links=sheets.find(s=>s.name==='资源关联明细');
+  const owners=document.querySelector('.cn-resource-owners');
+  if(!owners||links?.rows.length!==10) return false;
+  owners.querySelector('summary').click();
+  if(!owners.open||!links.rows.slice(2).every(r=>r[12]&&r[13]&&r[14]===1&&r[15]==='已核对'))return false;
+  if(!owners.textContent.includes(links.rows[2][13]))return false;
+  const panel=owners.closest('.cn-physical-windows');
+  const filter=panel.querySelector('.cn-physical-tools select');
+  if(!filter||filter.options.length!==2)return false;
+  filter.selectedIndex=1;
+  filter.dispatchEvent(new Event('change',{bubbles:true}));
+  if(!panel.querySelector('.cn-resource-owners summary').textContent.includes('筛选命中 1 条关联'))return false;
+  const replica=panel.querySelector('[data-cn-replica]'),interval=panel.querySelector('[data-cn-interval]');
+  if(replica.options.length!==2||interval.options.length!==3)return false;
+  for(const el of [replica,interval]){
+    el.selectedIndex=el.options.length-1;
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  const visible=panel.querySelectorAll('.cn-physical-list > p');
+  if(visible.length!==4||![...visible].every(el=>el.textContent.includes(interval.selectedOptions[0].textContent)))return false;
+  filter.selectedIndex=0;
+  filter.dispatchEvent(new Event('change',{bubbles:true}));
+  if(replica.selectedIndex||interval.selectedIndex||panel.querySelector('.cn-resource-owners summary').textContent.includes('筛选命中'))return false;
+  const summary=document.querySelector('.cn-physical-windows summary');
+  return summary?.textContent.includes('共享资源去重') && table?.rows.length===10 &&
+    table.rows.slice(2).every(r=>r[8]===1 && r[9]===1);
+}));
 ck('cross-resource-page-readable-overlap-and-control-boundary', (await p.locator('.bottleneck-review').textContent()).includes('因果需受控对照'));
 await download('bottleneck-positive');
 const overlapDownload = p.waitForEvent('download');
@@ -543,6 +587,7 @@ ck('controlled-fixture-within-production-material-budget',comparisonSize <= prod
 if (!r.cases.length) throw Error('Controlled fixture did not pass prerequisite review: ' +
   JSON.stringify(await p.evaluate(()=>getProductionReport(latestDesignData).issues.filter(i=>i.severity==='error'))));
 const comparisonReport = r.cases[0].resourceReport.controlledComparisonReport;
+ck('controlled-one-bucket-only', await p.evaluate(()=>bottleneckObservationRows(latestDesignData).filter(row=>row[16]).length===1));
 ck('controlled-two-distinct-ABA-rounds-anchor-current-overlap', comparisonReport.declarationsMatched &&
   comparisonReport.repeatableDeclared && comparisonReport.matchedRounds===2 &&
   comparisonReport.rows[0].runIds[0]===comparisonCase.bottleneckReview.run.id);

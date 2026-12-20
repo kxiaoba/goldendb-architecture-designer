@@ -77,6 +77,12 @@ function render(report){
   li.textContent=(issue.severity==='error'?'阻断：':'待补：')+issue.message;list.append(li);
  }
  const box=$('implementationReviewDetails');box.replaceChildren();
+ if(report.drillCoverage){
+  const summary=document.createElement('p');summary.textContent=api.coverageText(report.drillCoverage);box.append(summary);
+ }
+ for(const text of api.fieldLoadText(report)){
+  const line=document.createElement('p');line.textContent=text;box.append(line);
+ }
  for(const row of [...report.records,...report.measurements]){
   const line=document.createElement('p');line.textContent=api.measurementText(row);box.append(line);
  }
@@ -116,7 +122,8 @@ $('loadImplementationCriteria').onclick=()=>{
  if(!current||!mode||!$('implementationScope').value)return;
  const editor=$('implementationCriteria');
  if(editor.value.trim()&&!root.confirm('用空白模板覆盖当前编辑的验收标准？'))return;
- editor.value=JSON.stringify(api.criteriaTemplate(mode,$('implementationScope').value,Boolean($('saveImplementationPreflight'))),null,2);
+ const scope=$('implementationScope').value;
+ editor.value=JSON.stringify($('saveImplementationPreflight')?api.fieldCriteriaTemplate(mode,scope):api.criteriaTemplate(mode,scope),null,2);
  withdraw('已载入空白标准。请按正式批准记录填写，不用演练结果倒推目标。');
 };
 $('implementationCriteria').oninput=()=>withdraw('验收标准已更改。旧冻结和证据核对状态已撤销。');
@@ -127,7 +134,9 @@ if($('saveImplementationPreflight'))$('saveImplementationPreflight').onclick=()=
 };
 if($('saveRecoveryTemplate'))$('saveRecoveryTemplate').onclick=()=>{
  if(!frozen?.payload.preflight||reading)return;
- download('GoldenDB-业务恢复原件填写范例.json',{scenarios:frozen.payload.criteria.targets.map(row=>api.recoveryTemplate(frozen,row.id,!!$('includeTransactionRegisters')?.checked,!!$('includePostingRegister')?.checked)),benchBase:api.benchmarkTemplate(frozen)});
+ download('GoldenDB-业务恢复原件填写范例.json',{scenarios:frozen.payload.criteria.targets.map(row=>api.recoveryTemplate(frozen,row.id,!!$('includeTransactionRegisters')?.checked,!!$('includePostingRegister')?.checked)),benchBase:api.benchmarkTemplate(frozen),
+  ...(frozen.payload.criteria.loadTargets?{fieldLoad:api.loadTemplate(frozen)}:{}),
+  ...(frozen.payload.criteria.drillProfile===api.traceProfile?{capacityTrace:api.traceTemplate(frozen)}:{})});
 };
 $('implementationEvidenceIndex').onchange=invalidateSelection;
 $('implementationEvidenceFiles').onchange=invalidateSelection;

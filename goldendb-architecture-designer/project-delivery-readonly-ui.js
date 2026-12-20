@@ -44,7 +44,282 @@ function showPlacement(){
  }
 }
 let generation=0, workbookGeneration=0, busy=false, verified=null;
+const template=$('rebuildTemplate'),record=$('rebuildFile'),report=$('rebuildReport');
+const feedback=$('rebuildStatus'),issues=$('rebuildIssues');
+let recordGeneration=0,comparison=null;
+const indexForm=$('rebuildIndex'),indexFile=$('rebuildIndexFile'),originals=$('rebuildOriginals');
+const verifyFiles=$('rebuildVerify'),digestText=$('rebuildDigestStatus'),saveDigests=$('rebuildDigests');
+let recordBytes=null,digests=null,digestGeneration=0;
+const linkedIssues=$('rebuildDigestLinks');
+// Limit the number of DOM nodes, without dropping later references or their rows.
+function paged(items,limit,render){
+ const panel=document.createElement('div'),body=document.createElement('div');
+ const prev=document.createElement('button'),next=document.createElement('button'),position=document.createElement('span');
+ let start=0;
+ function show(){
+  const end=Math.min(start+limit,items.length);
+  body.replaceChildren(...items.slice(start,end).map(render));
+  position.textContent=' 第 '+(start+1)+'–'+end+' 项，共 '+items.length+' 项 ';
+  prev.disabled=start===0;next.disabled=end===items.length;
+ }
+ if(items.length>limit){
+  prev.type=next.type='button';prev.className=next.className='ghost-btn';
+  prev.textContent='上一页';next.textContent='下一页';
+  prev.onclick=()=>{start-=limit;show();};next.onclick=()=>{start+=limit;show();};
+  position.setAttribute('aria-live','polite');
+  panel.append(prev,position,next);
+ }
+ panel.append(body);show();
+ return panel;
+}
+function placementLines(row,planned,reported,line){
+ if(row.dependencyGaps?.length){
+  line('本行字段'+row.fieldStatus+' · 依赖待核：'+row.dependencyGaps.join('、'));
+ }
+ for(const [label,where] of [['规划',planned],['填报',reported]]){
+  if(where.endpoints?.length){
+   for(const endpoint of where.endpoints){
+    const name=label+endpoint.direction+'端点 '+endpoint.id;
+    if(endpoint.external)line(name+' · 外部端点');
+    else line(name+' · 地址主机 '+(endpoint.hostId||'未提供')+
+     ' · 组件 '+(endpoint.componentId||'未提供')+' · 组件主机 '+(endpoint.componentHostId||'未提供'));
+   }
+  }else{
+   if(where.hostIds.length)line(label+'主机 '+where.hostIds.join('、'));
+   if(where.componentIds.length&&!where.componentIds.includes(row.id))line(label+'组件 '+where.componentIds.join('、'));
+  }
+ }
+}
+function locationMatches(where,text){
+ const matches=id=>id?.toLowerCase().includes(text);
+ return where.hostIds.some(matches)||where.componentIds.some(matches)||
+  where.endpoints?.some(e=>matches(e.id)||matches(e.componentHostId));
+}
+function linkedRecord(row){
+ const card=document.createElement('p');
+ const title=document.createElement('strong');
+ title.textContent='第 '+row.recordRow+' 条 · '+row.kind+' · '+row.status;
+ card.append(title);
+ function line(text){card.append(document.createElement('br'),text);}
+ line('编号 '+row.id);
+ placementLines(row,row.planned,row.reported,line);
+ if(row.fields.length)line('偏差字段 '+row.fields.join('、'));
+ return card;
+}
+function showRebuildIssues(comparison){
+ const order=['偏差','缺行','计划外','待补'];
+ const exceptions=order.flatMap(status=>comparison.rows.filter(r=>r.status===status));
+ if(!exceptions.length)return;
+ const locate=root.GoldenDBProjectRebuild.placementIndex(comparison);
+ const panel=document.createElement('section'),controls=document.createElement('div');
+ const message=document.createElement('p'),results=document.createElement('div');
+ message.setAttribute('role','status');
+ controls.style.cssText='display:flex;flex-wrap:wrap;align-items:end;gap:8px';
+ function field(tag,label){
+  const wrap=document.createElement('label'),input=document.createElement(tag);
+  wrap.style.cssText='min-width:0;display:grid;gap:4px';
+  wrap.append(label,input);controls.append(wrap);return input;
+ }
+ const state=field('select','异常状态'),kind=field('select','对象类型');
+ const dependency=field('select','依赖核对'),search=field('input','查找编号');
+ function options(select,all,values){
+  select.add(new Option(all,''));
+  for(const text of values)select.add(new Option(text,text));
+ }
+ options(state,'全部异常',order.filter(s=>comparison.counts[s]));
+ options(kind,'全部对象',new Set(exceptions.map(row=>row.kind)));
+ options(dependency,'全部原因',['有依赖待核','仅依赖待核']);
+ search.type='search';search.placeholder='主机、组件、端点或对象编号';
+ search.autocomplete='off';search.parentElement.style.flex='1 1 220px';
+ const reset=document.createElement('button');
+ reset.type='button';reset.className='ghost-btn';reset.textContent='清除筛选';
+ controls.append(reset);panel.append(controls,message,results);issues.append(panel);
+ const targets=exceptions.map(row=>({row,...locate(row)}));
+ function card({row,planned,reported}){
+  const box=document.createElement('div'),title=document.createElement('strong');
+  box.style.cssText='padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere';
+  title.textContent=[row.status,row.kind,row.id].join(' · ');box.append(title);
+  function line(value){const p=document.createElement('div');p.textContent=value;box.append(p);}
+  placementLines(row,planned,reported,line);
+  for(const key of row.fields)line(key+' 预期 '+JSON.stringify(row.expected[key])+'，实装 '+JSON.stringify(row.actual[key]));
+  const gaps=row.gaps?.filter(gap=>!row.dependencyGaps?.includes(gap));
+  if(gaps?.length)line('本行待补 '+gaps.join('、'));
+  return box;
+ }
+ function refresh(){
+  const text=search.value.trim().toLowerCase();
+  const matches=targets.filter(({row,planned,reported})=>{
+   if(state.value&&state.value!==row.status||kind.value&&kind.value!==row.kind)return false;
+   if(dependency.value&&!row.dependencyGaps?.length)return false;
+   if(dependency.value==='仅依赖待核'&&(row.fieldStatus!=='相符'||row.gaps.length!==row.dependencyGaps.length))return false;
+   return !text||row.id.toLowerCase().includes(text)||locationMatches(planned,text)||locationMatches(reported,text);
+  });
+  message.textContent='匹配 '+matches.length+' / '+exceptions.length+' 条异常。筛选仅影响页面，下载报告保留全部记录。';
+  results.replaceChildren(matches.length?paged(matches,12,card):'没有匹配项，请调整筛选条件。');
+ }
+ search.oninput=state.onchange=kind.onchange=dependency.onchange=refresh;
+ reset.onclick=()=>{state.value=kind.value=dependency.value=search.value='';refresh();};
+ refresh();
+}
+function evidenceIssue(row){
+ const label=[row.status,row.evidenceRef,row.name].filter(Boolean).join(' · ');
+ if(!row.relatedRows.length){
+  const line=document.createElement('p');
+  line.textContent=label+' · 无关联编号';return line;
+ }
+ const group=document.createElement('details'),summary=document.createElement('summary');
+ summary.textContent=label+' · 关联 '+row.relatedRows.length+' 条实装记录';
+ group.append(summary,paged(row.relatedRows,10,linkedRecord));
+ return group;
+}
+
+function resetDigests(clearInputs=false){
+ digestGeneration++;digests=null;linkedIssues?.replaceChildren();
+ if(!indexForm)return;
+ if(clearInputs){indexFile.value='';originals.value='';}
+ const enabled=!!recordBytes;
+ indexForm.disabled=indexFile.disabled=originals.disabled=!enabled;
+ verifyFiles.disabled=!enabled||!indexFile.files.length;
+ digestText.textContent='';saveDigests.disabled=true;
+}
+if(indexForm){
+ indexFile.onchange=originals.onchange=()=>resetDigests();
+ indexForm.onclick=async()=>{
+  if(!recordBytes)return;
+  const ticket=recordGeneration;
+  try{
+   const form=await api.rebuildIndex(verified,recordBytes);
+   if(ticket===recordGeneration)downloadRecord('复建证据清单模板',form);
+  }catch(e){if(ticket===recordGeneration)digestText.textContent=e.message;}
+ };
+ verifyFiles.onclick=async()=>{
+  resetDigests();
+  if(verifyFiles.disabled)return;
+  const ticket=digestGeneration,context=verified,bytes=recordBytes;
+  const file=indexFile.files[0],selected=Array.from(originals.files);
+  verifyFiles.disabled=true;
+  digestText.textContent='正在本机核对原件摘要…';
+  try{
+   if(!/\.json$/i.test(file.name)||!file.size||file.size>api.MAX_REBUILD)throw Error('请选择非空且不超过 16 MiB 的清单 JSON。');
+   const index=new Uint8Array(await file.arrayBuffer());
+   if(ticket!==digestGeneration)return;
+   const result=await api.compareOriginals(context,bytes,index,selected);
+   if(ticket!==digestGeneration)return;
+   digests=result;saveDigests.disabled=false;
+   const exceptions=result.rows.filter(r=>r.status!=='摘要相符');
+   digestText.textContent=result.status+'。'+Object.entries(result.counts).map(([k,v])=>k+' '+v+' 项').join('，')+
+    '。仅覆盖所引编号，未验证真实性。实装核对仍为「'+comparison.status+'」。';
+   digestText.append('异常证据关联 '+result.affectedRowCount+' 条实装记录，另有 '+result.unreferencedRows+' 个核对项缺少有效证据编号（含缺行）。');
+   if(exceptions.length&&linkedIssues){
+    if(result.affectedRowCount)linkedIssues.append('展开异常项查看关联记录。序号从导入文件 rows 的第 1 条开始。');
+    linkedIssues.append(paged(exceptions,12,evidenceIssue));
+   }
+  }catch(e){if(ticket===digestGeneration)digestText.textContent='原件核对中止，'+e.message;}
+  finally{if(ticket===digestGeneration)verifyFiles.disabled=false;}
+ };
+ saveDigests.onclick=()=>{if(digests)downloadRecord('复建原件摘要报告',digests);};
+}
+const previousFile=$('rebuildPrevious'),changeReport=$('rebuildChangeReport');
+const changeStatus=$('rebuildChangeStatus'),changeList=$('rebuildChanges');
+let changeAttempt=0,changeResult=null;
+function clearChanges(resetFile=false){
+ changeAttempt++;changeResult=null;
+ if(!previousFile)return;
+ if(resetFile)previousFile.value='';
+ previousFile.disabled=!recordBytes;
+ changeStatus.textContent='';changeList.replaceChildren();changeReport.disabled=true;
+}
+function showChanges(result){
+ const {counts,rows}=result;
+ const total=counts['新增异常']+counts['异常有变']+counts['异常未变'];
+ changeStatus.textContent='本次仍有 '+total+' 条异常。'+Object.entries(counts).map(([k,v])=>k+' '+v+' 条').join('，')+
+  '。本次结论：'+result.currentStatus+'。转为相符仅表示本次填报通过比对，仍须核验原件。';
+ if(!rows.length){changeList.textContent='未发现实装核对项变化。';return;}
+ const filter=document.createElement('select'),list=document.createElement('div');
+ filter.setAttribute('aria-label','按变化类型筛选');
+ filter.add(new Option('全部变化（'+rows.length+'）',''));
+ for(const type of new Set(rows.map(r=>r.change)))filter.add(new Option(type+'（'+counts[type]+'）',type));
+ function card(row){
+  const box=document.createElement('div'),heading=document.createElement('strong');
+  box.style.cssText='border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere';
+  heading.textContent=row.change+' · '+row.kind+' · '+row.id;box.append(heading);
+  function line(text){const div=document.createElement('div');div.textContent=text;box.append(div);}
+  if(row.changedFields.length)line('实装变动字段 '+row.changedFields.join('、'));
+  for(const [label,value] of [['上次',row.previous],['本次',row.current]]){
+   if(!value){line(label+'未填报该计划外对象');continue;}
+   const where=value.reported;
+   line(label+' · '+value.status+(where.hostIds.length?' · 主机 '+where.hostIds.join('、'):''));
+   for(const e of where.endpoints||[]){
+    line(e.direction+'端点 '+e.id+(e.external?' · 外部端点':' · 地址主机 '+(e.hostId||'未提供')+
+     ' · 组件 '+(e.componentId||'未提供')+' · 组件主机 '+(e.componentHostId||'未提供')));
+   }
+   if(value.fields.length)line('偏差字段 '+value.fields.join('、'));
+   if(value.gaps.length)line('待核对 '+value.gaps.join('、'));
+  }
+  return box;
+ }
+ filter.onchange=()=>list.replaceChildren(paged(rows.filter(r=>!filter.value||r.change===filter.value),12,card));
+ changeList.append(filter,list);filter.onchange();
+}
+if(previousFile)previousFile.onchange=async()=>{
+ clearChanges();
+ const ticket=changeAttempt,context=verified,file=previousFile.files[0],current=recordBytes;
+ if(!file||!current||!context)return;
+ changeStatus.textContent='正在对照两次记录…';
+ try{
+  if(!/\.json$/i.test(file.name)||!file.size||file.size>api.MAX_REBUILD)throw Error('请选择非空且不超过 16 MiB 的上次复建记录 JSON。');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if(ticket!==changeAttempt||context!==verified)return;
+  const result=await api.compareRebuildChanges(context,bytes,current);
+  if(ticket!==changeAttempt||context!==verified)return;
+  showChanges(result);changeResult=result;changeReport.disabled=false;
+ }catch(e){
+  if(ticket===changeAttempt&&context===verified)changeStatus.textContent='对照中止：'+e.message;
+ }
+};
+if(changeReport)changeReport.onclick=()=>{
+ if(!changeReport.disabled&&changeResult)downloadRecord('实装更正对照',changeResult);
+};
+function clearComparison(){
+ recordBytes=null;clearChanges(true);resetDigests(true);
+ recordGeneration++;comparison=null;
+ if(report)report.disabled=true;
+ if(feedback)feedback.textContent='';
+ issues?.replaceChildren();
+}
+function downloadRecord(name,value){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json;charset=utf-8'}));
+ const a=document.createElement('a');
+ a.href=url;a.download='GoldenDB-'+name+'-'+value.binding.freezeSha256.slice(0,12)+'.json';
+ try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),15000);}
+}
+if(template)template.onclick=()=>{
+ if(template.disabled||!verified)return;
+ try{downloadRecord('隔离复建核对表',api.rebuildTemplate(verified));}
+ catch(e){feedback.textContent='导出中止：'+e.message;}
+};
+if(report)report.onclick=()=>{
+ if(!report.disabled&&comparison)downloadRecord('实装偏差报告',comparison);
+};
+if(record)record.onchange=async()=>{
+ clearComparison();
+ const context=verified,attempt=recordGeneration,file=record.files[0];
+ if(record.disabled||!context||!file)return;
+ feedback.textContent='正在本机核对复建记录…';
+ try{
+  if(!/\.json$/i.test(file.name)||!file.size||file.size>api.MAX_REBUILD)throw Error('请选择非空且不超过 16 MiB 的 JSON。');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if(attempt!==recordGeneration||context!==verified)return;
+  const r=api.compareRebuild(context,bytes);
+  feedback.textContent=r.status+'。'+Object.entries(r.counts).map(([k,v])=>k+' '+v+' 条').join('，')+'。'
+    +(r.missing.length?'请补充隔离环境编号或核验人。':'')+'仅对照所选包，不改变工单状态。';
+  showRebuildIssues(r);
+  comparison=r;report.disabled=false;
+  recordBytes=bytes;clearChanges(true);resetDigests(true);
+ }catch(e){if(attempt===recordGeneration&&context===verified)feedback.textContent='核对中止：'+e.message;}
+};
 function clearWorkbook(){
+ clearComparison();if(record)record.value='';
  verified=null;workbookGeneration++;placement?.replaceChildren();
  if(workbook)workbook.value='';
  if(workbookStatus)workbookStatus.textContent='';
@@ -53,6 +328,10 @@ function sync(){
  baseline.disabled=purpose.value==='history';
  if(form)form.disabled=busy||baseline.disabled;
  if(workbook)workbook.disabled=busy||!verified;
+ const allowed=!busy&&api.canRecord?.(verified);
+ if(template)template.disabled=!allowed;
+ if(record)record.disabled=!allowed;
+ if(verified&&!allowed&&feedback)feedback.textContent='请使用新版项目包的历史只读复核，或核对匹配的当前工单。回退工单独立处理。';
  check.disabled=busy||!upload.files.length||(purpose.value!=='history'&&!baseline.value.trim());
 }
 function reset(){
@@ -102,6 +381,8 @@ check.onclick=async()=>{
   add('清单 SHA-256 '+r.manifestSha256);
   if(r.report){
    add('当前时点的演练原件复核：'+r.report.status);
+   if(r.report.drillCoverage)add(v3.coverageText(r.report.drillCoverage));
+   for(const text of v3.fieldLoadText(r.report))add(text);
    for(const v of r.report.measurements)add(v3.measurementText(v));
    for(const v of r.report.issues)add((v.severity==='error'?'阻断：':'待核：')+v.message);
   }else add('未附已核对的演练材料，此包仅为评审草案。');

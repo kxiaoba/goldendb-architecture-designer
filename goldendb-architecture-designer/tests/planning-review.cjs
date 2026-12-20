@@ -1157,6 +1157,42 @@ check('T14 preserve exact paste until a business and its units have been confirm
  assert.equal(get('intakeTenant').value,'1');assert(!get('saveProject').disabled);
  assert.equal(get('projectId').value,'X');
 });
+check('T14 pending pasted selection and TiB preview keep source and unload protection until cancellation',async()=>{
+ const {get,paste,choose,warns,save,change}=setup();
+ change('qps',4000);await save('saveDraft');
+ get('draftConfirm').events.click();
+ const href=get('draftRetry').href,stamp=get('projectStamp').textContent;
+ const doc=survey('NEW','Y','Z');doc.tenants[1].capacity.unit='TiB';
+ const text=JSON.stringify(doc);
+ await paste(text);
+ for(const units of [false,true]){
+   if(units)choose(1);
+   get('clearImportText').events.click();
+   assert.equal(get('clearImportText').disabled,true);
+   assert.equal(get('importText').value,text);assert(warns());
+   assert.equal(!get('unitReview').hidden,units);
+   assert.equal(get('draftRetry').href,href);
+ }
+ get('cancelImport').events.click();
+ assert(!get('clearImportText').disabled);assert(warns());
+ assert.equal(get('importText').value,text);
+ get('clearImportText').events.click();assert(!warns());
+ get('confirmUnit').events.click();
+ assert.equal(get('draftRetry').href,href);assert.equal(get('projectStamp').textContent,stamp);
+});
+check('T14 invalid pasted text and unreadable files return focus to the correct retry control',async()=>{
+ const {get,paste,load}=setup();
+ const text=get('importText'),file=get('wizardFile');
+ text.details={open:false,parentElement:{closest:()=>get('filePanel')}};
+ file.details=get('filePanel');
+ await paste('{"a":1,"a":2}');
+ assert(text.focused&&text.details.open&&get('filePanel').open);
+ assert.equal(text.position,'center');assert.equal(text['aria-invalid'],'true');
+ await load({invalid:true});assert(file.focused);assert.equal(file.position,'center');
+ assert.equal(text['aria-invalid'],undefined);
+ assert.equal(file['aria-invalid'],'true');
+ await load(survey('Y','C'));assert.equal(file['aria-invalid'],undefined);
+});
 check('T14 failed local reads explain how to retry without dropping a pending draft',async()=>{
  const {get,change,save,warns}=setup();
  change('dataTb',1.1);await save('saveDraft');const link=get('draftRetry').href;

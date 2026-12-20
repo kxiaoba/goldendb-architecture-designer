@@ -14,6 +14,7 @@ function formula(data,hostCount){
     for(const w of t.cnWorkloads){
      lines.push(w.label+'CN：目标 '+num(w.target)+' '+w.unit+'；当前 '+num(w.cores)+'C/'+num(w.memoryGb)+'GB，单实例安全初算 '+num(w.k)+' × '+num(w.water)+' × '+num(w.cores)+' = '+num(w.capacity/w.count)+' '+w.unit+'；各中心 '+w.cnByAz.join(' / ')+'。');
      if(Number.isFinite(w.targetQps))lines.push(w.label+' SQL 目标 '+num(w.targetQps)+' QPS，单 CN '+num(w.safeQpsPerNode)+' QPS。分别计算后取 max('+w.countByTps+', '+w.countByQps+')。');
+     if(Number.isFinite(w.recommended))lines.push(w.label+' CN 每个生产 AZ 自动建议 '+w.recommended+' 个，实际采用 '+w.count+' 个（'+(w.manualCount?'手工':'自动')+'）。');
      if(w.windowAudit?.nominalSql)lines.push('窗口内 '+num(w.windowAudit.nominalTransactions)+' 次事务、'+num(w.windowAudit.nominalSql)+' 次 SQL。估计 '+num(w.windowAudit.seconds)+' / '+num(w.windowAudit.windowSeconds)+' 秒，取两维中较长时长。');
      if(w.windowSizing)lines.push('窗口反算目标 '+num(w.sizingTarget)+' '+w.unit+'，预留 '+w.sizingReserve+' CN；窗口/重试详见完整依据。');
     }

@@ -12,16 +12,20 @@ const review=section(source,'function renderTopology(','function renderExcelExpo
  section(source,'function getTenantKey(','function displayRole(')+
  section(source,'function escapeAttr(','function getAzCount(')+
  section(source,'function canPlaceRoleWithinWatermark(','function getServerAuditStatus(');
-const helper=section(source,'function buildBusinessTenantPlans(','function readReverseDataTime(')+
+const helper=section(source,'function withinResourceBudget(','function resourceUsagePercent(')+
+  section(source,'function capacityInputStateIssues(','function getPlanningProduct(')+
+  section(source,'function hasWorkloadSettings(','function recommendCnNodeSpec(')+
+  section(source,'function workloadField(','function resolvePlanningField(')+
+  section(source,'function buildBusinessTenantPlans(','function readReverseDataTime(')+
   section(source,'function getCnCountsBySite(','const layoutFeasibilityCache')+
   section(source,'function recommendCnNodeSpec(','function applyGtmLabels(')+
-  section(source,'function maybeEven(','function getResourceReductionConfig(');
-function tenantPlan(mode,overrides={}){
+  section(source,'function evenUp(','function getResourceReductionConfig(');
+function tenantPlan(mode,overrides={},settings={}){
  const ctx={GoldenDBVersionCapabilities:ver,GoldenDBShardCandidateReview:mod('shard-candidate-review'),
    GoldenDBBusinessIntakeMapping:mod('business-intake-mapping'),instanceCoreTiers:[8,16,32,64,96,128,256],cnMemoryPerCoreGb:4,
    ensureTenantIdentities(){},numericInputError(){},getTenantDeploymentStrategy:()=> 'shared',
    tenantDeploymentStrategyLabels:{shared:'synthetic'},normalizeTenantName:x=>x,workloadNumber:Number,round:v=>v,
-   hasWorkloadSettings:()=>false,tenantFieldTarget:()=>null,withInputTargets:(_,fn)=>fn(),
+   tenantFieldTarget:()=>null,withInputTargets:(_,fn)=>fn(),
    parseDnGroupData:()=>null,parseDnGroupTps:()=>null,assertPlanningScale(){}};
  const specs=[{tenantId:'A',name:'缴费',type:'distributed',qps:24500,transactionTps:2300,dnLocalQps:30500,
    dnLocalTxnTps:4500,businessPlannedDataTb:4.1,businessDataBasis:'planned',businessOnlineLoadBasis:'planned',
@@ -29,7 +33,7 @@ function tenantPlan(mode,overrides={}){
  if(specs[0].businessDataBasis==='current')delete specs[0].businessPlannedDataTb;
  ctx.inputs={specs,mode,shape:'distributed',environment:'production',dualSizing:true,cnCoreSafeQps:1250,cpuCores:8,
    singleCoreTps:250,cpuLimit:.5,cnSingleNodeTps:1000,dnSafeQps:10000,safeShardTps:1500,dnReferenceTps:1500,
-   dnReferenceCores:16,dnReferenceMemoryGb:64,growthPower:1,transactionGrowthPower:1,maxShardTb:2,forceEven:false,forceEvenShards:false};
+   dnReferenceCores:16,dnReferenceMemoryGb:64,cnCalibrationWaterMode:"raw",growthPower:1,transactionGrowthPower:1,maxShardTb:2,forceEven:false,forceEvenShards:false,...settings};
  vm.runInNewContext(helper+review,ctx);
  ctx.inputs.siteCapacityFactors=ctx.getSiteCapacityFactors(mode,0.5);
  const data={...ctx.inputs,azCount:ctx.inputs.siteCapacityFactors.length,tenantPlans:ctx.buildBusinessTenantPlans(ctx.inputs)};
@@ -118,3 +122,37 @@ assert.doesNotMatch(gaps(split)[0].text,/联机|TPS/);
 split.data.reverse=true;
 assert.equal(gaps(split).length,0);
 console.log('PASS T10 isolated QPS, TPS, storage, batch work units, reverse mode');
+
+// The server default must not replace a tenant's manual 8-core CN in either dimension.
+const settings={cpuCores:64,cnSingleNodeTps:2240,singleCoreTps:50,cpuLimit:.7,cnCoreSafeQps:1050};
+const spec={cnSizingMode:'manual',cnCores:8,cnMemoryGb:32,cnFailurePolicy:'required',transactionTps:1200,qps:46000};
+const automatic=tenantPlan('local2az',spec,settings);
+assert.deepEqual([automatic.row.cnRaw,automatic.row.recommendedCnPerAz,automatic.row.cnPerAz],[6,7,7]);
+assert.equal(gaps(automatic).length,0);
+const fixed={...spec,cnPerAzManual:true,cnPerAz:6};
+for(const mode of ['local2az','twoSiteThreeDc','threeSiteFiveDc']){
+ const result=tenantPlan(mode,fixed,settings);
+ assert.equal(result.row.cnBelowMinimum,false);
+ assert.deepEqual(Array.from(result.row.cnByAz.slice(0,2)),[6,6]);
+ assert.deepEqual(gaps(result).map(a=>a.kind),['CN N+1 实例余量']);
+ assert.match(gaps(result)[0].text,/42000.*46000 QPS/);
+ assert.doesNotMatch(gaps(result)[0].text,/TPS/);
+ assert(result.row.workloadIssues.some(s=>s.includes('N+1')&&s.includes('46000 QPS')));
+}
+for(const [transactionTps,qps,units] of [[1400,42000,[]],[1401,42000,['TPS']],[1400,42001,['QPS']],[1401,42001,['TPS','QPS']]]){
+ const result=tenantPlan('local2az',{...fixed,transactionTps,qps},settings);
+ const text=gaps(result).map(a=>a.text).join('');
+ assert.equal(gaps(result).length,units.length?1:0);
+ for(const unit of ['TPS','QPS'])assert.equal(text.includes(unit),units.includes(unit));
+}
+for(const cnFailurePolicy of ['normal','audit']){
+ assert.equal(gaps(tenantPlan('local2az',{...fixed,cnFailurePolicy},settings)).length,0);
+}
+assert.equal(gaps(tenantPlan('local2az',fixed,{...settings,environment:'poc'})).length,0);
+assert.deepEqual(gaps(tenantPlan('local2az',{...fixed,cnPerAz:5},settings)).map(a=>a.kind),['CN 单 AZ 下限']);
+const even=tenantPlan('local2az',spec,{...settings,forceEven:true});
+assert.deepEqual([even.row.cnRaw,even.row.recommendedCnPerAz,even.row.cnPerAz],[6,8,8]);
+const lowDn=tenantPlan('local2az',{...fixed,cnPerAz:7,dnLocalQps:34000,minShardsManual:true,minShards:3},settings);
+assert.deepEqual(gaps(lowDn).map(a=>a.kind),['DN Group 下限']);
+assert.match(gaps(lowDn)[0].text,/QPS.*4 个/);
+console.log('PASS T10 manual CN reference, TPS/QPS N+1 boundaries, policies, rounding and DN Group');

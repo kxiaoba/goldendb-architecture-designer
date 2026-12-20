@@ -5,7 +5,7 @@ import runpy
 from hashlib import sha256
 from pathlib import Path
 
-from audit_r18 import HEADERS, check, compare_rows, load_snapshot, read_sheet, verify
+from audit_r18 import check, compare_rows, load_snapshot, read_audit_sheets, verify
 from cn_host_review import read_book, reconcile
 
 compare = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'verify-summary-pair.py'))['compare']
@@ -26,11 +26,15 @@ def check_pair(directory, policy, width):
     _, sites, tenants, inventory = reconcile(full, brief)
     if not width:
         check(snapshot.get('runner') == 'jsdom' and snapshot['overflow'] is None, '模拟页面来源不符')
-        compare_rows({n: read_sheet(full, n) for n in HEADERS}, snapshot)
+        compare_rows(read_audit_sheets(full), snapshot)
     audit = verify(full, sites, tenants, inventory, policy, snapshot if width else None)
     last = trace[-1]
     check(audit['lossRows'] == last['metrics'] and audit['shortageRows'] == last['shortage'] == 44,
           '失效或不足条数不符')
+    if 'CN设备核对' in snapshot['rows']:
+        check(audit['deviceRows'] == 0, '无情景时设备核对表应保留表头且无数据')
+    if 'CN观测核对' in snapshot['rows']:
+        check(audit['coverageRows'] == last['count'], '缺少情景的主机数不符')
     check(audit['sharedHosts'] == last['shared'] and audit['observationRows'] == 0,
           '共享主机数或观测行数不符')
     check([sha256(p.read_bytes()).hexdigest() for p in paths[1:]] == [a, b], '输入工作簿已变化')

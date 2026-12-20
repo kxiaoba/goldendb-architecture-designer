@@ -91,15 +91,279 @@ async function checkHistory(dir){
   const name=el.getAttribute('src');
   run(read(name),name);
  }
+ if(process.argv[4]==='--matrix'){
+  for(const [width,height] of [[700,400],[2400,14000],[1400,80000],[50000,20000],[8192,8192]]){
+   const dim=w.topologyRasterSize(width,height);
+   assert(dim.width>0&&dim.height>0&&Math.max(dim.width,dim.height)<=16384&&dim.width*dim.height<=48000000);
+   assert(Math.abs(dim.width/width-dim.height/height)<=1/Math.min(width,height));
+  }
+  for(const value of [0,-1,NaN,Infinity])assert.throws(()=>w.topologyRasterSize(value,500),/尺寸无效/);
+  run(require('./deployment-matrix.cjs').toString(),'deployment-matrix.cjs');
+  const report=await w.checkDeploymentMatrix((name,bytes)=>fs.writeFileSync(path.join(out,name),new Uint8Array(bytes)));
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'matrix.json'),JSON.stringify(report,null,2));
+  return;
+ }
+ if(process.argv[4]==='--sizing'){
+  run(require('./sizing.cjs').toString(),'sizing.cjs');
+  const sizing=[];
+  for(const policy of ['isolated','shared']){
+   sizing.push(await w.checkTenantSizing(policy,(name,bytes)=>fs.writeFileSync(path.join(out,name),new Uint8Array(bytes))));
+  }
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'sizing.json'),JSON.stringify(sizing,null,2));
+  return;
+ }
+ if(process.argv[4]==='--physical'){
+  const {cases}=JSON.parse(fs.readFileSync(process.argv[5],'utf8'));
+  const root=doc.createElement('section');
+  doc.body.append(root);
+  root.innerHTML=w.renderCnBottlenecks(cases);
+  w.bindCnPhysicalFilters(root,cases);
+  const groups=[...root.querySelectorAll('.cn-physical-windows')];
+  assert.equal(groups.length,3);
+  const table=w.cnPhysicalTable(cases);
+  const audit=[];
+  for(const [i,group] of groups.entries()){
+   group.parentElement.open=true;
+   group.querySelector('summary').click();
+   assert(group.open);
+   const rows=table.dataRows.filter(r=>r[0]===cases[i].id);
+   const lines=[...group.querySelectorAll('p')].slice(1);
+   assert.equal(lines.length,8);
+   assert.equal(rows.length,lines.length);
+   assert.match(group.querySelector('summary').textContent,/4 个资源对象 · 2 个关联副本/);
+   for(const [j,r] of rows.entries()){
+    const line=lines[j].textContent;
+    const box=lines[j].nextElementSibling;
+    assert(box.classList.contains('cn-resource-owners'));
+    box.querySelector('summary').click();
+    assert(box.open);
+    const items=[...box.querySelectorAll('li')];
+    assert.equal(items.length,2);
+    const links=table.associationRows.filter(a=>a.slice(0,8).every((v,k)=>r[k]===v));
+    assert.equal(links.length,2);
+    assert(box.querySelector('summary').textContent.includes(i===2?'租户数待核':'2 个租户'));
+    for(const [k,a] of links.entries()){
+     const expected=['租户 '+(a[13]||'待核'),'DN 组 '+a[8],'服务 DN '+a[9],'副本 '+a[10],
+       '路径使用 '+a[11],'物理路径 '+a[12],a[15]].join(' · ');
+     assert.equal(items[k].textContent,expected);
+    }
+    for(const value of [r[1]+'–'+r[2]+' ms',r[3]+' '+r[4],r[8]+' 个副本',r[9]+' 条路径引用',r[14]])assert(line.includes(value));
+    for(const col of [10,12])assert.equal(line.includes(r[col]+' '+r[col+1]),r[col+1]!=='');
+   }
+   audit.push({scenario:cases[i].id,checkedRows:lines.length,summary:group.querySelector('p').textContent});
+  }
+  const choose=(panel,index)=>{
+   const select=panel.querySelector('.cn-physical-tools select');
+   select.selectedIndex=index;
+   select.dispatchEvent(new w.Event('change',{bubbles:true}));
+   return panel.querySelector('.cn-physical-list');
+  };
+  groups[0].querySelectorAll('.cn-resource-owners').forEach(box=>box.open=false);
+  const original=groups[0].querySelector('.cn-physical-list').innerHTML;
+  const other=groups[1].innerHTML;
+  const selected=choose(groups[0],2);
+  assert.equal(selected.querySelectorAll('li').length,8);
+  assert([...selected.querySelectorAll('li')].every(li=>li.textContent.includes('租户 T2 ·')));
+  assert.match(selected.textContent,/资源共 2 个副本/);
+  assert.match(selected.textContent,/发送端丢弃 包 6/);
+  assert.equal(groups[1].innerHTML,other);
+  assert.equal(choose(groups[0],0).innerHTML,original);
+  const pending=choose(groups[2],1);
+  assert.equal(pending.querySelectorAll('li').length,8);
+  assert([...pending.querySelectorAll('li')].every(li=>li.textContent.includes('租户待核')||li.textContent.includes('租户 待核')));
+  assert.match(pending.textContent,/读数冲突/);
+  assert(!choose(groups[2],2).textContent.includes('副本 R2'));
+  assert.deepEqual(w.cnPhysicalTable(cases),table);
+  const extended=structuredClone(cases[0]);
+  const dynamic=extended.resourceReport.bottleneckReport.rows;
+  for (const row of [...dynamic]) dynamic.push({...row,startMs:row.startMs+2000,endMs:row.endMs+2000,
+   owner:{tenantId:row.startMs===1000?'<末页租户>':'T1',reason:''}});
+  const extra=[{id:'无同窗'},extended];
+  root.innerHTML=w.renderCnBottlenecks(extra);
+  w.bindCnPhysicalFilters(root,extra);
+  const panel=root.querySelector('.cn-physical-windows');
+  const [prev,next]=panel.querySelectorAll('button');
+  const status=panel.querySelector('[role=status]');
+  assert(prev.disabled&&!next.disabled);
+  next.click();assert(next.disabled&&!prev.disabled);assert.match(status.textContent,/13–16/);
+  const narrow=choose(panel,1);
+  assert(prev.disabled&&next.disabled);assert.match(status.textContent,/1–4/);
+  assert.equal(narrow.querySelectorAll('p').length,4);
+  assert.match(narrow.textContent,/3000–4000/);
+  assert(narrow.innerHTML.includes('&lt;末页租户&gt;'));
+  choose(panel,0);assert.match(status.textContent,/1–12/);
+  next.click();prev.click();assert(prev.disabled&&!next.disabled);
+  assert(!w.renderCnBottlenecks([extended,extended]).includes('cn-physical-tools'));
+  // Two groups share a replica label. Only the first group has 17 route references per interval.
+  const many=structuredClone(extended);
+  const records=many.resourceReport.bottleneckReport.rows;
+  for(const row of [...records]){
+   if(row.group==='g2') {row.replicaInstanceId='R';continue;}
+   for(let k=2;k<=17;k++)records.push({...row,pathUseId:'use-'+row.startMs+'-'+k});
+  }
+  const scoped=[many,cases[1]];
+  const frozen=JSON.stringify(w.cnPhysicalTable(scoped));
+  root.innerHTML=w.renderCnBottlenecks(scoped);
+  w.bindCnPhysicalFilters(root,scoped);
+  const [active,untouched]=root.querySelectorAll('.cn-physical-windows');
+  const originalOther=untouched.innerHTML;
+  const [tenant,peer,slot]=active.querySelectorAll('.cn-physical-tools select');
+  const resourceButtons=active.querySelectorAll('.cn-physical-tools button');
+  const owners=()=>[...active.querySelectorAll('.cn-resource-owners')];
+  const trigger=(field,i)=>{
+   field.selectedIndex=i;
+   field.dispatchEvent(new w.Event('change',{bubbles:true}));
+  };
+  const turn=(box,i)=>box.querySelectorAll('.cn-owner-pages button')[i].click();
+  const first=owners()[0],neighbor=owners()[1];
+  first.querySelector('summary').click();
+  const neighborBefore=neighbor.innerHTML;
+  turn(first,1);
+  assert(first.open&&first.querySelector('span').textContent.includes('9–16'));
+  assert.equal(first.querySelectorAll('li').length,8);
+  assert.equal(neighbor.innerHTML,neighborBefore);
+  turn(first,1);
+  assert.equal(first.querySelectorAll('li').length,2);
+  assert.match(first.textContent,/use-0-17/);
+  assert(first.querySelectorAll('button')[1].disabled);
+  turn(first,0);turn(first,0);
+  assert(first.querySelector('button').disabled);
+  resourceButtons[1].click();
+  assert.equal(owners().length,4);
+  turn(owners()[0],1);turn(owners()[0],1);
+  assert.match(owners()[0].textContent,/use-3000-17/);
+  assert(!owners()[0].textContent.includes('use-0-17'));
+  assert.deepEqual([...peer.options].map(o=>o.textContent),['全部副本','R · DN 组 g','R · DN 组 g2']);
+  trigger(peer,1);
+  assert.equal(owners().length,12);
+  assert(!owners().some(box=>box.textContent.includes('DN 组 g2')));
+  trigger(slot,2);
+  assert.equal(owners().length,4);
+  assert([...active.querySelectorAll('.cn-physical-list > p')].every(p=>p.textContent.includes('1000–2000 ms')));
+  turn(owners()[0],1);turn(owners()[0],1);
+  assert.equal(owners()[0].querySelectorAll('li').length,1);
+  assert.match(owners()[0].textContent,/use-1000-17/);
+  trigger(slot,1);
+  assert.match(owners()[0].querySelector('span').textContent,/1–8/);
+  assert(!owners()[0].textContent.includes('use-1000-'));
+  trigger(peer,2);
+  assert.equal(slot.selectedIndex,0);
+  assert.equal(active.querySelectorAll('.cn-owner-pages').length,0);
+  assert(owners().every(box=>box.textContent.includes('DN 组 g2')));
+  trigger(slot,1);
+  trigger(tenant,[...tenant.options].findIndex(o=>o.textContent.endsWith('T2')));
+  assert.equal(peer.selectedIndex,0);assert.equal(slot.selectedIndex,0);
+  assert.equal(peer.options.length,2);
+  assert.equal(slot.options.length,3);
+  assert.equal(owners().length,8);
+  assert(owners().every(box=>box.textContent.includes('租户 T2 ·')));
+  assert.equal(untouched.innerHTML,originalOther);
+  assert.equal(JSON.stringify(w.cnPhysicalTable(scoped)),frozen);
+  const navigation={associationPages:3,unfilteredLinks:18,selectedLinks:17,distinctGroups:2,
+   intervalReset:true,tenantReset:true,lastResourcePage:true,isolated:true,exportUnchanged:true};
+  const filters={perTenant:8,pending:8,matchedOnLastPage:4,pagedRows:16,isolated:true,restored:true};
+  assert.equal(w.cnPhysicalTable([]),null);
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'physical.json'),JSON.stringify({audit,rows:table.dataRows,links:table.associationRows,filters,navigation},null,2));
+  return;
+ }
+ if(process.argv[4]==='--drills'){
+  // Keep the synthetic verification time inside the fixture validity window.
+  const NativeDate=w.Date;
+  w.Date=class extends NativeDate{
+   constructor(...args){super(...(args.length?args:['2026-12-01T10:00:00.000Z']));}
+   static now(){return NativeDate.parse('2026-12-01T10:00:00.000Z');}
+  };
+  const g=id=>doc.getElementById(id);
+  const upload=g('deliveryReviewFile'),details=g('deliveryReviewDetails'),check=g('checkFrozenDelivery');
+  const log=[];
+  for(const name of ['synthetic-project.zip','conflicting-run.zip','window-cases.zip','expanded.zip','missing.zip','load-complete.zip','load-gap.zip','load-blocked.zip','load-missing.zip','load-conflict.zip','synthetic-project.zip']){
+   const file=new File([fs.readFileSync(path.join(process.argv[5],name))],name);
+   Object.defineProperty(upload,'files',{configurable:true,value:[file]});upload.onchange();
+   assert.equal(details.textContent,'');assert(!check.disabled);
+   await check.onclick();
+   const status=g('deliveryReviewStatus').textContent;
+   assert.match(status,/历史只读/);
+   const lines=Array.from(details.querySelectorAll('p'),p=>p.textContent);
+   const first=lines.find(t=>t.startsWith('单宿主机失效'));
+   const second=lines.find(t=>t.startsWith('本地生产中心失效'));
+   assert.match(second,/运行 run-site-a-loss.*构建 6.2.1-fixture/);
+   if(name==='window-cases.zip'){
+    assert.match(first,/RTO 120 \/ 120/);
+    assert.match(second,/待核验.*第 4 个探针窗口.*连续覆盖 90 秒/);
+    assert.match(details.textContent,/同城生产中心失效：阻断.*连续覆盖 120 秒/);
+    assert.match(details.textContent,/第 2 个探针窗口与前一窗口重叠/);
+    assert.match(details.textContent,/业务效果重复/);
+    assert.match(details.textContent,/备份恢复：阻断.*首次达标 150 秒/);
+   }else if(name==='conflicting-run.zip'){
+    assert.match(first,/阻断/);assert.doesNotMatch(first,/RTO|RPO|run-host-loss/);
+    assert.match(details.textContent,/运行编号无效或不一致/);
+   }else{
+    assert.match(first,/运行 run-host-loss.*构建 6.2.1-fixture.*RTO 30 .*120/);
+    assert.doesNotMatch(details.textContent,/运行编号无效或不一致|连续覆盖|业务效果重复/);
+   }
+   const coverage=lines.find(t=>t.startsWith('T16 恢复演练'));
+   const load=lines.filter(t=>/^(现场压测|正常业务|峰值与跑批重叠)：/.test(t));
+   if(name.startsWith('load-')){
+    assert.match(coverage,/9\/9.*现场压测单独核对/);
+    assert.equal(load.length,3);
+    assert.match(load[1],/正常业务：测量符合.*33 次.*10‰.*200 ms/);
+    if(name==='load-complete.zip')assert.match(load[0],/测量符合/);
+    if(name==='load-gap.zip')assert.match(load[2],/待核验.*缺少第 1 个窗口/);
+    if(name==='load-blocked.zip')assert.match(load[2],/阻断.*第 2 个窗口P99 超限/);
+   }else{
+    assert.match(coverage,/正常业务、峰值与跑批重叠待现场核验/);
+    assert.equal(load.length,1);assert.match(load[0],/旧冻结/);
+   }
+   if(name==='expanded.zip'||name==='missing.zip'||name.startsWith('load-')){
+    assert.doesNotMatch(coverage,/未纳入冻结/);
+    if(name==='missing.zip')assert.match(coverage,/8\/9.*误操作恢复（待补原件）/);
+    else assert.match(coverage,/9\/9/);
+    assert.match(details.textContent,/同城回切：测量符合/);
+   }else{
+    assert.match(coverage,/误操作恢复（未纳入冻结）.*同城回切（未纳入冻结）/);
+    if(name==='synthetic-project.zip')assert.match(coverage,/7\/9/);
+   }
+   const trace=lines.filter(t=>t.startsWith('容量采集复核')||t.startsWith('采集复核 · '));
+   if(name==='load-complete.zip')assert.match(trace[0],/窗口一致/);
+   if(name==='load-missing.zip')assert.match(trace[2],/待核验.*一致窗口 1\/2/);
+   if(name==='load-conflict.zip')assert.match(trace[2],/阻断.*第 2 个窗口P99.*采集值 179，填报值 180/);
+   if(!name.startsWith('load-'))assert.equal(trace.length,0);
+   log.push({name,status,first,second,coverage,load,trace});
+  }
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'drills.json'),JSON.stringify(log,null,2));
+  return;
+ }
  if(process.argv[4]==='--placement'){
   const scenario=require('../placement-scenario.cjs');
   Object.assign(w,{File,Uint8Array});
   w.fetch=async url=>resolveObjectURL(url);
   // Release downloads use detached anchors. jsdom cannot navigate to Blob URLs.
   const click=w.HTMLAnchorElement.prototype.click;
-  w.HTMLAnchorElement.prototype.click=function(){if(!this.download)return click.call(this);};
+  let captured=null;
+  w.HTMLAnchorElement.prototype.click=function(){
+   if(!this.download)return click.call(this);
+   captured=resolveObjectURL(this.href);
+  };
+  const readDownload=async id=>{
+   captured=null;
+   const button=doc.getElementById(id);
+   assert(!button.disabled);
+   await button.onclick();
+   assert(captured&&captured.type.startsWith('application/json'));
+   const source=await captured.text();
+   fs.writeFileSync(path.join(out,id+'.json'),source);
+   return JSON.parse(source);
+  };
   run(scenario.toString(),'placement-scenario.cjs');
-  const result=await w.checkPlacementPanel();
+  const result=await w.checkPlacementPanel(readDownload,(zip,record,corrected)=>{
+   fs.writeFileSync(path.join(out,'corrected-instance.json'),corrected);
+   fs.writeFileSync(path.join(out,'synthetic-project.zip'),zip);
+   fs.writeFileSync(path.join(out,'moved-instance.json'),record);
+  });
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(out,'placement.json'),JSON.stringify(result,null,2));
   return;

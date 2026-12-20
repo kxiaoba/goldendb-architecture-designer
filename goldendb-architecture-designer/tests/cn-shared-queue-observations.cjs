@@ -33,6 +33,9 @@ test('both physical endpoints and all four declared queues are evaluated', good.
 test('exact packet rate from independently timed intervals', good.portRows[0].metrics.maxTxPps === 20000 &&
   good.portRows[0].metrics.maxRxPps === 9000 && good.portRows[1].metrics.maxTxPps === 10000 &&
   good.portRows[1].metrics.maxRxPps === 19000 && good.portRows[0].metrics.intervals[1].elapsedMs === 1001);
+test('queue boundary peaks are scoped per original window', good.queueRows[0].metrics.intervals.every(x =>
+  x.boundarySamplePeakBytes === '4096') && good.queueRows[1].metrics.intervals[0].boundarySamplePeakBytes === '8192' &&
+  good.portRows[0].metrics.intervals[0].boundarySamplePeakBytes === undefined);
 test('64-bit deltas are exact and preserved as strings', good.portRows[0].metrics.intervals[1].txPktsDelta === '20020');
 test('interface and queue discards remain separate even when queue total exceeds interface total', (() => {
   const separate = review(x => {x.links[0].a.queues[0].samples.at(-1).droppedPkts = '9007199254741023';});

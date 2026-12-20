@@ -37,7 +37,50 @@ try{
  assert.equal(await loc('deliveryReviewStatus').textContent(),initial);
  await page.setViewportSize({width:390,height:844});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+ await loc('rebuildPanel').locator('summary').click();
+ const downloadJson=async id=>{
+  const pending=page.waitForEvent('download');
+  await loc(id).click();const saved=await pending;
+  const file=path.join(out,saved.suggestedFilename());
+  await saved.saveAs(file);return JSON.parse(await fs.readFile(file,'utf8'));
+ };
+ const record=await downloadJson('rebuildTemplate');
+ const first=record.rows.find(row=>row.kind==='组件');
+ assert.equal(first.actual.hostId,null);first.actual.hostId='wrong-host';first.evidenceRef='LAB-001';
+ const send=async record=>loc('rebuildFile').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(record))});
+ await send(record);await message('偏差 1 条','rebuildStatus');
+ const report=await downloadJson('rebuildReport');
+ assert(!report.canDeploy&&!report.approved);assert.equal(report.counts['偏差'],1);
+ assert.equal(report.rows.length,record.rows.length);assert.equal(await loc('deliveryReviewStatus').innerText(),initial);
+ await loc('rebuildPanel').getByText('核对证据原件摘要',{exact:true}).click();
+ const index=await downloadJson('rebuildIndex');
+ assert.deepEqual(index.entries,[{evidenceRef:'LAB-001',name:'',sha256:''}]);
+ Object.assign(index.entries[0],{name:'test.txt',sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'});
+ await loc('rebuildIndexFile').setInputFiles({name:'index.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(index))});
+ const original=content=>loc('rebuildOriginals').setInputFiles({name:'test.txt',mimeType:'text/plain',buffer:Buffer.from(content)});
+ await original('abc');await loc('rebuildVerify').click();await message('摘要相符 1 项','rebuildDigestStatus');
+ const hashes=await downloadJson('rebuildDigests');
+ assert(!hashes.canDeploy&&!hashes.approved&&!hashes.evidenceVerified);
+ assert.equal(hashes.recordCounts['偏差'],1);assert.equal(hashes.rows[0].actualSha256,index.entries[0].sha256);
+ await original('abd');assert(await loc('rebuildDigests').isDisabled());
+ await loc('rebuildVerify').click();await message('摘要不符 1 项','rebuildDigestStatus');
+ const linked=loc('rebuildDigestLinks');
+ await linked.locator('summary').click();
+ assert((await linked.innerText()).includes('填报主机 wrong-host'));
+ const badDigest=await downloadJson('rebuildDigests');
+ assert.equal(badDigest.affectedRowCount,1);
+ assert.equal(badDigest.rows[0].relatedRows[0].recordRow,record.rows.indexOf(first)+1);
+ for(const width of [390,875,1440]){
+  await page.setViewportSize({width,height:920});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ record.binding.manifestSha256='0'.repeat(64);
+ await send(record);await message('核对中止','rebuildStatus');
+ assert(await loc('rebuildDigests').isDisabled());assert.equal(await loc('rebuildDigestStatus').innerText(),'');
+ assert.equal(await linked.innerText(),'');
+ assert(await loc('rebuildReport').isDisabled());assert.equal(await loc('rebuildIssues').innerText(),'');
  await loc('deliveryReviewPurpose').selectOption('current');
+ assert(await loc('rebuildTemplate').isDisabled());assert.equal(await loc('rebuildStatus').innerText(),'');
  assert(await file.isDisabled());assert.equal(await loc('deliveryReviewWorkbookStatus').textContent(),'');
  assert.equal(await loc('implementationCriteria').inputValue(),'');
  for(const width of [390,875,1440]){

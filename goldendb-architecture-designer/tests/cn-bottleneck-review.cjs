@@ -8,37 +8,8 @@ function test(name,predicate) {
   assert.ok(predicate,name);
   results.push({name,pass:true});
 }
-const run={id:'joint',start:'2026-11-08T01:00:00Z',end:'2026-11-08T01:00:02Z'};
-const scope={group:'g',replicaInstanceId:'R',diskAssetId:'d',storageMetric:'iops',
-  pathUseId:'path-use',cableId:'wire',fromPortId:'a',toPortId:'b',limits:{txPct:40,storage:40,lockMs:2}};
-const port={portId:'a',speedMbps:1000,clockErrorMs:1,samples:[0,500,1000,2000].map(t=>({
-  boundaryMs:t,observedMs:t,txOctets:String(9007199254740993n+BigInt(t)*50000n)
-}))};
-const c={id:'case',scenario:'host-loss',unavailableHostIds:['dead'],dependencyServices:[{type:'DN',group:'g',instanceId:'S'}],
-  resourceObservations:{run,evidenceIds:['cap'],metrics:[{targetType:'DN',targetId:'S',metric:'lockWaitP99Ms',unit:'ms',
-    samples:[{startSeconds:0,endSeconds:1,value:2},{startSeconds:1,endSeconds:2,value:1}]}]},
-  jointServices:{run,services:[{type:'DN',group:'g',instanceId:'S'}]},storageObservations:{run,observations:[{assetId:'d'}]},
-  networkMapping:{run,uses:[{id:'path-use',pathId:'path-1'}]},sharedLinkObservations:{run,evidenceIds:['net','cap'],links:[{
-    cableId:'wire',a:port,b:{portId:'b'}}]},
-  replicationBacklog:{run,members:[{group:'g',replicaInstanceId:'R',clockErrorMs:1}],sources:[]},
-  bottleneckReview:{schema:api.SCHEMA,binding:null,run,maxAlignmentErrorMs:5,evidenceIds:['net','cap'],scopes:[scope]}};
-const material={design:{targetVersion:'synthetic'},evidence:[{id:'cap',category:'capacity',result:'pass'},{id:'net',category:'network',result:'pass'}],
-  connectivity:{routing:{physical:{paths:[{id:'path-1',segments:[{fromPortId:'pS',toPortId:'pR'}]}],
-    ports:[{id:'pS',owner:{kind:'host',id:'hS'}},{id:'pR',owner:{kind:'host',id:'hR'}}]}}}};
-const context={components:[{id:'S',hostId:'hS'},{id:'R',hostId:'hR'}]};
-const joint={jointMatched:true,rows:[{type:'DN',group:'g',instanceId:'S',matched:true,pressure:.9}]};
-const parent={declarationsMatched:true,storageReport:{declarationsMatched:true,rows:[{
-  matched:true,kind:'local-whole-disk',assetId:'d',hostId:'hR',
-  intervals:[0,1].map(i=>({startSeconds:i,endSeconds:i+1,iopsExact:{n:'40',d:'1'},mibpsExact:{n:'10',d:'1'}}))
-}]},sharedLinkReport:{countersMatched:true,rows:[{cableId:'wire',fromPortId:'a',toPortId:'b',sharedDirection:true}]},
-  networkMappingReport:{declarationsMatched:true,uses:[{id:'path-use',pathId:'path-1',sourcePortId:'pS'}],
-    sharedLinks:[{cableId:'wire',fromPortId:'a',toPortId:'b',useIds:['path-use','another']}]},
-  replicationBacklogReport:{rows:[{group:'g',referenceInstanceId:'S',replicaInstanceId:'R',hostId:'hR',matched:true,metrics:{
-    intervals:[{startMs:0,endMs:1000},{startMs:1000,endMs:2000}],
-    observations:[[40,60],[140,160],[40,60]].map(([lo,hi],i)=>({sampledAtMs:i*1000+1,
-      receiveBacklogMinBytes:String(lo),receiveBacklogMaxBytes:String(hi),applyBacklogBytes:'20',
-      totalBacklogMinBytes:String(lo+20),totalBacklogMaxBytes:String(hi+20)}))
-  }}]},replicaReport:{rows:[{group:'g',replicaInstanceId:'R'}]}};
+const {windowFixture,aligned}=require('./cn-window-fixture.cjs');
+const {run,c,material,context,joint,parent}=windowFixture();
 function review(change=()=>{},refresh=true) {
   const scenario=structuredClone(c), m=structuredClone(material), p=structuredClone(parent), j=structuredClone(joint);
   scenario.bottleneckReview.binding=api.binding(scenario,m);
@@ -47,6 +18,30 @@ function review(change=()=>{},refresh=true) {
   return api.audit(scenario,context,m,p,j);
 }
 const good=review(), row=good.rows[0];
+c.bottleneckReview.binding=api.binding(c,material);
+test('physical path is distinct from its use and tenant comes from both DNs',
+  row.pathId==='path-1'&&row.pathUseId==='path-use'&&row.owner.tenantId==='T1');
+for (const [label,mutate] of [
+ ['missing component',x=>x.components.pop()],
+ ['duplicate component',x=>x.components.push({...x.components[1]})],
+ ['wrong type',x=>x.components[0].type='CN'],
+ ['wrong group',x=>x.components[1].group='other'],
+ ['wrong host',x=>x.components[1].hostId='hS'],
+ ['tenant mismatch',x=>x.components[1].tenantId='T2'],
+ ['absent tenant ID',x=>delete x.components[0].tenantId],
+ ['missing catalog',x=>delete x.snapshot],
+ ['name cannot stand in for ID',x=>x.snapshot.tenantPlans=[{name:'T1'}]],
+ ['ambiguous tenant',x=>x.snapshot.tenantPlans.push({tenantId:'T1'})]
+]) {
+ const copy=structuredClone(context);
+ mutate(copy);
+ const result=api.audit(c,copy,material,parent,joint);
+ test(label+' leaves attribution pending and physical evidence intact',result.declarationsMatched&&result.rows.length===2&&
+   result.rows.every(r=>r.owner.tenantId===null&&r.owner.reason&&r.pathId==='path-1'&&r.signals[0].value===40));
+}
+const ambiguousSource=structuredClone(context);
+ambiguousSource.components.push({...context.components[0]});
+test('ambiguous source still invalidates physical path',!api.audit(c,ambiguousSource,material,parent,joint).rows.length);
 test('coincidence counts only definitely growing bucket',good.declarationsMatched&&good.rows.length===2&&
   good.coincidentBuckets===1&&row.coincident&&!good.rows[1].coincident);
 test('network supports a complete union of finer buckets with exact endpoint arithmetic',row.signals[0].value===40&&row.signals[0].atOrAbove);
@@ -102,6 +97,33 @@ bad('coarse service bucket not split to match replica','bottleneck-grid',(x,s)=>
 },'unknown');
 const partial=review((x,s)=>{s.sharedLinkObservations.links[0].a.samples.pop();});
 test('missing network endpoint does not manufacture a bucket',!partial.declarationsMatched&&partial.rows.length===1&&partial.coincidentBuckets===1);
+const joined=aligned();
+test('align all finer intervals, separate directions, keep the next bucket independent',
+  joined.rows[0].egress.txDiscards==='6' && joined.rows[1].egress.txDiscards==='3' &&
+  joined.rows[0].egress.queues[0].droppedPkts==='2' && joined.rows[1].egress.queues[0].droppedPkts==='1' &&
+  joined.rows[0].egress.queues[1].samplePeakBytes==='8192' && joined.rows[1].egress.queues[1].samplePeakBytes==='0');
+test('duplicate queue names on the reverse port cannot fill a missing queue',(()=>{
+  const r=aligned(a=>a.queues.shift());
+  const q=r.rows[0].egress.queues;
+  return q[0].id==='be' && q[0].droppedPkts===null && q[1].droppedPkts==='4' && r.coincidentBuckets===1;
+})());
+test('no queue input does not turn into zero or change existing signals',row.egress===null &&
+  JSON.stringify(row.signals)===JSON.stringify(joined.rows[0].signals));
+test('mismatched queue run is not reused',aligned((a,b,s)=>s.sharedQueueObservations.run.id='other').rows[0].egress===null);
+test('shifted or incomplete subinterval cannot produce a partial count',(()=>{
+  const r=aligned(undefined,p=>{
+    p.sharedQueueReport.queueRows[0].metrics.intervals[1].startMs++;
+    p.sharedQueueReport.portRows[0].metrics.intervals[1].elapsedMs++;
+  });
+  return r.rows[0].egress.txDiscards===null && r.rows[0].egress.queues[0].droppedPkts===null &&
+    r.rows[0].egress.queues[1].droppedPkts==='4' && r.rows[1].egress.txDiscards==='3';
+})());
+test('queue counter retains unsigned integer precision',aligned(a=>{
+  a.queues[0].samples.forEach((v,i)=>v.droppedPkts=i<2?'0':'9007199254740993');
+}).rows[0].egress.queues[0].droppedPkts==='9007199254740993');
+test('a measured zero remains distinct from missing',aligned(a=>{
+  a.queues[0].samples.forEach(v=>v.droppedPkts='0');
+}).rows[0].egress.queues[0].droppedPkts==='0');
 api.withdraw(good,'parent');
 test('upstream withdrawal removes all same-window evidence',!good.declarationsMatched&&!good.rows.length&&!good.coincidentBuckets);
 

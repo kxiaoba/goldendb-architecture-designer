@@ -278,8 +278,10 @@ function confirmDownload(button){
   prepared.notice.textContent='已确认保存'+prepared.label+'（修订 '+result.data.revision+'）。';
   updateChangeStatus();
 }
-function showFile(status,error=false,fromText=false){
-  textError=error&&fromText;
+function showFile(status,error=false,retry=''){
+  textError=error&&retry==='importText';
+  if(error&&retry==='wizardFile')field('wizardFile').setAttribute('aria-invalid','true');
+  else field('wizardFile').removeAttribute('aria-invalid');
   if(textError)field('importText').setAttribute('aria-invalid','true');
   else field('importText').removeAttribute('aria-invalid');
   field('fileStatus').textContent=status;
@@ -340,6 +342,8 @@ function render(){
   field('wizardInputs').hidden=locked;
   field('resultPane').hidden=locked;
   field('cancelImport').hidden=!locked;
+  // Keep the exact source until the tenant and any unit conversion are resolved.
+  field('clearImportText').disabled=locked;
   field('unitReview').hidden=!unitPreview;
   field('unitValues').replaceChildren(...(unitPreview?.lines||[]).map(line=>{
     const li=document.createElement('li');li.textContent=line;return li;
@@ -649,6 +653,7 @@ field('intakeTenant').addEventListener('change',()=>{
   try{chooseTenant(pendingSurvey||activeSurvey,Number(value));}
   catch(error){picker();showFile(error.message,true);}
   render();
+  if(unitPreview)focusField('unitTitle');
 });
 function pastedBytes(text){
   const max=intake.LIMITS.bytes;
@@ -666,6 +671,7 @@ async function readLocalFile(file){
 // Both entry points must validate the entire payload before asking to replace a project.
 async function importProject(file){
   const ticket=++sequence;
+  let retry='';
   reading=true;
   pendingSurvey=null;
   unitPreview=null;
@@ -710,13 +716,20 @@ async function importProject(file){
       }
     }
   }catch(error){
-    if(ticket===sequence)showFile(error.message+' 未替换原项目。',true,!file);
+    if(ticket===sequence){
+      retry=file?'wizardFile':'importText';
+      showFile(error.message+' 未替换原项目。',true,retry);
+    }
   }finally{
     if(ticket===sequence){
       reading=false;
       field('wizardFile').value='';
       picker();
       render();
+      // Focus after restoring the form height. Ignore superseded asynchronous reads.
+      if(retry)focusField(retry);
+      else if(unitPreview)focusField('unitTitle');
+      else if(pendingSurvey)focusField('intakeTenant');
     }
   }
 }
@@ -731,6 +744,7 @@ field('importText').addEventListener('input',()=>{
   if(busy())cancelReading('已取消上一次导入，保留原项目。请校验新文本。');
 });
 field('clearImportText').addEventListener('click',()=>{
+  if(busy())return;
   clearImportText();
   field('importText').focus();
 });

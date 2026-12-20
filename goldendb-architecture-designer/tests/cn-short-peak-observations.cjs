@@ -18,8 +18,14 @@ c.sharedQueueObservations=queue.makeInput(c);
 c.shortPeakObservations=fixture.makeInput(c);
 const material={design:{targetVersion:'synthetic'},evidence:[
   {id:'net',category:'network',result:'pass'},{id:'cap',category:'capacity',result:'pass'}]};
-const parent={sharedLinkReport:{countersMatched:true},sharedQueueReport:{
-  queueRows:[{cableId:'wire',portId:'a',queueId:'be',matched:true}]}};
+const queueApi=require('../cn-shared-queue-observations.js');
+const queueParent={sharedLinkReport:{countersMatched:true}};
+c.sharedQueueObservations.links[0].a.queues[0].samples[2].droppedPkts='9007199254741100';
+c.sharedQueueObservations.links[0].b.queues[0].samples[1].droppedPkts='9007199254741000';
+c.sharedQueueObservations.links[0].b.queues[0].samples[2].droppedPkts='9007199254741005';
+c.sharedQueueObservations.binding=queueApi.binding(c,material);
+const parent={...queueParent,sharedQueueReport:queueApi.audit(c,material,queueParent)};
+assert(parent.sharedQueueReport.declarationsMatched);
 
 function review(change=()=>{},refresh=true,scope=parent) {
   const scenario=structuredClone(c), m=structuredClone(material);
@@ -34,6 +40,23 @@ test('four fine slices reconcile to one validated 20 ms source interval', good.d
   row.rates.intervals.reduce((sum,x)=>sum+BigInt(x.txOctetDelta),0n)===1000000n);
 test('0.6 Gbps observed max and timing-aware conservative lower bound', row.rates.maxObservedAverageGbps===.6 &&
   row.rates.maxAverageLowerBoundGbps===3000000/5010000);
+test('same window and sending port only; no lifetime or reverse count borrowed', row.portWindow.txDiscards==='3' &&
+  row.queueWindows.length===2 && row.queueWindows[0].droppedPkts==='1' &&
+  row.queueWindows[0].boundarySamplePeakBytes==='4096' && row.queueWindows[1].droppedPkts==='2');
+test('neighbor window cannot fill a missing same-window queue count', (() => {
+  const scoped=structuredClone(parent);
+  scoped.sharedQueueReport.queueRows[0].metrics.intervals.shift();
+  const result=review(undefined,true,scoped);
+  return !result.declarationsMatched && result.rows[0].watermarks.length===0 &&
+    result.rows[0].missingQueueIds.includes('be') && result.rows[0].queueWindows.every(x=>x.queueId!=='be');
+})());
+test('wrong elapsed time cannot substitute for same-window counts', (() => {
+  const scoped=structuredClone(parent);
+  scoped.sharedQueueReport.portRows[0].metrics.intervals[0].elapsedMs++;
+  scoped.sharedQueueReport.queueRows[0].metrics.intervals[0].elapsedMs++;
+  const r=review(undefined,true,scoped);
+  return r.rows[0].portWindow===null && r.rows[0].queueWindows.every(x=>x.queueId!=='be');
+})());
 test('reset-scoped watermark exceeds boundary samples and reset baseline', row.watermarks[0].highWaterBytes==='16384' &&
   row.watermarks[0].boundarySamplePeakBytes==='4096' && row.watermarks[0].aboveBoundarySamples);
 test('high watermark equal to boundary sample provides no additional evidence', !review(x=>{
@@ -47,7 +70,7 @@ test('source threshold status does not substitute for actual counter integrity',
 }).declarationsMatched);
 test('fine gaps withhold rate while preserving valid watermark', (() => {
   const r=review(x=>{x.windows[0].samples[1]={boundaryUs:5000,state:'missing',reason:'packet snapshot unavailable'};});
-  return !r.declarationsMatched && r.rows[0].rates===null && r.rows[0].watermarks.length===1 &&
+  return !r.declarationsMatched && r.rows[0].rates===null && r.rows[0].watermarks.length===1 && r.rows[0].queueWindows[0].droppedPkts==='1' &&
     r.issues.some(issue=>issue.code==='peak-gap');
 })());
 test('watermark clear ambiguity withholds watermark while retaining valid fine rates', (() => {
@@ -101,7 +124,7 @@ bad('budget counts samples and watermark endpoints','peak-budget',x=>{
   x.windows[0].samples=Array.from({length:10000},()=>null);
 },'unknown');
 api.withdraw(good,'parent');
-test('withdraw clears both kinds of diagnostics',!good.declarationsMatched&&good.rows.every(x=>!x.rates&&!x.watermarks.length));
+test('withdraw clears both kinds of diagnostics',!good.declarationsMatched&&good.rows.every(x=>!x.rates&&!x.watermarks.length&&!x.portWindow&&!x.queueWindows.length));
 
 const out=process.env.REMEDIATION_TEST_OUTPUT;
 if(out) {

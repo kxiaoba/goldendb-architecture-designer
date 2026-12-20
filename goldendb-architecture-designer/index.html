@@ -701,25 +701,23 @@
             </div>
             <div class="canvas-actions">
               <div class="legend">
-                <span><i class="sync"></i>同城链路（示意）</span>
-                <span><i class="async"></i>跨城链路（示意）</span>
-                <span><i class="mgmt"></i>管理链路</span>
+                <span>机房 / 部署层 / 机柜 / 服务器</span>
               </div>
               <button id="downloadTopologyBtn" class="ghost-btn export-btn" type="button">下载组网规划 PNG</button>
             </div>
           </div>
 
-          <div id="topology" class="topology" role="img" aria-label="GoldenDB 部署拓扑"></div>
+          <div id="topology" class="topology" role="group" aria-label="GoldenDB 租户与服务器部署关系"></div>
 
           <div class="server-topology-card">
             <div class="relation-head">
               <div>
                 <h3 id="placementHeading">组网规划-服务器</h3>
-                <span>机房 / 机柜 / Server / 组件物理落位</span>
+                <span>按机柜查看服务器规格、租户、组件实例与职责</span>
               </div>
               <button id="exportClusterPackage" class="ghost-btn export-btn" type="button">导出本集群规划包</button><button id="downloadServerTopologyBtn" class="ghost-btn export-btn" type="button">下载服务器规划 PNG</button>
             </div>
-            <div id="serverTopology" class="server-topology" role="img" aria-label="GoldenDB 服务器物理组网拓扑"></div>
+            <div id="serverTopology" class="server-topology" role="group" aria-label="GoldenDB 服务器物理组网拓扑"></div>
           </div>
 
           <div class="excel-export-card">
@@ -738,6 +736,8 @@
           <details class="formula-card" id="implementationReview">
             <summary>实施交接与证据核对（V6 新建／替换）</summary>
             <p>A/B 首期覆盖 V6 分布式行存物理机同城双中心。两地三中心及其他形态保留历史规划诊断，不套用试点结论。项目签审仍走正式变更流程。</p>
+            <p>备份恢复、误操作恢复和同城回切须分别提交演练原件。数据库替换还需分别核对首次目标写入前、写入后的回退。旧模板缺项时请按新批准的目标重新冻结。</p>
+            <p>现场压测按正常业务、峰值与跑批重叠分别填写批准的 UTC 时段和阈值。将范例中的 fieldLoad 和 capacityTrace 分别保存为 JSON，连同容量原件提交。采集摘录须来自实际采集记录，工具将用耗时分布重算 P99。<a href="./docs/implementation-review-guide.md">查看字段和填报示例</a></p>
             <label class="field"><span>实施用途</span><select id="implementationScope"><option value="">请选择</option><option value="new">新建</option><option value="replacement">数据库替换</option></select></label>
             <button class="ghost-btn" type="button" id="loadImplementationCriteria" disabled>载入验收标准空白模板</button>
             <label class="field"><span>已批准的验收标准 JSON（冻结时绑定）</span><textarea id="implementationCriteria" rows="7" maxlength="524288" spellcheck="false"></textarea><small>按批准原件填写变更单号、批准记录编号及原件 SHA-256、DN 重建要求和各场景 RPO/RTO 秒数。导入证据时只填实测。</small></label>
@@ -751,7 +751,7 @@
             <label class="field"><span>选择索引引用的原件（可多选，合计 ≤ 32 MiB）</span><input type="file" id="implementationEvidenceFiles" multiple disabled></label>
             <button class="ghost-btn" type="button" id="checkImplementation" disabled>核对证据</button>
             <button class="ghost-btn" type="button" id="saveImplementationAssessment" disabled>下载本次核对记录</button>
-            <p id="implementationReviewStatus" aria-live="polite"></p><div id="implementationReviewDetails"></div>
+            <p id="implementationReviewStatus" aria-live="polite"></p><div id="implementationReviewDetails" style="overflow-wrap:anywhere"></div>
             <fieldset class="formula-card" style="min-inline-size:0">
               <legend>同一冻结项目交付包</legend>
               <p>证据未核对齐备时只能出评审草案。打包不会签审或批准部署。</p>
@@ -773,6 +773,43 @@
             <p id="deliveryReviewStatus" aria-live="polite" style="overflow-wrap:anywhere"></p>
             <div id="deliveryReviewPlacement" aria-live="polite" style="overflow-wrap:anywhere"></div>
             <div id="deliveryReviewDetails" style="overflow-wrap:anywhere"></div>
+            <details id="rebuildPanel" style="overflow-wrap:anywhere">
+              <summary>隔离复建与实装偏差核对</summary>
+              <p class="field-help">先只读复核新版项目 ZIP。按包内清单下载空白记录，在获批隔离环境核验后填写实际值和证据编号。空白目标须回到规划补齐，不能在记录里改写。历史包仅作对照。</p>
+              <button type="button" class="ghost-btn" id="rebuildTemplate" disabled>下载复建核对表 JSON</button>
+              <label class="field"><span>已填写的复建记录 JSON（≤ 16 MiB）</span>
+                <input type="file" id="rebuildFile" accept=".json,application/json" disabled>
+              </label>
+              <p id="rebuildStatus" role="status"></p>
+              <details id="rebuildChangePanel">
+                <summary>对照更正前后的复建记录</summary>
+                <p class="field-help">上方选择本次记录，下方选择上次记录。两份 JSON 须来自同一冻结项目和隔离环境。工具按所选顺序核对，不推断采集时间。</p>
+                <label class="field"><span>上次复建记录 JSON（≤ 16 MiB）</span>
+                  <input type="file" id="rebuildPrevious" accept=".json,application/json" disabled>
+                </label>
+                <p id="rebuildChangeStatus" role="status"></p>
+                <div id="rebuildChanges"></div>
+                <button type="button" id="rebuildChangeReport" class="ghost-btn" disabled>下载更正对照报告 JSON</button>
+              </details>
+              <div id="rebuildIssues"></div>
+              <button type="button" class="ghost-btn" id="rebuildReport" disabled>下载逐项偏差报告 JSON</button>
+              <details>
+                <summary>核对证据原件摘要</summary>
+                <p class="field-help">先导入带证据编号的复建记录。下载模板，从独立受控清单填写原件名和 SHA-256。原件只在本机读取，报告不含文件内容。</p>
+                <button type="button" class="ghost-btn" id="rebuildIndex" disabled>下载证据清单模板 JSON</button>
+                <label class="field"><span>填好的证据清单 JSON（≤ 16 MiB）</span>
+                  <input type="file" id="rebuildIndexFile" accept=".json,application/json" disabled>
+                </label>
+                <label class="field"><span>证据原件（可多选，最多 256 份，合计 ≤ 64 MiB）</span>
+                  <input type="file" id="rebuildOriginals" multiple disabled>
+                </label>
+                <button type="button" class="ghost-btn" id="rebuildVerify" disabled>核对原件摘要</button>
+                <div id="rebuildDigestStatus" role="status"></div>
+                <div id="rebuildDigestLinks" style="min-width:0;overflow-wrap:anywhere"></div>
+                <button type="button" class="ghost-btn" id="rebuildDigests" disabled>下载原件摘要报告 JSON</button>
+              </details>
+              <p class="field-help">仅比较本地填报值，不验证证据真实性，不授予部署或偏差批准。<a href="./docs/implementation-review-guide.md">填写说明</a></p>
+            </details>
             <details id="deliveryReviewWorkbookPanel">
               <summary>包外 Excel 字节对照（可选）</summary>
               <p class="field-help">先复核项目 ZIP，再选本机工作簿。只比对文件字节；另存或编辑的副本即使保留原冻结首表，也不能替换原项目包。操作不更改工单状态。</p>
@@ -971,7 +1008,7 @@
     <script src="./planning-contract.js"></script>
     <script src="./business-intake.js"></script><script src="./business-intake-xlsx-zip.js"></script><script src="./business-intake-xlsx-fields.js"></script><script src="./business-intake-xlsx.js"></script><script src="./business-demand-sources.js"></script><script src="./batch-window-review.js"></script><script src="./planning-wizard.js"></script><script src="./business-intake-mapping.js"></script><script src="./business-intake-trial.js"></script><script src="./business-intake-apply.js"></script>
     <script src="./incremental-delivery.js"></script><script src="./expansion-change-evidence.js"></script><script src="./expansion-field-checklist.js"></script><script src="./expansion-handoff.js"></script><script src="./expansion-change-evidence-ui.js"></script><script src="./incremental-delivery-ui.js"></script>
-    <script src="./implementation-preflight.js"></script><script src="./business-recovery-evidence.js"></script><script src="./project-release-review.js"></script><script src="./project-delivery-zip.js"></script><script src="./project-delivery.js"></script><script src="./project-release-review-ui.js"></script><script src="./project-delivery-readonly-ui.js"></script>
+    <script src="./implementation-preflight.js"></script><script src="./business-recovery-evidence.js"></script><script src="./project-release-review.js"></script><script src="./project-delivery-zip.js"></script><script src="./project-rebuild.js"></script><script src="./project-delivery.js"></script><script src="./project-release-review-ui.js"></script><script src="./project-delivery-readonly-ui.js"></script>
     <script src="./app.js"></script><script src="./business-intake-mapping-ui.js"></script><script src="./business-intake-trial-ui.js"></script><script src="./business-intake-apply-ui.js"></script>
     <script src="./design-workspace.js"></script><script src="./expert-workspace.js"></script>
     </template>

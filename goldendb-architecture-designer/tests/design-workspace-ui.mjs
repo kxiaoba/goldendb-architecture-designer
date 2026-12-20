@@ -21,9 +21,9 @@ async function exercise(width){
   assert(!picker.isMultiple());
   await picker.setFiles(filename);
  }
- async function cancelReload(){
-  const dialog=page.waitForEvent('dialog');
-  const loading=page.reload({timeout:4000}).catch(error=>error);
+ async function cancelReload(target=page){
+  const dialog=target.waitForEvent('dialog',{timeout:6000});
+  const loading=target.reload({timeout:4000}).catch(error=>error);
   const guard=await dialog;
   await guard.dismiss();
   assert.equal(guard.type(),'beforeunload');
@@ -200,6 +200,7 @@ async function exercise(width){
   await q('importText').fill('{"schema":"a","schema":"b"}');await q('importJson').click();
   assert.match(await q('fileStatus').innerText(),/重复键/);
   assert.equal(await q('importText').getAttribute('aria-invalid'),'true');
+  await focus('importText');await visibleCenter(q('importText'));
   await q('clearImportText').click();await focus('importText');
   assert.equal(await q('fileStatus').textContent(),'');
   assert.equal(await q('importText').getAttribute('aria-invalid'),null);
@@ -281,6 +282,19 @@ async function exercise(width){
   await cancelReload();
   assert.equal(await q('batchSamples').inputValue(),samples);
   assert.equal(await q('batchWindowSeconds').inputValue(),'61');
+  // A direct expert entry has no quick-page state to protect its parameters.
+  const standalone=await browser.newPage({offline:true,viewport:page.viewportSize()});
+  try{
+    standalone.on('pageerror',e=>errors.push(e.message));
+    await standalone.goto(pathToFileURL(path.join(root,'index.html')).href+'?view=expert');
+    const build=standalone.locator('#planningBuild');
+    await build.click();await build.fill('6.1.4-P2');
+    await cancelReload(standalone);
+    assert.equal(await build.inputValue(),'6.1.4-P2');
+    await standalone.locator('[data-step="tenant"]').click();
+    assert.match(await standalone.locator('#expertStepHint').innerText(),/刷新或关闭/);
+    await fits(standalone);
+  }finally{await standalone.close();}
  }finally{await page.close();}
 }
 try{

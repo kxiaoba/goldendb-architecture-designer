@@ -28,9 +28,27 @@ function auditResources(c,context,material,jointReport){const issues=[],rows=[],
  if(!num(x.maxSampleGapSeconds)||x.maxSampleGapSeconds<=0)note('unknown','resource-gap-policy','明确演练最大聚合区间，未知留空，不套厂商默认值');
  const wanted=targets(context,c);if(!uniq(context.hostIds)||!wanted.length||wanted.some(t=>!token(t.targetId))||new Set(wanted.map(key)).size!==wanted.length){note('unknown','resource-context','幸存主机或服务DN目录不完整/重复，不能推断完整覆盖');return out;}
  if(!list(x.metrics)||x.metrics.length>1000){note('error','resource-budget','资源指标须为不超过1000行的完整清单');return out;}
- const keys=x.metrics.map(t=>obj(t)?key(t):null),expected=new Set(wanted.map(key));if(keys.length!==wanted.length||new Set(keys).size!==keys.length||keys.some(k=>!expected.has(k))){note('error','resource-coverage','须恰好覆盖全部幸存主机七项及全部所选服务DN两项，不能遗漏、重复、借用其他租户或失效节点');return out;}
+ // Keep only diagnostic labels when the full declaration is withdrawn, never raw values.
+ const counts=new Map();
+ for(const m of x.metrics){
+  const k=obj(m)?key(m):null;
+  counts.set(k,(counts.get(k)??0)+1);
+ }
+ const hostIssue=(m,message)=>{
+  if(m.targetType!=='host')return;
+  const label=m.metric==='memoryAvailableGiB'?'可用内存':METRICS[m.metric].label;
+  (out.hostMetricIssues??=[]).push({hostId:m.targetId,message:label+message});
+ };
+ if(x.metrics.length!==wanted.length||wanted.some(m=>counts.get(key(m))!==1)){
+  for(const m of wanted){
+   const n=counts.get(key(m))??0;
+   if(n!==1)hostIssue(m,n?'重复':'缺失');
+  }
+  note('error','resource-coverage','须恰好覆盖全部幸存主机七项及全部所选服务DN两项，不能遗漏、重复、借用其他租户或失效节点');
+  return out;
+ }
  if(x.metrics.reduce((n,m)=>n+(list(m.samples)?m.samples.length:0),0)>10000){note('unknown','resource-budget','每场景资源区间超过10000项，本地预算不足，不提供部分结论');return out;}
- for(const m of x.metrics){const before=issues.length;if(!fields(m,['targetType','targetId','metric','unit','limit','policyEvidenceIds','samples']))continue;const d=METRICS[m.metric],host=one(material.infrastructure?.hosts,'id',m.targetId);if(m.targetType==='host'&&(!host||!num(host.memoryGiB)||host.memoryGiB<=0))note('unknown','resource-inventory','缺少唯一真实主机及物理内存清单，不以规划规格代替实物观测范围');if(m.unit==null)note('unknown','resource-unit','缺少显式指标单位');else if(m.unit!==d.unit)note('error','resource-unit','资源指标单位不符，不隐式转换');
+ for(const m of x.metrics){const before=issues.length;if(!fields(m,['targetType','targetId','metric','unit','limit','policyEvidenceIds','samples'])){hostIssue(m,'字段待核');continue;}const d=METRICS[m.metric],host=one(material.infrastructure?.hosts,'id',m.targetId);if(m.targetType==='host'&&(!host||!num(host.memoryGiB)||host.memoryGiB<=0))note('unknown','resource-inventory','缺少唯一真实主机及物理内存清单，不以规划规格代替实物观测范围');if(m.unit==null)note('unknown','resource-unit','缺少显式指标单位');else if(m.unit!==d.unit)note('error','resource-unit','资源指标单位不符，不隐式转换');
   if(!num(m.limit)||d.direction==='min'&&m.limit<=0)note('unknown','resource-limit','须提供可考证阈值；内存是正的可用量下限，其余是非负上限，不默认0或CPU70%');else if(m.metric==='cpuNonIdlePct'&&m.limit>100||m.metric==='memoryAvailableGiB'&&num(host?.memoryGiB)&&m.limit>host.memoryGiB)note('error','resource-limit','CPU阈值超过100%或可用内存下限超过物理内存');proof(m.policyEvidenceIds);
   const ss=m.samples;let extreme=null;if(!list(ss)||ss.length<2||ss.length>1000)note('unknown','resource-samples','每指标须2—1000个完整连续聚合区间；填写各区间峰值或可用内存最低值，不能平均P99或以瞬时点代替');else{let end=0;for(const v of ss){if(!fields(v,['startSeconds','endSeconds','value']))continue;if(!num(v.startSeconds)||!num(v.endSeconds)||v.endSeconds<=v.startSeconds||!num(v.value)){note('error','resource-sample','区间时间须有限非负且结束大于开始，观测值须有限非负');continue;}
     if(v.startSeconds!==end)note('error','resource-interval','区间须从0连续覆盖至完整run，不能缺口、重叠、重置或截短');end=v.endSeconds;
@@ -39,6 +57,7 @@ function auditResources(c,context,material,jointReport){const issues=[],rows=[],
     extreme=extreme==null?v.value:d.direction==='min'?Math.min(extreme,v.value):Math.max(extreme,v.value);
    }if(duration!=null&&end!==duration)note('unknown','resource-horizon','区间末尾须恰好覆盖完整联合运行，不能用短测外推');}
   if(extreme!=null&&num(m.limit)&&(d.direction==='min'?extreme<m.limit:extreme>m.limit))note('unknown','resource-threshold',d.label+'越过声明阈值；核对热点/共享组件/设备链路与复合负载后重测，不线性放大规格');
+  if(issues.length>before)hostIssue(m,issues[before].code==='resource-threshold'?'越过声明阈值':'，'+issues[before].message);
   rows.push({targetType:m.targetType,targetId:m.targetId,metric:m.metric,label:d.label,unit:d.unit,direction:d.direction,limit:num(m.limit)?m.limit:null,observed:issues.length===before?extreme:null,matched:issues.length===before,status:issues.length===before?'分区间声明满足，未认证':'未评估/待修正',detail:'阈值来源：'+(uniq(m.policyEvidenceIds)?m.policyEvidenceIds.join('、'):'未填')+'；区间'+(list(ss)?ss.length:0)+'。设备/采集完整性与原始记录仍待核验。'});
  }
  if(issues.length){withdraw(out,'资源条件未齐');return out;}out.declarationsMatched=true;out.status='所列资源观测声明满足，未认证';return out;

@@ -55,7 +55,22 @@ test('both devices may report verified exact zero delta', review(x => {
     p.txOctets = '9007199254740993'; p.rxOctets = p.txOctets;
   }
 }).rows.every(row => row.maxTxGbps === 0 && row.maxPeerRxGbps === 0));
-test('absent optional section has no effect', review((x,a) => {delete a.sharedLinkObservations;}) === null);
+const absent = review((x,a) => {delete a.sharedLinkObservations;});
+test('mapped link without counters retains two directions and distinct routes', absent.coverage.length === 2 &&
+  absent.coverage[0].useIds.join(',') === 'P1,P2' && absent.coverage[1].useIds.length === 0 &&
+  !absent.countersMatched && absent.rows.length === 0 && absent.issues.some(i =>
+    i.code === 'shared-obs-missing-link' && i.path.endsWith(' / ab')));
+test('legacy case without shared mapping or counters remains unchanged',
+  review((x,a) => {delete a.sharedLinkObservations;}, true, {declarationsMatched:true}) === null);
+test('missing link in submitted list retains directional coverage', (() => {
+  const r = review(x => {x.links=[];});
+  return r.coverage.length === 2 && r.rows.length === 0 && r.issues.some(i => i.path.endsWith(' / ab'));
+})());
+test('missing sample identifies the physical endpoint', (() => {
+  const r = review(x => {x.links[0].b.samples[1]={boundaryMs:1000,state:'missing',reason:'no reading'};});
+  return r.coverage.length === 2 && !r.countersMatched && r.issues.some(i =>
+    i.code === 'shared-obs-gap' && i.message.startsWith('b：'));
+})());
 const bad = (name, code, change, severity = 'error', rebind = true, scope = parent) => {
   const r = review(change,rebind,scope);
   test(name, !r.countersMatched && !r.declarationsMatched && r.rows.every(row => row.maxCounterRatioPct === null) &&
@@ -100,7 +115,7 @@ bad('point budget prevents partial results','shared-obs-budget',x => {
   x.links[0].a.samples=Array.from({length:10001},()=>null);
 },'unknown');
 api.withdraw(good,'parent');
-test('withdraw clears rates, policy results and interval values', !good.countersMatched && good.rows.every(row =>
+test('withdraw clears rates, policy results and interval values', !good.countersMatched && !good.coverage.length && good.rows.every(row =>
   !row.intervals.length && row.withinPolicy === null && row.maxCounterRatioPct === null));
 
 const out = process.env.REMEDIATION_TEST_OUTPUT;

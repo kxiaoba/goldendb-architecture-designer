@@ -86,7 +86,7 @@ dd { font-size: 1.15rem; font-variant-numeric: tabular-nums; margin-block: 4px; 
   padding: 10px; resize: vertical; color: var(--ink); background: #fff; border: 1px solid #859b94;
   border-radius: 4px; font: 1rem/1.45 ui-monospace, monospace; overflow-wrap: anywhere;
 }
-#importText[aria-invalid] { border: 2px solid var(--alert); }
+#importText[aria-invalid], #wizardFile[aria-invalid] { border: 2px solid var(--alert); }
 #textHint { margin: 6px 0 10px; }
 #intakeTenantBox { margin-top: 9px; }
 @media (max-width: 850px) {

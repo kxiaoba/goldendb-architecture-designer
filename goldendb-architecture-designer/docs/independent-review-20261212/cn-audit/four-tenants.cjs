@@ -71,6 +71,11 @@ module.exports = async function reviewFourTenantCuts(policy, layout=true) {
         }
       }
     }
+    check(rowsByName['CN设备核对'].length===0,'无失效情景时不应产生设备数据');
+    const coverage=rowsByName['CN观测核对'];
+    const expectedHosts=hosts.filter(h=>members(h).length).map(h=>h.id).sort();
+    check(same(coverage.map(r=>r[1]).sort(),expectedHosts),'未覆盖全部 CN 主机');
+    check(coverage.every(r=>r[0]==='—'&&+r[2]===hosts.length-1&&r[3]==='0'&&r[4]==='缺少情景'&&r[5]==='—'),'无实测时不应出现匹配');
     check(metrics===cuts.length&&(policy==='isolated'?shared===0:shared>0),'策略 '+shared+' / '+count);
     if(layout)check(document.documentElement.scrollWidth===document.documentElement.clientWidth,'溢出');
     check(!getProductionReport(data).canDeploy,'门禁');

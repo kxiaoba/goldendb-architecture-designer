@@ -227,10 +227,12 @@ def report(full_path,brief_path,dest,*,audit=False,policy=None,browser=None):
             ['逐机指标行数',info['lossRows']],['其中初算不足的指标行数',info['shortageRows']],
             ['主机资源行数',info['budgetRows']],['匹配观测行数',info['observationRows']],
             ['有匹配记录的失效主机数',info['observedHosts']],
-            ['三张表与网页逐行核对','一致' if info['browserCompared'] else '未提供页面记录'],
+            ['观测核对行数',info['coverageRows'] if info['coverageRows'] is not None else '旧版未提供'],
+            ['设备核对行数',info['deviceRows'] if info['deviceRows'] is not None else '旧版未提供'],
+            ['五张表与网页逐行核对' if info['deviceRows'] is not None else '四张表与网页逐行核对' if info['coverageRows'] is not None else '三张表与网页逐行核对','一致' if info['browserCompared'] else '未提供页面记录'],
             ['严格核对范围','同一方案的联机 TPS 和 QPS。检查失效数量、预算、指标算术和观测关联。未复核实测来源、容量标定和生产资格。']]
     else:
-        checks=[['核对范围','仅按落位数复算，未检查三张审计表。需要逐行核对时请附加 --audit。']]
+        checks=[['核对范围','仅按落位数复算，未检查审计表。需要逐行核对时请附加 --audit。']]
     hosts,details,dist=simulate(sites,tenants,inventory)
     pairs=shared_hosts(inventory)
     worst=max(r[2] for r in hosts)
@@ -266,7 +268,7 @@ if __name__=='__main__':
     cli.add_argument('full',help='完整审计版 xlsx')
     cli.add_argument('brief',help='同一方案精简版 xlsx')
     cli.add_argument('output',help='新增核对表 xlsx')
-    cli.add_argument('--audit',action='store_true',help='额外校验第十八轮联机双维度的三张审计表')
+    cli.add_argument('--audit',action='store_true',help='额外校验第十八轮及以后联机双维度的审计表')
     cli.add_argument('--policy',choices=['isolated','shared'],help='要求样例实际覆盖该布局，并启动严格核对')
     cli.add_argument('--browser',help='与四租户页面导出的 JSON 逐行核对，并启动严格核对')
     args=cli.parse_args()

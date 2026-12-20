@@ -40,6 +40,9 @@ function bad(name,code,change,severity='error',refresh=true) {
     (severity!=='error'||(!r.rows.length&&!r.matchedRounds)));
 }
 bad('requires a verified upstream overlap','control-parent',(x,c,m,p)=>{p.bottleneckReport.declarationsMatched=false;},'unknown');
+test('expose only the validated scope of the comparison',good.anchor.startMs===0 && good.anchor.endMs===1000 && good.anchor.pathUseId==='p');
+bad('adjacent window cannot inherit the control','control-anchor',x=>{x.scope.startMs=1000;x.scope.endMs=2000;});
+bad('ambiguous duplicate anchors rejected','control-anchor',(x,c,m,p)=>p.bottleneckReport.rows.push(anchor));
 bad('not possible to borrow a different anchor','control-anchor',x=>{x.scope.pathUseId='different';});
 bad('selected factor must be under pressure in the anchor','control-anchor',(x,c,m,p)=>{p.bottleneckReport.rows[0].signals[0].atOrAbove=false;},'unknown');
 bad('one round cannot prove repetition','control-repeats',x=>{x.rounds.pop();},'unknown');

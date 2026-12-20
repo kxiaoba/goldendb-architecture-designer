@@ -34,6 +34,19 @@ function binding(c, material) {
   }));
 }
 
+function indexWindows(rows) {
+  const byWindow = new Map();
+  for (const row of rows || []) {
+    if (!row.matched) continue;
+    for (const interval of row.metrics?.intervals || []) {
+      const key = windowKey({cableId:row.cableId, fromPortId:row.portId,
+        windowStartMs:interval.startMs, windowEndMs:interval.endMs});
+      if (!byWindow.has(key)) byWindow.set(key, []);
+      byWindow.get(key).push({...interval, queueId:row.queueId});
+    }
+  }
+  return byWindow;
+}
 function withdraw(report, reason) {
   if (!report) return;
   report.declarationsMatched = false;
@@ -41,6 +54,9 @@ function withdraw(report, reason) {
   for (const row of report.rows) {
     row.rates = null;
     row.watermarks = [];
+    row.portWindow = null;
+    row.queueWindows = [];
+    row.missingQueueIds = [];
   }
 }
 
@@ -97,8 +113,10 @@ function audit(c, material, parent) {
 
   const linkById = new Map(base.links.map(link => [link.cableId, link]));
   const queueByLink = new Map((list(queueBase?.links) ? queueBase.links : []).map(link => [link.cableId, link]));
-  const matchedQueues = new Set((queues?.queueRows || []).filter(row => row.matched).map(row =>
-    JSON.stringify([row.cableId, row.portId, row.queueId])));
+  const inventories = new Map((queues?.portRows || []).map(row =>
+    [JSON.stringify([row.cableId,row.portId]),row.expectedQueueIds || []]));
+  const portWindows = indexWindows(queues?.portRows);
+  const queueWindows = indexWindows(queues?.queueRows);
   const seen = new Set();
   for (const window of input.windows) {
     if (!fields(window,['cableId','fromPortId','windowStartMs','windowEndMs','maxIntervalUs','maxTimingErrorUs','timeErrorUs','samples','watermarks']) ||
@@ -128,10 +146,19 @@ function audit(c, material, parent) {
     }
     const rates = auditSamples(window, first, last, duration, port.speedMbps, issue);
     const queuePort = queueByLink.get(window.cableId)?.[side];
-    const marks = auditWatermarks(window, queuePort, index, duration, matchedQueues, issue);
+    const key = windowKey(window);
+    const portInterval = (portWindows.get(key) || []).find(row => row.elapsedMs * 1000 === duration);
+    const queueIntervals = (queueWindows.get(key) || []).filter(row => row.elapsedMs * 1000 === duration);
+    const captured = new Set(queueIntervals.map(row=>row.queueId));
+    const declared = inventories.get(JSON.stringify([window.cableId,window.fromPortId])) || [];
+    const missingQueueIds = declared.filter(id=>!captured.has(id));
+    const marks = auditWatermarks(window, queuePort, index, duration, captured, issue);
+    const portWindow = portInterval ? {txDiscards:portInterval.txDiscardsDelta} : null;
+    const sameWindowQueues = queueIntervals.map(row => ({queueId:row.queueId, droppedPkts:row.droppedPktsDelta,
+      boundarySamplePeakBytes:row.boundarySamplePeakBytes}));
     report.rows.push({cableId:window.cableId, fromPortId:window.fromPortId, windowStartMs:window.windowStartMs,
       windowEndMs:window.windowEndMs, durationUs:duration, timeErrorUs:window.timeErrorUs ?? null,
-      rates, watermarks:marks});
+      rates, watermarks:marks, portWindow, queueWindows:sameWindowQueues, missingQueueIds});
   }
   return finish();
 }
@@ -222,7 +249,7 @@ function auditWatermarks(window, port, index, duration, matchedQueues, issue) {
       issue('error','peak-queue','队列不属于该物理发送端口已登记的出口队列',mark.queueId);
       continue;
     }
-    if (!matchedQueues.has(JSON.stringify([window.cableId,window.fromPortId,mark.queueId]))) {
+    if (!matchedQueues.has(mark.queueId)) {
       issue('unknown','peak-queue','先补齐该出口队列的原始采样',mark.queueId);
       continue;
     }

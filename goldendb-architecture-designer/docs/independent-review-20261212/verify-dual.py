@@ -14,8 +14,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SUITES = ['design-workspace.cjs', 'design-workspace-flow.cjs', 'planning-review.cjs',
           'rd-16b-wizard.cjs', 'rd-e2b1-mapping.cjs', 'rd-e2c1-apply.cjs', 'rd-b2-builds.cjs', 'rd-b3-physical-calibration.cjs',
-          'tenant-sizing-review.cjs', 'cn-host-loss.cjs', 'dn-reserve-review.cjs',
-          'frozen-alignment.cjs', 'rd-21-frozen-delivery.cjs', 'rd-27-workbook-compare.cjs']
+          'tenant-sizing-review.cjs', 'cn-host-loss.cjs', 'cn-physical-windows.cjs', 'cn-network-mapping.cjs', 'cn-shared-link-observations.cjs',
+          'cn-shared-queue-observations.cjs', 'cn-short-peak-observations.cjs',
+          'cn-bottleneck-review.cjs', 'cn-controlled-comparison.cjs', 'dn-reserve-review.cjs',
+          'frozen-alignment.cjs', 'rd-18-implementation-review.cjs', 'rd-20-pilot-recovery.cjs',
+          'rd-21-frozen-delivery.cjs', 'rd-27-workbook-compare.cjs', 'isolated-rebuild.cjs']
 
 
 def digest(path):
@@ -61,7 +64,9 @@ def verify(work, archive):
             'cn-environment-fixture.cjs',
             'cn-failover-fixture.cjs',
             'cn-joint-fixture.cjs',
-            'cn-resource-fixture.cjs',
+            'cn-resource-fixture.cjs', 'cn-replica-fixture.cjs', 'cn-network-fixture.cjs', 'cn-storage-fixture.cjs',
+            'cn-shared-link-fixture.cjs', 'cn-shared-queue-fixture.cjs', 'cn-short-peak-fixture.cjs',
+            'cn-window-fixture.cjs', 'cn-bottleneck-fixture.cjs', 'cn-controlled-comparison-fixture.cjs',
             'connectivity-fixture.cjs',
             'dn-local-fixture.cjs',
             'dn-matching-fixture.cjs',

@@ -27,7 +27,9 @@ const scenarios={
  'remote-takeover':'异地接管',
  'remote-failback':'异地回切',
  'rollback-before-write':'首次目标写入前回退',
- 'rollback-after-write':'首次目标写入后回退'
+ 'rollback-after-write':'首次目标写入后回退',
+ 'operator-error-recovery':'误操作恢复',
+ 'metro-failback':'同城回切'
 };
 const encode=v=>new TextEncoder().encode(v);
 const copy=v=>JSON.parse(canonical(v));
@@ -40,15 +42,29 @@ const time=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z
 const secs=(v,minimum=0)=>Number.isSafeInteger(v)&&v>=minimum&&v<=31536000;
 const evidenceFields=['id','fileName','sha256','source','owner','observedAt','validUntil'];
 const scenarioFields=['id','rpoObservedSeconds','rtoObservedSeconds','businessVerified','transactionsReconciled'];
-const scenarioKeys=(mode,scope)=>Object.keys(scenarios).filter(id=>(mode==='twoSiteThreeDc'||!id.startsWith('remote-'))&&(scope==='replacement'||!id.startsWith('rollback-')));
-function criteriaTemplate(topology,scope,pilot=false){
+const drillProfile='t16-v1',loadProfile='t16-v2',traceProfile='t16-v3';
+const fieldDocument='field-load',traceDocument='capacity-trace';
+function fieldCriteriaTemplate(topology,scope,trace=true){
+ const c=criteriaTemplate(topology,scope,true);
+ if(topology!=='local2az')return c;
+ return {...c,drillProfile:trace?traceProfile:loadProfile,loadTargets:recovery.loadTargets()};
+}
+function pilotIds(criteria){
+ return [...Object.keys(pilotDocuments),...(criteria?.loadTargets?[fieldDocument]:[]),...(criteria?.drillProfile===traceProfile?[traceDocument]:[])];
+}
+const extraDrills=['operator-error-recovery','metro-failback'];
+const scenarioKeys=(mode,scope,extended)=>Object.keys(scenarios).filter(id=>(extended||!extraDrills.includes(id))&&(mode==='twoSiteThreeDc'||!id.startsWith('remote-'))&&(scope==='replacement'||!id.startsWith('rollback-')));
+function criteriaTemplate(topology,scope,pilot=false,extended=pilot){
  if(!['local2az','twoSiteThreeDc'].includes(topology)||!['new','replacement'].includes(scope))throw Error('先选择支持的组网与实施用途。');
- return {schema:pilot?PILOT:CRITERIA,...(pilot?{pilot:{deployment:null,buildSupportRef:null,buildSupportSha256:null}}:{}),topology,scope,changeId:null,approvalRecord:null,approvalSha256:null,requireSameCenterDnRebuild:null,
-   targets:scenarioKeys(topology,scope).map(id=>({id,rpoTargetSeconds:null,rtoTargetSeconds:null,...(pilot?{method:recovery.methodTemplate()}:{})}))};
+ return {schema:pilot?PILOT:CRITERIA,...(pilot&&extended?{drillProfile}:{}),...(pilot?{pilot:{deployment:null,buildSupportRef:null,buildSupportSha256:null}}:{}),topology,scope,changeId:null,approvalRecord:null,approvalSha256:null,requireSameCenterDnRebuild:null,
+   targets:scenarioKeys(topology,scope,pilot&&extended).map(id=>({id,rpoTargetSeconds:null,rtoTargetSeconds:null,...(pilot?{method:recovery.methodTemplate()}:{})}))};
 }
 function criteriaFor(topology,scope,input){
  const pilot=input?.schema===PILOT;
- const expected=criteriaTemplate(topology,scope,pilot);
+ const withLoad=pilot&&[loadProfile,traceProfile].includes(input.drillProfile);
+ if(withLoad&&(topology!=='local2az'||!recovery.validLoadTargets(input.loadTargets)))
+  throw Error('请分别填写正常业务和峰值与跑批重叠的批准 UTC 区间、探针、整窗间隔、最低成功吞吐、错误千分比及 P99 上限。');
+ const expected=withLoad?fieldCriteriaTemplate(topology,scope,input.drillProfile===traceProfile):criteriaTemplate(topology,scope,pilot,input?.drillProfile===drillProfile);
  if(!exact(input,Object.keys(expected))||input.schema!==expected.schema||input.topology!==topology||input.scope!==scope||
     !text(input.changeId)||!text(input.approvalRecord)||!hex(input.approvalSha256)||typeof input.requireSameCenterDnRebuild!=='boolean'||
     !Array.isArray(input.targets)||input.targets.length!==expected.targets.length)
@@ -98,10 +114,10 @@ async function freeze({context,hosts,material,production,scope,criteria,redlines
 function template(frozen){
  const scope=frozen?.payload?.scope;
  if(!['new','replacement'].includes(scope))throw Error('请选择新建或数据库替换；扩容请进入独立评审。');
- const ids=scenarioKeys(frozen.payload.topology,scope);
+ const ids=scenarioKeys(frozen.payload.topology,scope,[drillProfile,loadProfile,traceProfile].includes(frozen.payload.criteria?.drillProfile));
  const row=id=>Object.fromEntries(evidenceFields.map(k=>[k,k==='id'?id:null]));
  const pilot=frozen.schema===PILOT_FREEZE;
- return {schema:pilot?STRUCTURED:EVIDENCE,freezeSha256:frozen.sha256,scope,records:[...Object.keys(baseDocuments),...(pilot?Object.keys(pilotDocuments):[]),...ids].map(row),
+ return {schema:pilot?STRUCTURED:EVIDENCE,freezeSha256:frozen.sha256,scope,records:[...Object.keys(baseDocuments),...(pilot?pilotIds(frozen.payload.criteria):[]),...ids].map(row),
   measurements:pilot?ids.map(id=>({id,runId:null})):ids.map(id=>Object.fromEntries(scenarioFields.map(k=>[k,k==='id'?id:null])))};
 }
 function read(bytes){
@@ -116,11 +132,103 @@ function read(bytes){
  };
  return convert(parse(bytes).data);
 }
+// These values are copied from the same design and criteria at freeze time.
+// A freshly calculated digest alone cannot establish their internal agreement.
+function preflightConflict(payload,acceptance){
+ const p=payload.preflight;
+ const design=payload.design;
+ if(!object(payload.product)||!object(p.product)||canonical(design.product)!==canonical(payload.product)||
+    canonical(p.product)!==canonical(payload.product))return '冻结、设计快照与实施预检的产品或目标构建不一致。';
+ if(p.schema!==preflight.SCHEMA||p.scope!==payload.scope||p.changeId!==acceptance.changeId||
+    design.mode!==payload.topology||!object(p.pilot)||canonical(p.pilot)!==canonical(acceptance.pilot))
+  return '实施预检的版本、用途、变更单、组网或试点声明与冻结不一致。';
+ if(!Array.isArray(p.scenarios)||p.scenarios.length!==acceptance.targets.length||
+    !acceptance.targets.every(t=>p.scenarios.some(s=>s?.id===t.id&&canonical(s)===canonical(t))))
+  return '实施预检的场景、恢复目标或测量方法与批准标准不一致。';
+ if(!Array.isArray(p.issues)||p.issues.some(row=>!object(row))||p.implementationReady!==false||p.canDeploy!==false)
+  return '实施预检的问题清单或放行标记无效。';
+ return null;
+}
+// Project package completeness is scoped to its original freeze. T16 also shows gaps in older freezes.
+function drillCoverage(criteria,out){
+ const rows=scenarioKeys(criteria.topology,criteria.scope,true).map(id=>{
+  const record=out.records.find(v=>v.id===id),measurement=out.measurements.find(v=>v.id===id);
+  const status=!criteria.targets.some(t=>t.id===id)?'未纳入冻结':
+   record?.status==='阻断'?'阻断':record?.status!=='字节匹配'?'待补原件':measurement?.status||'待核验';
+  return {id,label:scenarios[id],status};
+ });
+ const measured=rows.filter(r=>r.status==='测量符合，待独立签审').length;
+ return {rows,measured,hasLoadTargets:!!criteria.loadTargets,fieldChecks:['正常业务','峰值与跑批重叠'],approved:false,canDeploy:false};
+}
+function coverageText(coverage){
+ const gaps=coverage.rows.filter(r=>r.status!=='测量符合，待独立签审').map(r=>r.label+'（'+r.status+'）');
+ return 'T16 恢复演练测量符合 '+coverage.measured+'/'+coverage.rows.length+'。'+
+  (gaps.length?gaps.join('、')+'。':'')+(coverage.hasLoadTargets?'现场压测单独核对。':coverage.fieldChecks.join('、')+'待现场核验。')+
+  '合成压测不能替代实测，仍须独立签审。';
+}
+function fieldLoadText(report){
+ if(!report.fieldLoad)return [];
+ const f=report.fieldLoad;
+ return ['现场压测：'+f.status+'。'+f.message,...f.rows.map(r=>r.label+'：'+r.status+
+  '，已核对 '+r.checked+'/'+r.expected+' 个窗口。'+(r.message||'')+loadMetrics(r)),
+  ...(report.capacityTrace?traceText(report.capacityTrace):[])];
+}
+function traceText(trace){
+ return ['容量采集复核：'+trace.status+'。'+trace.message,...trace.rows.map(r=>
+  '采集复核 · '+r.label+'：'+r.status+'，一致窗口 '+r.matched+'/'+r.expected+'。'+(r.message||'')+
+  (r.difference?'采集值 '+r.difference.calculated+'，填报值 '+r.difference.reported+'。':''))];
+}
+function checkTrace(frozen,verified,records){
+ const source=verified.get(traceDocument),capacity=verified.get('capacity'),field=verified.get(fieldDocument);
+ const result=(status,message)=>({status,message,rows:[]});
+ if(records.some(r=>[traceDocument,'capacity',fieldDocument].includes(r.id)&&r.status==='阻断'))
+  return result('阻断','原件摘要、登记或有效期不符。');
+ if(!source||!capacity)return result('待核验','须补齐容量原件与采集摘录。');
+ if(['synthetic-benchmark','synthetic-benchmark-raw'].some(id=>verified.get(id)?.hash===capacity.hash))
+  return result('阻断','容量原件不能复用合成材料。');
+ let trace,summary;
+ try{trace=read(source.bytes);summary=field?read(field.bytes):undefined;}
+ catch{return result('阻断','采集摘录和现场记录须为有效 UTF-8 JSON，分别不超过 512 KiB。');}
+ return recovery.traceLoad(frozen,trace,summary,capacity.hash,Math.min(source.observed,capacity.observed),
+  field?Math.min(field.observed,capacity.observed):undefined);
+}
+function loadMetrics(r){
+ if(!r.checked)return '';
+ const n=v=>v==null?'无样本':String(Number(v.toFixed(3)));
+ const w=r.worst,t=r.limits;
+ return '已核对窗口中，最低成功吞吐 '+n(w.minSuccessesPerSecond)+' 次/秒（要求 ≥ '+t.minGoodPerSecond+'），'+
+  '最高错误率 '+n(w.maxErrorsPermille)+'‰（要求 ≤ '+t.maxErrorsPermille+'‰），最高 P99 '+n(w.maxP99Ms)+' ms（要求 ≤ '+t.maxP99Ms+' ms）。';
+}
+function checkFieldLoad(frozen,verified,records,block,missing){
+ const result={status:'待核验',message:'须补齐容量原件和现场压测窗口记录。',rows:[],canDeploy:false};
+ const reject=message=>{
+  block(fieldDocument,message);return {...result,status:'阻断',message};
+ };
+ const capacity=verified.get('capacity'),field=verified.get(fieldDocument);
+ if(records.some(r=>['capacity',fieldDocument].includes(r.id)&&r.status==='阻断'))
+  return {...result,status:'阻断',message:'容量或现场压测材料未通过原件核对。'};
+ if(!capacity||!field)return result;
+ if(['synthetic-benchmark','synthetic-benchmark-raw'].some(id=>verified.get(id)?.hash===capacity.hash))
+  return reject('容量原件不能复用 BenchBase 合成材料。');
+ let input;
+ try{input=read(field.bytes);}catch{return reject('现场压测窗口记录须为有效的 UTF-8 JSON，且不超过 512 KiB。');}
+ const rows=recovery.fieldLoad(frozen,input,capacity.hash,Math.min(capacity.observed,field.observed));
+ if(!rows)return reject('现场压测的冻结摘要、构建、容量原件摘要、环境或工况不符。');
+ for(const r of rows){
+  if(r.status==='阻断')block(fieldDocument,r.label+'：'+r.message);
+  if(r.status==='待核验')missing(fieldDocument,r.label+'：'+r.message);
+ }
+ const status=rows.some(r=>r.status==='阻断')?'阻断':rows.some(r=>r.status==='待核验')?'待核验':'测量符合，待独立签审';
+ return {...result,status,rows,message:'来源、跑批范围和业务代表性须独立复核。'};
+}
 async function review(frozen,input,files=[],now=new Date().toISOString()){
  const out={checkedAt:now,freezeSha256:frozen?.sha256??null,status:'待补材料',canDeploy:false,authenticated:false,issues:[],records:[],measurements:[]};
  const issue=(severity,id,message)=>out.issues.push({severity,id,message});
  const block=(id,m)=>issue('error',id,m),missing=(id,m)=>issue('missing',id,m);
- const finish=()=>{out.status=out.issues.some(v=>v.severity==='error')?'阻断':out.issues.length?'待补材料':'资料齐备，待独立签审';return out;};
+ let coverageCriteria;
+ const finish=()=>{
+  if(coverageCriteria)out.drillCoverage=drillCoverage(coverageCriteria,out);
+  out.status=out.issues.some(v=>v.severity==='error')?'阻断':out.issues.length?'待补材料':'资料齐备，待独立签审';return out;};
  const pilot=frozen?.schema===PILOT_FREEZE;
  if(!exact(frozen,['schema','sha256','payload','canDeploy'])||(!pilot&&frozen.schema!==FREEZE)||frozen.canDeploy!==false||!hex(frozen.sha256)||
    !object(frozen.payload?.foundation)||eligibility(frozen.payload?.design)||frozen.sha256!==await fingerprint(frozen.payload)){
@@ -132,6 +240,13 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
  if(pilot!==(acceptance.schema===PILOT)||pilot&&!exact(frozen.payload.preflight,
   ['schema','scope','product','changeId','pilot','faultDomains','assets','components','scenarios','rebuild','issues','fieldChecks','staticStatus','implementationReady','canDeploy'])){
   block('preflight','冻结版本和试点预检不匹配。');return finish();
+ }
+ if(pilot){
+  const reason=preflightConflict(frozen.payload,acceptance);
+  if(reason){block('preflight',reason);return finish();}
+  coverageCriteria=acceptance;
+  if(acceptance.loadTargets)out.capacityTrace={status:'待核验',message:acceptance.drillProfile===traceProfile?'未取得可核对的材料。':'旧冻结未要求容量采集摘录。',rows:[]};
+  out.fieldLoad={status:'待核验',rows:[],canDeploy:false,message:acceptance.loadTargets?'未取得可核对的现场材料。':'旧冻结未登记压测窗口和阈值，容量文件只核对原件摘要。'};
  }
  if(pilot)for(const row of frozen.payload.preflight.issues){
   (row.severity==='error'?block:missing)(row.id,row.message);
@@ -152,7 +267,7 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
  }
  out.changeId=acceptance.changeId;out.approvalRecord=acceptance.approvalRecord;
  out.scope=acceptance.scope;out.requireSameCenterDnRebuild=acceptance.requireSameCenterDnRebuild;
- const mode=frozen.payload.topology,scenarioIds=scenarioKeys(mode,input.scope), docIds=[...Object.keys(baseDocuments),...(pilot?Object.keys(pilotDocuments):[]),...scenarioIds];
+ const scenarioIds=acceptance.targets.map(t=>t.id), docIds=[...Object.keys(baseDocuments),...(pilot?pilotIds(acceptance):[]),...scenarioIds];
  function index(rows,ids,fields,label){
   const map=new Map();
   if(!Array.isArray(rows)||rows.length>MAX_FILES){block(label,'索引目录不合法。');return map;}
@@ -175,7 +290,7 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
  }
  const digestCache=new Map(),verified=new Map();
  for(const id of docIds){
-  const label=baseDocuments[id]||pilotDocuments[id]||scenarios[id],row=records.get(id),line={id,label,status:'待补'};
+  const label=id===traceDocument?'容量采集摘录':id===fieldDocument?'现场压测窗口记录':baseDocuments[id]||pilotDocuments[id]||scenarios[id],row=records.get(id),line={id,label,status:'待补'};
   out.records.push(line);
   if(!row||evidenceFields.slice(1).some(k=>row[k]==null)){missing(id,'补充 '+label+' 的原件及索引信息。');continue;}
   if(id==='recovery-targets'&&row.sha256!==acceptance.approvalSha256){
@@ -198,6 +313,12 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
   verified.set(id,{bytes,observed,hash:row.sha256});
   Object.assign(line,{status:'字节匹配',fileName:row.fileName,sha256:row.sha256,source:row.source,owner:row.owner,observedAt:row.observedAt,validUntil:row.validUntil});
  }
+ if(acceptance.loadTargets)out.fieldLoad=checkFieldLoad(frozen,verified,out.records,block,missing);
+ if(acceptance.drillProfile===traceProfile){
+  const trace=out.capacityTrace=checkTrace(frozen,verified,out.records);
+  if(trace.status==='阻断')block(traceDocument,trace.rows.find(r=>r.status==='阻断')?.message||trace.message);
+  if(trace.status==='待核验')missing(traceDocument,trace.rows.find(r=>r.status==='待核验')?.message||trace.message);
+ }
  if(pilot&&verified.has('synthetic-benchmark')&&verified.has('synthetic-benchmark-raw')){
   try{out.benchmark=recovery.benchmark(frozen,read(verified.get('synthetic-benchmark').bytes),verified.get('synthetic-benchmark-raw').hash);}
   catch{out.benchmark=null;}
@@ -208,19 +329,19 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
   out.measurements.push(line);
   if(pilot){
    const original=verified.get(id);
-   if(!m||!text(m.runId,160)||!original){missing(id,label+' 缺同次运行编号或已核对摘要的结构化演练原件。');continue;}
+   if(!original){missing(id,label+' 缺已核对摘要的结构化演练原件。');continue;}
    let evidence;try{evidence=read(original.bytes);}catch{missing(id,label+' 原件不能按结构化演练契约读取，须补资料或独立人工复核。');continue;}
-   if(evidence.runId!==m.runId){line.status='阻断';block(id,label+' 运行编号不一致。');continue;}
-   const checked=recovery.evaluate(frozen,target,evidence,Math.min(at,original.observed));
+   const checked=recovery.evaluate(frozen,target,evidence,Math.min(at,original.observed),m?.runId??null);
    line.status=checked.status;
    if(checked.status==='阻断')block(id,label+'：'+checked.message);
    else if(checked.status==='待核验')missing(id,label+'：'+checked.message);
    if(checked.rpo!=null)line.rpo=[checked.rpo,target.rpoTargetSeconds];
    if(checked.rto!=null)line.rto=[checked.rto,target.rtoTargetSeconds];
+   if(checked.probePrefix)line.probePrefix=checked.probePrefix;
    if(checked.lossAgeLowerBoundSeconds!=null)line.lossAgeLowerBoundSeconds=checked.lossAgeLowerBoundSeconds;
    if(checked.matchedPostingRequests!=null)line.matchedPostingRequests=checked.matchedPostingRequests;
    if(checked.matchedRegisterRequests!=null)line.matchedRegisterRequests=checked.matchedRegisterRequests;
-   if(checked.runId)line.runId=checked.runId;
+   if(checked.runId)Object.assign(line,{runId:checked.runId,build:evidence.build,originalSha256:original.hash});
    continue;
   }
   if(!m||scenarioFields.slice(1).some(k=>m[k]==null)){missing(id,label+' 缺目标、实测或业务核对结果。');continue;}
@@ -235,13 +356,19 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
 }
 function measurementText(row){
  const parts=[];
+ if(row.runId&&row.build)parts.push('运行 '+row.runId,'构建 '+row.build);
  if(row.rpo)parts.push('RPO '+row.rpo.join(' / ')+' 秒（实测 / 冻结目标）');
  if(row.matchedPostingRequests!=null)parts.push('外部入账摘录相符 '+row.matchedPostingRequests+' 笔请求');
  if(row.matchedRegisterRequests!=null)parts.push('应用与协调器摘录相符 '+row.matchedRegisterRequests+' 笔');
  if(row.lossAgeLowerBoundSeconds!=null)parts.push('已确认损失年龄下限 '+row.lossAgeLowerBoundSeconds+' 秒');
+ if(row.probePrefix){
+  const p=row.probePrefix;
+  parts.push('第 '+p.window+' 个探针窗口'+p.reason,'从故障起连续覆盖 '+p.continuousSeconds+' 秒，目标 '+p.targetSeconds+' 秒',
+   (p.firstQualifiedSeconds==null?'连续区间内未达标':'连续区间内首次达标 '+p.firstQualifiedSeconds+' 秒')+'，不出具完整 RTO');
+ }
  if(row.rto)parts.push('RTO '+row.rto.join(' / ')+' 秒（实测 / 冻结目标）');
  return [row.label+'：'+row.status,...parts].join('；');
 }
-const api={measurementText,FREEZE,EVIDENCE,PILOT,PILOT_FREEZE,STRUCTURED,recoveryTemplate:recovery?.template,benchmarkTemplate:recovery?.benchmarkTemplate,MAX_MANIFEST,MAX_BYTES,MAX_FILES,eligibility,criteriaTemplate,criteriaFor,freeze,template,read,review};
+const api={traceTemplate:recovery?.traceTemplate,traceProfile,fieldCriteriaTemplate,loadTemplate:recovery?.loadTemplate,fieldLoadText,coverageText,measurementText,FREEZE,EVIDENCE,PILOT,PILOT_FREEZE,STRUCTURED,recoveryTemplate:recovery?.template,benchmarkTemplate:recovery?.benchmarkTemplate,MAX_MANIFEST,MAX_BYTES,MAX_FILES,eligibility,criteriaTemplate,criteriaFor,freeze,template,read,review};
 root.GoldenDBProjectReleaseReview=api;if(node)module.exports=api;
 })(globalThis);

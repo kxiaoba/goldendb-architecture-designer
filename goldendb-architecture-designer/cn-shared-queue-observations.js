@@ -48,6 +48,7 @@ function withdraw(report, reason) {
     row.matched = false;
     row.status = report.status;
     row.metrics = null;
+    delete row.expectedQueueIds;
   }
 }
 
@@ -141,6 +142,8 @@ function audit(c, material, parent) {
         error('queue-obs-queue', '队列不存在于本端出口队列清单或重复登记', scope);
         continue;
       }
+      // Keep the declared inventory even if a queue was not captured.
+      report.portRows.at(-1).expectedQueueIds = [...expected];
       if (!expected.size || queueIds.length !== expected.size) {
         const absent = [...expected].filter(queueId => !queueIds.includes(queueId));
         unknown('queue-obs-inventory', expected.size ?
@@ -173,7 +176,7 @@ function series(samples, base, keys, occupancy, note) {
     return fail('unknown', 'queue-obs-gap', '补齐与双端字节采样一致的点数，缺测不能补零');
   }
   const intervals = [], maxima = new Map(), parsed = [];
-  let peak = 0n;
+  let peak = 0n, previousUsed = 0n;
   const allowed = ['boundaryMs', 'observedMs', 'epoch', 'state', 'reason', ...keys, ...(occupancy ? ['occupancyBytes'] : [])];
   for (const [i, sample] of samples.entries()) {
     if (!fields(sample, allowed) || sample.boundaryMs !== base[i].boundaryMs) {
@@ -197,7 +200,7 @@ function series(samples, base, keys, occupancy, note) {
       return fail('unknown', 'queue-obs-reset', '计数世代变化或计数回退，须重新采集连续区间');
     }
     parsed.push(values);
-    if (!i) continue;
+    if (!i) { previousUsed = used; continue; }
     const elapsedMs = sample.observedMs - samples[i - 1].observedMs;
     const interval = {startMs: base[i - 1].boundaryMs, endMs: sample.boundaryMs, elapsedMs};
     for (const [j, key] of keys.entries()) {
@@ -209,6 +212,8 @@ function series(samples, base, keys, occupancy, note) {
       if (!previous || rate.n * previous.d > previous.n * rate.d) maxima.set(key, rate);
       interval[key === 'txPkts' ? 'txPps' : 'rxPps'] = recovery.number(rate);
     }
+    if (occupancy) interval.boundarySamplePeakBytes = String(used > previousUsed ? used : previousUsed);
+    previousUsed = used;
     intervals.push(interval);
   }
   const totals = Object.fromEntries(keys.map((key, i) => [key, String(parsed.at(-1)[i] - parsed[0][i])]));

@@ -143,13 +143,13 @@
     <div class="file-section">
       <details id="filePanel"><summary>从文件继续</summary>
       <label for="wizardFile">选择草稿、完整交接或业务调研（JSON / XLSX）
-        <input type="file" id="wizardFile" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <input type="file" id="wizardFile" aria-describedby="fileStatus" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       </label>
       <details id="textPanel">
         <summary>粘贴 JSON 内容</summary>
         <label for="importText">草稿、完整交接或基础调研</label>
         <textarea id="importText" rows="5" aria-describedby="textHint fileStatus textPending" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="在此粘贴完整的 JSON 文本"></textarea>
-        <p id="textHint" class="subtle">仅在本机校验，载入项目后清空文本。编辑文本会取消正在读取的文件或待确认的选择。Excel 请用上方文件选择器。</p>
+        <p id="textHint" class="subtle">仅在本机校验，载入项目后清空文本。编辑文本会取消正在读取的文件或待确认的选择。要清空原文，请先取消导入。Excel 请用上方文件选择器。</p>
         <div class="next-actions">
           <button type="button" id="importJson">校验并导入</button>
           <button type="button" class="quiet" id="clearImportText">清空文本</button>
@@ -158,11 +158,11 @@
       </details>
       <p id="textPending" class="subtle" role="status" hidden>粘贴的内容尚未载入，不随当前项目保存。刷新或关闭前请另存原文。</p>
       <label for="intakeTenant" id="intakeTenantBox" hidden>选择要初筛的业务
-        <select id="intakeTenant"></select>
+        <select id="intakeTenant" aria-describedby="fileStatus"></select>
       </label>
       <p id="fileStatus" role="status"></p>
       <section class="unit-review" id="unitReview" hidden aria-labelledby="unitTitle">
-        <h3 id="unitTitle">核对容量单位</h3>
+        <h3 id="unitTitle" tabindex="-1">核对容量单位</h3>
         <p>1 TiB = 1.099511627776 TB。仅换算容量，索引比例和年限保持原值，独立备份另计。</p>
         <ul id="unitValues"></ul>
         <button type="button" id="confirmUnit">确认换算为 TB 并载入</button>

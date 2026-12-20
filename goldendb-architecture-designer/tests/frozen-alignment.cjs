@@ -38,9 +38,12 @@ function save(name,value){
 const at='2026-12-12T08:00:00.000Z';
 function input(plan){
  const context=box.getProductionContext(plan),{gaps,unknown}=box.getDnRebuildSummary(plan);
- const criteria=review.criteriaTemplate(plan.mode,'replacement',true);
+ const criteria=review.fieldCriteriaTemplate(plan.mode,'replacement');
  Object.assign(criteria,{changeId:'T13-SYNTHETIC',approvalRecord:'TEST-ONLY',approvalSha256:'1'.repeat(64),requireSameCenterDnRebuild:true});
  Object.assign(criteria.pilot,{deployment:'physical-v6-rowstore',buildSupportRef:'SYNTHETIC',buildSupportSha256:'2'.repeat(64)});
+ for(const [i,t] of (criteria.loadTargets||[]).entries())Object.assign(t,{probeId:'business',intervalSeconds:30,
+  startAt:'2026-12-01T07:0'+i+':00Z',endAt:'2026-12-01T07:0'+(i+1)+':00Z',
+  minGoodPerSecond:33,maxErrorsPermille:10,maxP99Ms:200});
  for(const t of criteria.targets){
   Object.assign(t,{rpoTargetSeconds:0,rtoTargetSeconds:120});
   Object.assign(t.method,{probeId:'synthetic',intervalSeconds:30,steadyWindows:1,minRequests:4,minGoodPerSecond:1,maxP99Ms:200,maxErrorsPermille:10,confirmationWindowSeconds:300});
@@ -62,7 +65,7 @@ async function editWorkbook(original,tab,search,replacement){
  const sheets=[...decode(files.get('xl/workbook.xml')).matchAll(/<sheet name="([^"]+)" sheetId="(\d+)"/g)];
  const key=tab?'xl/worksheets/sheet'+sheets.find(m=>m[1]===tab)[2]+'.xml':'xl/_rels/workbook.xml.rels';
  const xml=decode(files.get(key));
- assert(xml.includes(search),tab+' missing '+search);
+ assert(search instanceof RegExp?search.test(xml):xml.includes(search),tab+' missing '+search);
  files.set(key,enc(xml.replace(search,replacement)));
  return archive([...files].map(([path,content])=>({path,content})));
 }
@@ -143,6 +146,55 @@ async function test(){
  assert(rollback.baselineMatched&&!rollback.canDeploy);
  for(const role of ['concise','full'])assert.equal((await delivery.compareWorkbook(history,workbooks[role])).role,role);
  const reject=(role,b,reason)=>assert.rejects(()=>delivery.build({frozen,workbooks:{...workbooks,[role]:b},at}),reason);
+ // A shortage of replicas is not a loss of all coverage for the affected Group.
+ for(const [mode,n,instances] of [['local2az',24,37],['twoSiteThreeDc',48,49]]){
+  el('reverseDeploymentMode').value=mode;
+  el('reverseServerCount').value=String(n);
+  run('this.limited=latestDesignData=calculateReverse()');
+  const candidate=await build(box.limited);
+  const sites=box.getDeliverySitePlacement(box.limited).sites;
+  assert.equal(candidate.history.alignment.hosts,n);
+  assert.equal(candidate.history.alignment.components,instances);
+  assert.equal(candidate.history.canDeploy,false);
+  assert.equal(sites.length,n===24?2:3);
+  for(const site of sites)assert.deepEqual({...site.missing},{cn:0,dn:n===24?2:0,groups:0});
+  const old=await check(candidate.frozen.sha256);
+  assert(!old.baselineMatched&&!old.canDeploy);
+  assert.match(old.status,/仅历史只读/);
+  save(n===24?'shortfall-project.zip':'three-site-project.zip',candidate.raw);
+ }
+ el('reverseDeploymentMode').value='local2az';
+ el('reverseServerCount').value='32';
+ run('latestDesignData=plan');
+ for(const [kind,tab] of [['full','方案摘要'],['concise','规划概览']]){
+  const edit=(sheet,search,value)=>editWorkbook(workbooks[kind],sheet,search,value);
+  const wrongCount=await edit(tab,/(>实际服务器<[^]*?<v>)32(<\/v>)/,(_,a,b)=>a+'99'+b);
+  await reject(kind,wrongCount,/实际服务器/);
+  const wrongRecovery=await edit(tab,/(>(?:DN整机重建必要条件|接管与恢复)<[^]*?存在缺口)0、未评估12/,(_,a)=>a+'12、未评估0');
+  await reject(kind,wrongRecovery,/重建缺口/);
+  const falseTracked=await edit(tab,/(>(?:DN整机重建必要条件|接管与恢复)<[^]*?DN整机重建必要条件：)\d+个单机失效场景，预算内可排布\d+/,(_,a)=>a+'99个单机失效场景，预算内可排布87');
+  await reject(kind,falseTracked,/重建场景/);
+  const falsePlaced=await edit(tab,/(>(?:DN整机重建必要条件|接管与恢复)<[^]*?预算内可排布)\d+/,(_,a)=>a+'88');
+  await reject(kind,falsePlaced,/重建场景/);
+  const falseUnscheduled=await edit('组网规划',/有效落位缺口：CN 0 · DN 副本 0 · Group 0/,
+    '有效落位缺口：CN 0 · DN 副本 0 · Group 0\n本中心未安排副本：1 个 Group');
+  await reject(kind,falseUnscheduled,/未安排副本/);
+
+  await reject(kind,await edit('租户资源','>TID2<','>TID3<'),/租户资源/);
+  await reject(kind,await edit('租户资源','DN 副本 8/8','DN 副本 0/8'),/租户资源|组网规划/);
+  await reject(kind,await edit('组网规划','GTM 4/4','GTM 4/5'),/组网规划/);
+  await reject(kind,await edit('组网规划','有效落位缺口：CN 0','有效落位缺口：CN 1'),/组网规划/);
+  await reject(kind,await edit('租户资源','>数据需求未评估<','>通过<'),/两版 Excel/);
+  // A manifest can be regenerated independently of the producer.
+  for(const [changed,reason] of [[wrongCount,/实际服务器/],[falseTracked,/重建场景/],
+   [falsePlaced,/重建场景/],[falseUnscheduled,/未安排副本/]]){
+   const manifest=structuredClone(pack.manifest),target=manifest.entries.find(e=>e.role===kind);
+   Object.assign(target,{bytes:changed.length,sha256:digest(changed)});
+   const badZip=await archive(pack.parts.map(part=>({path:part.path,content:part.path===target.path?changed:
+    part.path==='manifest.json'?enc(JSON.stringify(manifest,null,2)+'\n'):part.content})));
+   await assert.rejects(()=>delivery.inspect(badZip,{now:at}),reason);
+  }
+ }
  const edited=await editWorkbook(workbooks.full,'冻结落位对照','>Server-01<','>Server-03<');
  await reject('full',edited,/冻结落位对照/);
  const detached=await delivery.compareWorkbook(history,edited);
@@ -188,6 +240,6 @@ this.business=latestDesignData=calculate();`);
  otherProject.tenantPlans[0].businessIntakeOrigin.handoffRevision=5;
  assert.equal(delivery.comparePlacement(business.history,await review.freeze(input(otherProject))).common,business.history.alignment.components);
  save('business-alignment.json',JSON.stringify(business.history.alignment,null,2));
- console.log('PASS 32 hosts, 43 components, 4 idle hosts, single CN move, current/rollback, changed sheets and rehashed bundle');
+ console.log('PASS 32/24/48 hosts, per-site shortfalls, 22 workbook rejections, single CN move, current/rollback, changed sheets and rehashed bundle');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;});

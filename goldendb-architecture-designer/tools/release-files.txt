@@ -144,6 +144,7 @@ production-contract.js
 project-delivery-readonly-ui.js
 project-delivery-zip.js
 project-delivery.js
+project-rebuild.js
 project-release-review-ui.js
 project-release-review.js
 quick-workspace.js

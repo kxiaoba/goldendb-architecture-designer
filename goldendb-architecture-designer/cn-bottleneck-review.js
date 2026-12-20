@@ -55,6 +55,46 @@ function withdraw(report, reason) {
   report.coincidentBuckets = 0;
 }
 
+// Queue counters are optional context. Never feed them into the diagnostic thresholds.
+function egressReader(c, report, scope, tx) {
+  const none = () => null;
+  if (!report || !same(c.sharedQueueObservations?.run,c.sharedLinkObservations.run)) return none;
+  const local = x => x.cableId === scope.cableId && x.portId === scope.fromPortId;
+  const port = one(report.portRows,local);
+  if (!port?.expectedQueueIds) return none;
+  const queues = new Map(arr(report.queueRows).filter(local).map(q=>[q.queueId,q]));
+  const index = new Map(tx.samples.map((s,i)=>[s.boundaryMs,i]));
+  // The queue audit produces one interval per adjacent pair of physical-port snapshots.
+  function collect(row, start, end, key) {
+    if (!row?.matched || !row.metrics?.intervals || !(start < end)) return null;
+    let total=0n, peak=0n;
+    for (let i=start;i<end;i++) {
+      const a=tx.samples[i], b=tx.samples[i+1], item=row.metrics.intervals[i];
+      if (!item || item.startMs!==a.boundaryMs || item.endMs!==b.boundaryMs ||
+          item.elapsedMs!==b.observedMs-a.observedMs) return null;
+      const delta=counters.counter(item[key]);
+      if (delta===null) return null;
+      total+=delta;
+      if (key==='droppedPktsDelta') {
+        const sample=counters.counter(item.boundarySamplePeakBytes);
+        if (sample===null) return null;
+        if (sample>peak) peak=sample;
+      }
+    }
+    return {total:String(total),peak:String(peak)};
+  }
+  return (startMs,endMs) => {
+    const start=index.get(startMs), end=index.get(endMs);
+    return {
+      txDiscards:collect(port,start,end,'txDiscardsDelta')?.total ?? null,
+      queues:port.expectedQueueIds.map(id=>{
+        const data=collect(queues.get(id),start,end,'droppedPktsDelta');
+        return {id,droppedPkts:data?.total ?? null,samplePeakBytes:data?.peak ?? null};
+      })
+    };
+  };
+}
+
 function audit(c, context, material, parent, joint) {
   const input = c?.bottleneckReview;
   if (input == null) return null;
@@ -115,7 +155,8 @@ function audit(c, context, material, parent, joint) {
       continue;
     }
     used.add(targetKey(scope));
-    const issue = (severity,code,message) => note(severity,code,message,[scope.group,scope.replicaInstanceId,scope.diskAssetId,scope.cableId]);
+    const issue = (severity,code,message,...detail) => note(severity,code,message,
+      [scope.group,scope.replicaInstanceId,scope.diskAssetId,scope.cableId,scope.fromPortId,...detail]);
     const limit = scope.limits;
     if (!fields(limit,['txPct','storage','lockMs']) || ![limit.txPct,limit.storage,limit.lockMs].every(positive) || limit.txPct > 100) {
       issue('unknown','bottleneck-limit','填写各量纲正值诊断阈值，TX 占比上限为100%');
@@ -133,14 +174,15 @@ function audit(c, context, material, parent, joint) {
     }
     const disk = one(storage.rows,x => x.assetId === scope.diskAssetId);
     const service = one(joint.rows,x => x.type === 'DN' && x.group === peer.group && x.instanceId === peer.referenceInstanceId && x.matched);
-    const serviceHost = one(context.components,x => x.id === peer.referenceInstanceId)?.hostId;
+    const source = one(context.components,x => x?.id === peer.referenceInstanceId);
+    const pathId = matchedPathId(scope,source?.hostId,peer.hostId,mapping,material);
     const cable = one(network.rows,x => directionKey(x) === directionKey(scope) && x.sharedDirection);
-    if (!disk?.matched || disk.kind !== 'local-whole-disk' || disk.hostId !== peer.hostId || !service || !serviceHost || !cable ||
-        !matchesPath(scope,serviceHost,peer.hostId,mapping,material)) {
+    if (!disk?.matched || disk.kind !== 'local-whole-disk' || disk.hostId !== peer.hostId || !service || !source?.hostId || !cable || !pathId) {
       issue('error','bottleneck-identity','核对服务 DN 到副本的声明路径、共享线缆方向及副本同主机本地整盘');
       continue;
     }
 
+    const owner = dnOwner(context,source,peer);
     const port = one(c.sharedLinkObservations.links,x => x.cableId === scope.cableId);
     const tx = [port?.a,port?.b].find(x => x?.portId === scope.fromPortId);
     const member = one(c.replicationBacklog.members,x => scopedPeer(x,scope));
@@ -157,6 +199,7 @@ function audit(c, context, material, parent, joint) {
       withdraw(report,'同窗预算不足');
       return finish();
     }
+    const egress = egressReader(c,parent.sharedQueueReport,scope,tx);
     const netPoints = new Map(tx.samples.map(x => [x.boundaryMs,x]));
     const windowKey = (a,b) => JSON.stringify([a,b]);
     const diskWindows = new Map(disk.intervals.map(x => [windowKey(x.startSeconds,x.endSeconds),x]));
@@ -167,7 +210,8 @@ function audit(c, context, material, parent, joint) {
       const io = diskWindows.get(key), wait = lockWindows.get(key);
       const a = netPoints.get(startMs), b = netPoints.get(endMs);
       if (!a || !b || !io || !wait) {
-        issue('unknown','bottleneck-grid','缺少完全对齐的链路边界、整盘或服务分桶，不插值、不拆分粗粒度区间');
+        const missing=[(!a||!b)&&'链路边界',!io&&'整盘',!wait&&'锁等待'].filter(Boolean).join('、');
+        issue('unknown','bottleneck-grid',missing+'缺少对齐区间，不插值或拆分',startMs+'–'+endMs+' ms');
         continue;
       }
       const [p,q] = metrics.observations.slice(i,i+2);
@@ -178,7 +222,7 @@ function audit(c, context, material, parent, joint) {
       ].some(([time,boundary,error]) => Math.abs(time-boundary)+error > budget) ||
           Math.abs(a.observedMs-p.sampledAtMs)+tx.clockErrorMs+member.clockErrorMs > budget ||
           Math.abs(b.observedMs-q.sampledAtMs)+tx.clockErrorMs+member.clockErrorMs > budget) {
-        issue('unknown','bottleneck-clock','采样实时时刻及误差超出同窗容差');
+        issue('unknown','bottleneck-clock','采样实时时刻及误差超出同窗容差',startMs+'–'+endMs+' ms');
         continue;
       }
       const octets = counters.counter(b.txOctets)-counters.counter(a.txOctets);
@@ -195,14 +239,29 @@ function audit(c, context, material, parent, joint) {
       const applyGrowth = growth(p.applyBacklogBytes,p.applyBacklogBytes,q.applyBacklogBytes,q.applyBacklogBytes);
       report.rows.push({group:scope.group,replicaInstanceId:peer.replicaInstanceId,serviceInstanceId:service.instanceId,
         diskAssetId:scope.diskAssetId,cableId:scope.cableId,fromPortId:scope.fromPortId,toPortId:scope.toPortId,
-        pathUseId:scope.pathUseId,startMs,endMs,signals,receiveGrowth,applyGrowth,totalGrowth,
+        pathUseId:scope.pathUseId,pathId,owner,startMs,endMs,signals,receiveGrowth,applyGrowth,totalGrowth,
+        egress:egress(startMs,endMs),
         coincident:totalGrowth.state === 'growing' && signals.some(x => x.atOrAbove)});
     }
   }
   return finish();
 }
 
-function matchesPath(scope, fromHost, toHost, mapping, material) {
+// Ownership annotates an already matched observation. Never infer it from group labels.
+function dnOwner(context,source,peer) {
+  const pending = reason => ({tenantId:null,reason});
+  const replica = one(context.components,x => x?.id === peer.replicaInstanceId);
+  if (!replica || replica.id === source.id || replica.hostId !== peer.hostId ||
+      [source,replica].some(x => x.type !== 'DN' || x.group !== peer.group))
+    return pending('DN 组件缺失、重复或与组及主机不符');
+  if (!token(source.tenantId) || !token(replica.tenantId)) return pending('组件缺少租户 ID');
+  if (source.tenantId !== replica.tenantId) return pending('服务 DN 与副本的租户 ID 不一致');
+  if (!one(context.snapshot?.tenantPlans,t => t?.tenantId === source.tenantId))
+    return pending('租户清单中 ID 缺失或重复');
+  return {tenantId:source.tenantId,reason:''};
+}
+
+function matchedPathId(scope, fromHost, toHost, mapping, material) {
   const use = one(mapping.uses,x => x.id === scope.pathUseId);
   const link = one(mapping.sharedLinks,x => directionKey(x) === directionKey(scope));
   if (!use || !link?.useIds.includes(use.id)) return false;
@@ -211,7 +270,7 @@ function matchesPath(scope, fromHost, toHost, mapping, material) {
   const first = one(physical?.ports,x => x.id === use.sourcePortId);
   const last = one(physical?.ports,x => x.id === path?.segments?.at(-1)?.toPortId);
   return first?.owner?.kind === 'host' && first.owner.id === fromHost &&
-    last?.owner?.kind === 'host' && last.owner.id === toHost;
+    last?.owner?.kind === 'host' && last.owner.id === toHost && token(path?.id) ? path.id : null;
 }
 function diagnostic(domain,label,unit,value,limit) {
   const bound = recovery.exact(limit);

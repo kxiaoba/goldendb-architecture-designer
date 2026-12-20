@@ -296,6 +296,9 @@ result.missingEvidenceControl=preflight('local2az');
 
 // In-memory event adapter. Captures serialized handoff values, without launching or controlling a browser.
 class Field{
+ closest(){return null;}
+ focus(){this.focused=true;}
+ scrollIntoView(options){this.position=options.block;}
  constructor(kind){this.type=kind;this.style={};this.dataset={};this.validity={badInput:false};this.children=[];this.events={};this.v='';}
  get value(){return this.v;}
  set value(v){this.v=String(v);}
@@ -367,8 +370,11 @@ async function inputObservations(){
  assert.equal(states.projectX.tenantId,'X');assert.equal(states.projectX.policyRef,'SYN-X-ONLY');
  assert.equal(states.projectX.scene,'bankCore');assert.equal(states.projectX.rpo,0);
  await load(doc('Y','Z'));
+ assert(get('intakeTenant').focused&&get('intakeTenant').position==='center');
+ assert(get('clearImportText').disabled);
  states.beforeSelection=await snapshot();
  get('intakeTenant').value='1';get('intakeTenant').events.change();
+ assert(!get('clearImportText').disabled);
  states.afterSelectingZ=await snapshot();
  assert.equal(states.afterSelectingZ.tenantId,'Z');assert.equal(states.afterSelectingZ.capacitySource,'SYN-Z');
  await load(doc('Y'));states.newFileY=await snapshot();

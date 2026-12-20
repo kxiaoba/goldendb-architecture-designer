@@ -91,6 +91,12 @@ bad('reject malformed path start without throwing','net-map-egress', (x,p) => {p
 bad('reject disconnected path','net-map-path', (x,p) => {p.paths[0].segments.splice(1,1);});
 bad('reject false switch transit','net-map-path', (x,p) => {p.transits[0].switchId = 's2';});
 bad('reject terminal switch as truncated path','net-map-path', (x,p) => {p.paths[0].segments.splice(3);});
+bad('reject duplicate physical wire even under a new cable ID','net-map-path', (x,p) => {
+  p.cables.push({...p.cables[3], id:'alias-wire', aPortId:p.cables[3].bPortId, bPortId:p.cables[3].aPortId});
+});
+bad('reject a used physical port assigned to another cable','net-map-path', (x,p) => {
+  p.cables.push({...p.cables[3], id:'other-wire', bPortId:'s2b'});
+});
 bad('reject down cable','net-map-path', (x,p) => {p.cables[3].state = 'down';});
 bad('reject stale catalog binding','net-map-binding', (x,p) => {p.ports[0].source = 'different';}, false);
 bad('reject stale path declarations','net-map-binding', x => {x.interfaces[5].vlanId = 200;}, false);

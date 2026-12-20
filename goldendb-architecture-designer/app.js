@@ -2889,6 +2889,21 @@ function canPlaceRoleWithinWatermark(server, role, config) {
   return audit?.withinWatermark === true;
 }
 
+// One lost instance is a sizing check. The host audit separately subtracts all co-located instances.
+function getCnInstanceLossGap(load) {
+  if (load.failurePolicy!=="required" || !(load.sizingReserve>0) || load.windowSizing) return "";
+  const remaining=Math.max(0,load.count-1);
+  const reasons=[];
+  function check(rate,target,unit) {
+    const available=remaining*rate;
+    if (Number.isFinite(target) && !withinResourceBudget(target,available))
+      reasons.push(`剩余 ${available}，目标 ${target} ${unit}`);
+  }
+  check(load.cores*load.k*load.water,load.target,load.unit);
+  check(load.safeQpsPerNode,load.targetQps,"QPS");
+  return reasons.length ? `${load.label} CN 每生产 AZ ${load.count} 个，损失 1 个实例后${reasons.join("，")}` : "";
+}
+
 // Tool planning policy only: replica floors and linear DN limits are not vendor certification.
 // The sizing engine owns the lower-bound flags. Explain only the failed dimensions
 // here so the diagram, risk list and workbook cannot disagree after a manual edit.
@@ -2913,6 +2928,10 @@ function getTenantSizingGaps(tenant, maxShardTb) {
     gaps.push({kind:"CN 单 AZ 下限",detail:failures.join("。")||"当前 CN 未达到单 AZ 负载或冗余下限",
       action:"请分别核对每个生产 AZ 的实例数、规格和同口径标定。"});
   }
+  const reserveGaps=(tenant.cnWorkloads || []).filter(w=>w.count>=2 && w.capacity>=w.target && !w.qpsShortfall)
+    .map(getCnInstanceLossGap).filter(Boolean);
+  if (reserveGaps.length) gaps.push({kind:"CN N+1 实例余量",detail:reserveGaps.join("。"),
+    action:"请增加单个生产 AZ 的 CN 数量或复核规格，并另验整台宿主机失效。"});
   if (tenant.isDistributed && tenant.shardBelowMinimum) {
     const reasons=[], count=tenant.shardCount;
     const check=(label,required)=>{
@@ -4539,6 +4558,8 @@ function applyWorkloadSettings(plan, spec, data) {
   if (!["audit", "required", "normal"].includes(failurePolicy)) throw new PlanningInputError("CN故障规划策略无效");
   const issues = [];
   const splitDual = split && data.dualSizing;
+  // Sum the per-workload lower bounds before HA reserve, rounding policy and manual count overrides.
+  let cnRaw=0;
   const makeCn = (key, target, unit, k, water, growth, manual, cores, memory, count, dual) => {
     const label = key === "batch" ? "跑批" : split ? "在线" : "业务";
     const basis = split ? (spec[`${key}BenchmarkMode`] ?? "perCore") : "perCore";
@@ -4580,7 +4601,9 @@ function applyWorkloadSettings(plan, spec, data) {
     }
     const countByTps=Math.ceil(sizingTarget/(k*water*planningCores));
     const countByQps = sizingTargetQps ? Math.ceil(sizingTargetQps / (qpsPerCore * planningCores)) : 0;
-    const recommended = maybeEven(Math.max(2,Math.max(countByTps,countByQps)+reserve),data.forceEven);
+    const raw=Math.max(countByTps,countByQps);
+    cnRaw+=raw;
+    const recommended = maybeEven(Math.max(2,raw+reserve),data.forceEven);
     const n = count || recommended;
     assertPlanningScale(n, "instances");
     const auto = recommendCnNodeSpec({tenantTxnTps: sizingTarget,tenantQps:sizingTargetQps,coreSafeQps:qpsPerCore, cnPerAz: Math.max(1, n - reserve), singleCoreTps: k, cpuLimit: water, maxCores: planningCores});
@@ -4592,7 +4615,7 @@ function applyWorkloadSettings(plan, spec, data) {
     if (splitDual && qpsShortfall) issues.push(`${label} CN SQL 容量不足：安全初算 ${round(n * safeQpsPerNode)}/${round(targetQps)} QPS。`);
     if (windowSizing && (Math.max(0,n-reserve) * c * k * water < sizingTarget ||
       (sizingTargetQps !== null && Math.max(0,n-reserve) * safeQpsPerNode < sizingTargetQps))) issues.push(`${label} CN 窗口余量不足：预留 ${reserve} CN 后不能满足窗口反算需求，请复核数量、规格和窗口。`);
-    if (reserve && ((n - 1) * c * k * water < target || (splitDual && (n - 1) * safeQpsPerNode < targetQps))) issues.push(`${label} CN N+1实例余量不足：损失1个CN后不能承载完整目标，需增加数量或规格。`);
+    if (windowSizing && reserve && ((n - 1) * c * k * water < target || (splitDual && (n - 1) * safeQpsPerNode < targetQps))) issues.push(`${label} CN N+1实例余量不足：损失1个CN后不能承载完整目标，需增加数量或规格。`);
     const source = split ? String(spec[`${key}BenchmarkSource`] ?? "").trim() : "";
     const qpsReason = targetQps !== null ? ` SQL 目标 ${round(targetQps)} QPS，单 CN 安全初算 ${round(safeQpsPerNode)} QPS；按${manual ? "手动规格" : "候选核数"}的性能下限取 max(${countByTps} TPS所需台数, ${countByQps} QPS所需台数)。` : "";
     if (split && !source) issues.push(`${label} CN 标定来源未填写，性能依据未验证；当前仅作工程初算。`);
@@ -4711,6 +4734,10 @@ function applyWorkloadSettings(plan, spec, data) {
     ? `重叠窗口：${round(jointTps)} DN 本地 TPS、${round(jointQps)} DN 本地 QPS，目标期口径已含增长；分别需 ${countByDnTps}/${countByDnQps} 个 Group。来源：${jointSource}。分片热点和混合标定适用性待核验。` : "";
   const hasGtm = plan.isDistributed;
   if (splitDual && hasGtm) issues.push("共享 GTM 性能未评估：需按实际 GTM Group 汇总绑定租户的同窗操作量，并匹配联合压测、角色和故障场景。");
+  for (const workload of workloads) {
+    const gap=getCnInstanceLossGap(workload);
+    if (gap) issues.push("CN N+1实例余量不足："+gap+"。请增加数量或复核规格。");
+  }
   const cnByAz = data.siteCapacityFactors.map((_,az)=>workloads.reduce((n,w)=>n+w.cnByAz[az],0));
   const cnRoleSpecs = [];
   assertPlanningScale(cnByAz.reduce((a,b)=>a+b,0), "instances");
@@ -4722,7 +4749,7 @@ function applyWorkloadSettings(plan, spec, data) {
   const ordinaryDnFormula = manualDn
     ? `手动 ${c}C/${m}GB。每 Group 平均需求 ${round(targetDnTps/groups)} TPS、${round(targetDnQps/groups)} QPS。`
     : dn.formula + "。";
-  return {...plan, cnFailurePolicy:failurePolicy, cnWorkloads:workloads, cnRoleSpecs, workloadIssues:issues, workloadMode:split?"split":"single",
+  return {...plan, cnRaw, cnFailurePolicy:failurePolicy, cnWorkloads:workloads, cnRoleSpecs, workloadIssues:issues, workloadMode:split?"split":"single",
     cnManual:workloads.some(w=>w.manualCount),
     cnPerAz:workloads.reduce((n,w)=>n+w.count,0), recommendedCnPerAz:workloads.reduce((n,w)=>n+w.recommended,0),
     cnByAz,totalCn:cnRoleSpecs.length,cnCores:online.cores,cnMemoryGb:online.memoryGb,
@@ -5554,7 +5581,9 @@ function render(options = {}) {
     + `<div class="dn-failure-summary">${[...getDnFailureCoverage(data),...getDnTakeoverCapacity(data),...getDnHostPressure(data),...getPerformanceEvidence(data)].map(item=>`<div class="${item.error?"cn-placement-error":""}">${escapeAttr(item.text)}</div>`).join("")}</div>`;
   const fullPlacementHtml=$("placementDetails").innerHTML;
   const cnLoss=getCnHostLossReview(data);
-  $("placementDetails").innerHTML=GoldenDBPlanningResultView.actions(getPlacementActionItems(data))+renderCnHostLossReview(data,cnLoss)+`<details id="fullPlacementDetails"><summary>完整身份、落位与恢复依据</summary>${fullPlacementHtml}</details>` + renderShardCandidateReviews(data) + renderJointCandidateReviews(data) + renderMeasuredCnCandidates(data) + renderFailoverReview(data);
+  const failover=getFailoverReview(data);
+  $("placementDetails").innerHTML=GoldenDBPlanningResultView.actions(getPlacementActionItems(data))+renderCnHostLossReview(data,cnLoss)+`<details id="fullPlacementDetails"><summary>完整身份、落位与恢复依据</summary>${fullPlacementHtml}</details>` + renderShardCandidateReviews(data) + renderJointCandidateReviews(data) + renderMeasuredCnCandidates(data) + renderFailoverReview(data,failover);
+  bindCnPhysicalFilters($("placementDetails"),failover.cases);
   bindCnLossPages($("placementDetails"),cnLoss);
   $("essentialFormulaOutput").textContent=GoldenDBPlanningResultView.formula(data,getPlanServers(data).length)+'\n'+getProductionSummary(data);
   renderExcelExportSummary(data);
@@ -7278,28 +7307,22 @@ function renderTenantDnPlacement(placements) {
 
 function renderPptNetworkPlan(data, placement = getDeliverySitePlacement(data)) {
   const colocation = getShardColocationState(data);
+  const { layerDefinitions, siteLayerEntries } = buildDeploymentMatrix(placement);
   const siteColumns = placement.sites.map(site => {
     const { name: az, index: azIndex } = site;
-    const grouped = groupServersByHostGroup(site.hosts);
-    const tenants = data.tenantPlans.filter(tenant => site.cnTenants.has(getTenantKey(tenant)));
+    const entries = siteLayerEntries[azIndex];
     return `
       <section class="ppt-site-column ${isDisasterSite(data.mode, azIndex) ? "disaster" : ""}">
         <header><strong>${escapeAttr(az)}</strong><span>${escapeAttr(site.role)}</span></header>
         ${renderDeliverySiteMetrics(data, site)}
-        <div class="ppt-site-apps">
-          ${tenants.slice(0, 4).map(tenant => `<span>${escapeAttr(displayTenantKey(getTenantKey(tenant), data.tenantPlans))} · 已排 CN</span>`).join("")}
-          ${tenants.length > 4 ? `<span>另 ${tenants.length - 4} 个租户已排 CN</span>` : ""}
-          ${tenants.length ? "" : "<span>本中心无业务 CN 落位</span>"}
-        </div>
         <div class="ppt-host-groups">
-          ${grouped.map(([groupName, groupServers]) => `
-            <section class="ppt-host-group">
-              <div class="ppt-host-group-title"><strong>${escapeAttr(groupName)}</strong><span>${groupServers.length} 台</span></div>
+          ${layerDefinitions.map(layer => entries[layer.key].map(entry => `
+            <section class="ppt-host-group" data-layer="${layer.key}">
+              <div class="ppt-host-group-title"><strong>${layer.label} · ${escapeAttr(entry.rackLabel)}</strong><span>${entry.servers.length} 台</span></div>
               <div class="ppt-logical-server-grid">
-                ${groupServers.map((server) => renderPptLogicalServer(server, data)).join("")}
+                ${entry.servers.map(server => renderPptLogicalServer(server, data)).join("")}
               </div>
-            </section>
-          `).join("") || `<div class="ppt-empty-site">本中心无规划主机记录</div>`}
+            </section>`).join("")).join("") || `<div class="ppt-empty-site">本中心无规划主机记录</div>`}
         </div>
       </section>
     `;
@@ -7310,49 +7333,45 @@ function renderPptNetworkPlan(data, placement = getDeliverySitePlacement(data)) 
     <div class="ppt-network-board" style="--site-count:${data.azCount}">
       <div class="ppt-workload-row">
         <strong>业务需求租户</strong>
-        ${data.tenantPlans.slice(0, 6).map((tenant) => `<span>${escapeAttr(displayTenantKey(getTenantKey(tenant), data.tenantPlans))} · ${escapeAttr(tenant.type)}</span>`).join("")}
+        ${data.tenantPlans.map((tenant) => `<span>${escapeAttr(displayTenantKey(getTenantKey(tenant), data.tenantPlans))} · ${escapeAttr(tenant.type)}</span>`).join("")}
       </div>
       ${!placement.identityComplete || placement.unassignedHosts ? '<p class="delivery-placement-note">落位清单存在待修正项，数量见各中心，详细原因见实例身份校验。</p>' : ""}
+      <div class="deployment-guide">${escapeAttr(deploymentGuide(data))}</div>
       <div class="ppt-site-grid">${siteColumns}</div>
       <div class="ppt-link-band ${data.mode === "local1az" ? "single" : ""}">
         <i></i><span>${getNetworkLinkText(data.mode)}</span><i></i>
       </div>
       <div class="ppt-plan-note">
         <strong>${data.reverse ? data.componentLayoutLabel : data.serverSizing.componentLayoutLabel}</strong>
-        <span>租户边界跨 Server 展开；DN 按 Group 展示 M/S 角色。${colocation.enabled ? `同租户多 Group 共宿实际命中 ${colocation.serverCount} 台。` : "同租户不同 Group 未启用共宿。"}</span>
+        <span>同一台服务器只列一次，跨层混布归入融合层。${colocation.enabled ? `同租户多 Group 共宿实际命中 ${colocation.serverCount} 台。` : "同租户不同 Group 未启用共宿。"}</span>
       </div>
     </div>
   `;
 }
 
-function renderPptLogicalServer(server, data) {
-  const tenantGroups = data.tenantPlans.map((tenant, tenantIndex) => {
-    const roles = server.roles.filter((role) => role.startsWith(`${getTenantKey(tenant)}-`));
-    if (!roles.length) return "";
-    const dnPlacements = getTenantDnPlacements(server, getTenantKey(tenant));
-    const nonDnRoles = roles.filter((role) => !isDnRole(role));
-    return `
-      <div class="ppt-tenant-boundary tenant-${tenantIndex % 4}">
-        <b>${escapeAttr(displayTenantKey(getTenantKey(tenant)))}</b>
-        ${nonDnRoles.length ? `<div>${nonDnRoles.slice(0, 6).map(renderPptRolePill).join("")}${nonDnRoles.length > 6 ? `<span class="role-more">+${nonDnRoles.length - 6}</span>` : ""}</div>` : ""}
-        ${renderTenantDnPlacement(dnPlacements)}
-      </div>
-    `;
+function renderDeploymentHost(server, data, specText = "") {
+  const physical = !!specText;
+  const kind = physical ? "physical-server" : "ppt-logical-server";
+  const vacancy = server.roles.length ? "" : deploymentVacancy(server, data);
+  const rack = server.rack || "机柜待核";
+  const items = server.roles.map(role => {
+    const item = deploymentInstance(role, data.tenantPlans);
+    const detail = physical && getRoleSpecLabel(role, data);
+    return `<div class="deployment-instance ${item.primary ? "primary" : item.type}" data-role="${escapeAttr(role)}">
+      <span class="ppt-role-pill ${item.type} ${item.type === "dn" ? "ppt-dn-group-token" : ""}" title="${escapeAttr(item.title)}">${escapeAttr(item.name)}</span>
+      <b>${item.duty}</b>${detail ? `<small>${escapeAttr(detail)}</small>` : ""}
+    </div>`;
   }).join("");
-  const systemRoles = server.roles.filter((role) => !data.tenantPlans.some((tenant) => role.startsWith(`${getTenantKey(tenant)}-`)));
-  const systemGroup = systemRoles.length ? `
-    <div class="ppt-system-boundary">
-      <b>集群管理域</b>
-      <div>${systemRoles.slice(0, 8).map(renderPptRolePill).join("")}</div>
-    </div>
-  ` : "";
+  return `<article class="${kind} deployment-host ${vacancy ? (vacancy.startsWith("CN") ? "placement-error" : "reserve") : ""}"
+      data-host-id="${escapeAttr(server.id)}" data-rack="${escapeAttr(rack)}">
+    <div class="deployment-id"><strong>${escapeAttr(server.id)}</strong><span>IP：待规划</span></div>
+    <div class="deployment-pool">${escapeAttr(deliveryPoolLabel(server, data))} · ${escapeAttr(server.hostGroup || "通用资源池")}${physical ? ` · ${escapeAttr(specText)}` : ""}</div>
+    ${items || `<p>${vacancy}</p>`}
+  </article>`;
+}
 
-  return `
-    <article class="ppt-logical-server ${server.roles.length ? "" : "reserve"}">
-      <div class="ppt-server-head"><strong>${escapeAttr(server.id)}</strong><span>${escapeAttr(deliveryPoolLabel(server, data))} · ${escapeAttr(server.rack || server.az)}</span></div>
-      ${tenantGroups}${systemGroup || (!tenantGroups ? `<p>${server.componentKeys?.includes("cn") && !(data.reverse ? data.cnPlacementAudit : data.serverSizing.cnPlacementAudit)?.complete ? "CN 未落位：请检查机型、水位与隔离约束" : "故障接管 / 扩容预留"}</p>` : "")}
-    </article>
-  `;
+function renderPptLogicalServer(server, data) {
+  return renderDeploymentHost(server, data);
 }
 
 function renderPptRolePill(role) {
@@ -7374,6 +7393,7 @@ function getRoleSpecLabel(role, data = latestDesignData) {
 function renderPptServerTopology(data, placement = getDeliverySitePlacement(data)) {
   return `
     <div class="physical-topology-board" style="--site-count:${data.azCount}">
+      <div class="deployment-guide">${escapeAttr(deploymentGuide(data))}</div>
       <div class="physical-site-grid">
         ${placement.sites.map(site => {
           const { name: az, index: azIndex } = site;
@@ -7385,7 +7405,7 @@ function renderPptServerTopology(data, placement = getDeliverySitePlacement(data
               <div class="rack-grid">
                 ${racks.map(([rack, rackServers]) => `
                   <section class="rack-group">
-                    <div class="rack-title"><strong>${rack}</strong><span>${rackServers.length} 台</span></div>
+                    <div class="rack-title"><strong>${escapeAttr(rack)}</strong><span>${rackServers.length} 台</span></div>
                     <div class="physical-server-grid">${rackServers.map((server) => renderPhysicalServer(server, data)).join("")}</div>
                   </section>
                 `).join("") || `<div class="ppt-empty-site">本中心无规划主机记录</div>`}
@@ -7401,26 +7421,10 @@ function renderPptServerTopology(data, placement = getDeliverySitePlacement(data
 
 function renderPhysicalServer(server, data) {
   const spec = server.spec;
-  const cnUnplaced = !server.roles.length && server.componentKeys?.includes("cn")
-    && !(data.reverse ? data.cnPlacementAudit : data.serverSizing.cnPlacementAudit)?.complete;
   const specText = spec
     ? `${spec.model} · ${spec.sockets}路/${spec.cores}物理核 · ${spec.memoryGb}GB · ${formatHostDiskCapacity(server)}`
     : `${data.cpuCores || "-"}核 · ${data.memoryGb || "-"}GB · ${data.diskTb || "-"}TB`;
-  return `
-    <article class="physical-server ${cnUnplaced ? "placement-error" : server.roles.length ? "" : "reserve"}">
-      <div class="server-chassis" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="physical-server-info">
-        <div><strong>${escapeAttr(server.id)}</strong><span>${escapeAttr(deliveryPoolLabel(server, data))} / ${escapeAttr(server.hostGroup || "通用资源池")}</span></div>
-        <p>${cnUnplaced ? "CN 未落位" : escapeAttr(summarizeServerRoles(server.roles))}</p>
-        ${renderServerCnTenantMap(server.roles)}
-        ${renderServerDnGroupMap(server.roles)}
-        ${renderServerGtmGroupMap(server.roles)}
-        <div class="physical-instance-specs">${server.roles.filter(role=>getRoleSpecLabel(role,data)).map(role=>`<small>${escapeAttr(displayRole(role,data.tenantPlans))}：${escapeAttr(getRoleSpecLabel(role,data))}</small>`).join("")}</div>
-        <small>${cnUnplaced ? "请检查机型、水位与隔离约束；不可作为接管能力" : escapeAttr(renderServerRoleDetail(server.roles))}</small>
-        <em>${escapeAttr(specText)}</em>
-      </div>
-    </article>
-  `;
+  return renderDeploymentHost(server, data, specText);
 }
 
 function groupServersByHostGroup(servers) {
@@ -7435,8 +7439,8 @@ function groupServersByHostGroup(servers) {
 
 function groupServersByRack(servers) {
   const groups = new Map();
-  servers.forEach((server, index) => {
-    const key = server.rack || `机柜${Math.floor(index / 3) + 1}`;
+  servers.forEach((server) => {
+    const key = server.rack || "机柜待核";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(server);
   });
@@ -7944,30 +7948,124 @@ function getActualBatchWindowAudits(data, inventory=null) {
 
 // Only show matched, single-host observations for the current design. Do not
 // combine independent runs, opposing directions, or peak values from different hosts.
+function cnDeviceIssueStatus({code,message}) {
+  if (["net-observation-threshold","storage-over-limit"].includes(code)) return "超过阈值";
+  if (["net-observation-host-ledger","storage-host-lower-bound"].includes(code)) return "汇总不符";
+  if (["net-observation-alignment","net-observation-horizon","net-observation-aggregate","net-observation-run",
+       "net-observation-samples","storage-sample-count","storage-host-windows","storage-run"].includes(code)
+      || (code==="storage-sample" && message.includes("边界"))) return "区间不符";
+  if (["net-observation-reset","net-observation-counter","net-observation-time","storage-reset","storage-sample"].includes(code)) return "计数异常";
+  if (["net-observation-coverage","storage-device-coverage"].includes(code) && /重复|身份/.test(message)) return "设备不符";
+  if (["net-observation-coverage","net-observation-missing","net-observation-catalogue","storage-device-coverage",
+       "storage-missing","storage-inventory","storage-inventory-coverage","storage-observations-missing"].includes(code)) return "缺少记录";
+  return "未评估";
+}
+
+function getCnDeviceRows(failover,inventory,evidence) {
+  const rows=[], seen=new Set();
+  function explain(id,failed,kind,issue) {
+    const row=[id,failed,"—",kind,"—","—","—","—","—","—",cnDeviceIssueStatus(issue),issue.message];
+    const key=JSON.stringify(row);
+    if (!seen.has(key)) rows.push(row);
+    seen.add(key);
+  }
+  // A blocked envelope has no trusted scenario or host identities.
+  for (const issue of failover.deviceIssues??[]) {
+    explain("—","—",issue.code.startsWith("storage-")?"整盘":"网卡",{...issue,message:issue.path+" "+issue.message});
+  }
+  const accepted=new Map(evidence.checks.filter(r=>r[4]==="有匹配记录").map(r=>[r[0],r[1]]));
+  const placed=new Set(inventory.hosts.filter(x=>x.validId&&x.placed).map(x=>x.host.id));
+  for (const trial of failover.cases) {
+    const lost=trial.unavailableHostIds;
+    if (trial.scenario!=="host-loss" || !Array.isArray(lost) || lost.length!==1 || !placed.has(lost[0])) continue;
+    const failed=lost[0], id=trial.id, parent=trial.resourceReport;
+    const matched=accepted.get(id)===failed;
+    const label=matched || evidence.checks.some(r=>r[0]===id&&r[1]===failed) ? id : "编号待核";
+    for (const [kind,child] of [["网卡",parent?.networkReport],["整盘",parent?.storageReport]]) {
+      const windows=child?.hostWindows??[];
+      const covered=new Set(windows.map(w=>w.hostId));
+      if (matched && child?.declarationsMatched===true && covered.size && !covered.has(failed)
+          && inventory.hosts.every(x=>x.host.id===failed || covered.has(x.host.id))) {
+        for (const w of windows) rows.push([id,failed,w.hostId,kind,w.count,w.start,w.end,w.metric,w.average,w.peak,
+          "下界满足","仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"]);
+      } else if (child?.issues?.length) {
+        for (const issue of child.issues) explain(label,failed,kind,issue);
+      } else {
+        explain(label,failed,kind,{message:matched?"请补齐全部幸存主机的同次设备记录。":"请先核对「CN观测核对」中的主机记录。"});
+      }
+    }
+  }
+  return rows;
+}
+
 function getCnFailureObservations(cases, inventory) {
   const hosts=new Map(inventory.hosts.filter(x=>x.validId).map(x=>[x.host.id,x]));
-  const rows=[], observed=new Set();
-  const metrics=["cpuNonIdlePct","memoryAvailableGiB","ioTotalIOPS","ioTotalMiBps","ioP99Ms","networkTxGbps","networkRxGbps"];
+  const rows=[], checks=[], observed=new Set(), covered=new Set(), ids=new Map();
+  const expected=inventory.hosts.length-1;
+  const metrics=[
+    ["cpuNonIdlePct","CPU","%"],["memoryAvailableGiB","可用内存","GiB"],["ioTotalIOPS","IOPS","IOPS"],
+    ["ioTotalMiBps","吞吐","MiB/s"],["ioP99Ms","IO P99","ms"],["networkTxGbps","TX","Gbps"],["networkRxGbps","RX","Gbps"]
+  ];
+  for (const trial of cases) ids.set(trial.id,(ids.get(trial.id)??0)+1);
   for (const trial of cases) {
     const lost=trial.unavailableHostIds, report=trial.resourceReport;
-    if (trial.scenario!=="host-loss" || !Array.isArray(lost) || lost.length!==1 ||
-        !hosts.get(lost[0])?.placed || !trial.cnMatched || !report?.declarationsMatched) continue;
+    if (trial.scenario!=="host-loss" || !Array.isArray(lost) || lost.length!==1 || !hosts.get(lost[0])?.placed) continue;
+    const failed=lost[0], id=trial.id;
+    covered.add(failed);
+    const valid=typeof id==="string" && id.trim() && ids.get(id)===1;
+    const pending=(reason,host="—")=>checks.push([valid?id:"编号待核",failed,expected,0,"未评估",host,reason]);
+    if (!valid) {pending("情景编号缺失或重复，请核对故障路由清单。");continue;}
+    if (!expected || hosts.size!==inventory.hosts.length) {pending("无幸存主机或主机编号不唯一，请核对规划清单。");continue;}
+    if (trial.cnMatched!==true || report?.declarationsMatched!==true) {
+      // Withdrawn evidence can explain gaps, but must never supply measurements.
+      const problems=new Map();
+      for (const issue of report?.hostMetricIssues??[]) {
+        if (!hosts.has(issue.hostId) || issue.hostId===failed) continue;
+        if (!problems.has(issue.hostId)) problems.set(issue.hostId,[]);
+        problems.get(issue.hostId).push(issue.message);
+      }
+      for (const [host,reasons] of problems) pending(reasons.join("；"),host);
+      if (!problems.size) pending(report?.issues?.[0]?.message || (trial.cnMatched!==true?
+        "CN 路由或上层校验未通过，请复核失效情景。":"资源观测未匹配，请核对同次运行和阈值依据。"));
+      continue;
+    }
     const byHost=new Map();
+    let foreign=false;
     for (const m of report.rows??[]) {
-      if (m.targetType!=="host" || !hosts.has(m.targetId) || m.targetId===lost[0] || !metrics.includes(m.metric)) continue;
+      if (m.targetType!=="host") continue;
+      if (!hosts.has(m.targetId) || m.targetId===failed || !metrics.some(([key])=>key===m.metric)) {foreign=true;continue;}
       if (!byHost.has(m.targetId)) byHost.set(m.targetId,new Map());
       const group=byHost.get(m.targetId);
       group.set(m.metric,group.has(m.metric)?null:m);
     }
-    for (const [id,group] of byHost) {
-      const values=metrics.map(k=>group.get(k));
-      if (!values.every(m=>m?.matched===true && [m.limit,m.observed].every(x=>Number.isFinite(x)&&x>=0)
-          && (m.metric==="memoryAvailableGiB" ? m.observed>=m.limit : m.observed<=m.limit))) continue;
-      observed.add(lost[0]);
-      rows.push([trial.id,lost[0],id,...values.map(m=>m.observed+" / "+m.limit)]);
+    if (foreign) {pending("观测中含失效主机、计划外主机或未知指标，请核对采集范围。");continue;}
+    const accepted=[];
+    for (const host of hosts.keys()) {
+      if (host===failed) continue;
+      const group=byHost.get(host), values=[], gaps=[];
+      for (const [key,label,unit] of metrics) {
+        const m=group?.get(key);
+        if (!m) gaps.push(label+(m===null?"重复":"缺失"));
+        else if (m.matched!==true || m.unit!==unit || ![m.limit,m.observed].every(x=>Number.isFinite(x)&&x>=0)
+          || (key==="cpuNonIdlePct" && m.limit>100)
+          || (key==="memoryAvailableGiB"?m.limit<=0 || m.observed<m.limit:m.observed>m.limit)) gaps.push(label+"待核");
+        else values.push(m.observed+" / "+m.limit);
+      }
+      if (gaps.length) pending(gaps.join("、"),host);
+      else accepted.push([id,failed,host,...values]);
     }
+    // Each scenario stands alone. Never combine partial runs, even for the same failed host.
+    if (accepted.length!==expected) continue;
+    rows.push(...accepted);
+    observed.add(failed);
+    checks.push([id,failed,expected,expected,"有匹配记录","—","每台幸存主机七项声明均匹配，原始记录待核验。"]);
   }
-  return {rows,observed};
+  for (const item of inventory.hosts) {
+    if (!item.placed || (item.validId && covered.has(item.host.id))) continue;
+    checks.push(["—",item.host.id||"缺少编号",expected,0,item.validId?"缺少情景":"未评估","—",
+      item.validId?"请补充该主机单独失效的路由和同次资源观测。":"主机编号缺失或重复，请先核对规划清单。"]);
+  }
+  return {rows,observed,checks};
 }
 
 function getCnHostLossReview(data) {
@@ -7981,7 +8079,8 @@ function getCnHostLossReview(data) {
       impacts.get(loss.hostId).push({metric,loss});
     }
   }
-  const evidence=getCnFailureObservations(getFailoverReview(data).cases,inventory);
+  const failover=getFailoverReview(data);
+  const evidence=getCnFailureObservations(failover.cases,inventory);
   let shared=0, maxAffected=0, count=0, excluded=0, shortage=0;
   const label=id=>displayTenantKey(id,data.tenantPlans);
   for (const item of inventory.hosts) {
@@ -8028,7 +8127,7 @@ function getCnHostLossReview(data) {
   }
   const summary=`业务 CN 主机 ${count} 台，其中 ${shared} 台跨租户共享。单台失效最多涉及 ${maxAffected} 个租户。未计入容量的 CN 共 ${excluded} 个，${shortage} 项失效指标不足或待核。`;
   const note="按每个中心独立计算，失去同机全部有效 CN。跑批窗口取申报不可用数与该机损失数的较大值，缺口按超时秒数列示。灾备中心、POC 和仅正常峰值策略的故障结果供参考。线性初算不代表实际接管。";
-  const obsNote=`${count} 台业务 CN 主机中，${evidence.observed.size} 台有对应单机失效的幸存主机观测声明。有匹配记录仅表示该情景有观测明细。未列出的 IOPS 和链路指标未评估。TX、RX 分方向核对，共享链路和实际切换需另验。`;
+  const obsNote=`业务 CN 主机共 ${count} 台，其中 ${evidence.observed.size} 台有匹配记录，${count-evidence.observed.size} 台未评估。仅统计同一失效情景下全部幸存主机七项声明均匹配的记录。缺项见「CN观测核对」，网卡和整盘明细见「CN设备核对」。实际接管与共享链路仍需验证。`;
   const tables=[
     {name:"CN逐机失效",title:note+" 观测记录按失效主机匹配，详见「CN失效观测」。",
       headers:["中心","失效主机","涉及租户数","租户","负载","原有效 CN","同机损失","按情景剩余","单位","失效后初算","目标或时限","缺口","状态","租户 ID","失效观测"],
@@ -8038,7 +8137,13 @@ function getCnHostLossReview(data) {
       widths:[14,22,12,12,23,23,28,24,26,19],dataRows:budgets},
     {name:"CN失效观测",title:"同次区间声明值 / 阈值，内存为可用量下限，其余为上限。"+obsNote,
       headers:["情景","失效主机","幸存主机","CPU %","可用内存 GiB","IOPS","吞吐 MiB/s","IO P99 ms","TX Gbps","RX Gbps"],
-      widths:[26,19,19,18,20,19,19,19,19,19],dataRows:evidence.rows}
+      widths:[26,19,19,18,20,19,19,19,19,19],dataRows:evidence.rows},
+    {name:"CN观测核对",title:"每个情景独立核对全部幸存主机。缺项按主机列出，不合并不同情景的记录。整组未通过时匹配数记为 0，原始观测值不计入。设备另见「CN设备核对」。",
+      headers:["情景","失效主机","应核幸存主机数","匹配主机数","核对结果","待核幸存主机","核对说明"],
+      widths:[26,20,20,16,20,22,62],dataRows:evidence.checks},
+    {name:"CN设备核对",title:"同一情景、主机和区间内，设备均值之和应不高于主机峰值。缺项不按零计算。没有单机失效情景时无明细，原始记录与实际接管仍待验证。",
+      headers:["情景","失效主机","幸存主机","设备类型","设备数","起始秒","结束秒","指标","设备均值之和","主机区间峰值","核对结果","核对说明"],
+      widths:[26,20,20,14,12,14,14,18,22,22,17,60],dataRows:getCnDeviceRows(failover,inventory,evidence)}
   ];
   return {summary,note,obsNote,tables,warnings,canDeploy:false};
 }
@@ -8085,7 +8190,7 @@ function renderCnHostLossReview(data,review=getCnHostLossReview(data)) {
        t.headers.map(v=>'<th scope="col">'+escapeAttr(v)+'</th>').join('')+'</tr></thead><tbody>'+cnLossPageRows(t,0)+'</tbody></table></div>':'')+'</details>';
   };
   return '<div class="cn-host-loss"><h4>CN 单机失效影响</h4><p>'+escapeAttr(review.summary)+'</p>'+
-    review.tables.map(table).join('')+'</div>';
+    (review.obsNote?'<p>'+escapeAttr(review.obsNote)+'</p>':'')+review.tables.map(table).join('')+'</div>';
 }
 
 function renderCnPlacementSummary(data) {
@@ -8427,18 +8532,45 @@ const excelStyles = Object.freeze({
   reserve: 20
 });
 
-function formatExcelRole(role, tenants = latestDesignData?.tenantPlans || []) {
-  return displayRole(role, tenants)
-    .replace(/-Master$/, "-M")
-    .replace(/-Slave(\d*)$/, (_, no) => `-S${no || "1"}`);
+function deploymentGuide(data) {
+  const shared = data.tenantPlans.filter(t => t.gtmLabel === "GTM-SYS 共享");
+  const names = shared.map(t => displayTenantKey(getTenantKey(t), data.tenantPlans)).join("、");
+  const binding = shared.length ? ` 共享 GTM 服务于${names.length > 58 ? shared.length + " 个租户，详见租户资源" : names}。` : "";
+  return "每台服务器下列出租户、组件实例和职责。DN 的 G 为分片组，M 为主副本，S 为备副本。IP 待规划。" + binding;
 }
 
-function getExcelServerLayer(server) {
+function deploymentInstance(role, tenants) {
+  const dn = parseDnPlacementRole(role);
+  const key = dn?.tenant || parseCnTenant(role) || /^(.*)-GTM\d+$/.exec(role)?.[1];
+  const shared = /^GTM-SYS\d+$/.test(role);
+  const scope = key ? displayTenantKey(key, tenants) : shared ? "共享域" : "集群管理域";
+  const title = displayRole(role, tenants);
+  const type = dn ? "dn" : isCnRole(role) ? "cn" : isGtmRole(role) ? "gtm" : "management";
+  const duty = dn ? (dn.role === "M" ? "主副本" : "备副本")
+    : type === "cn" ? "计算接入" : type === "gtm" ? "全局事务" : role === "管理节点" ? "管理节点" : "角色待核";
+  const name = role === "管理节点" ? "集群管理域-MGR" : shared ? `共享域-${title}`
+    : title.replace(/-Master$/, "-M").replace(/-Slave(\d*)$/, (_, no) => `-S${no || "1"}`);
+  return { type, key, scope, title, name, duty, label: `${name} · ${duty}`, primary: dn?.role === "M" };
+}
+
+function formatExcelRole(role, tenants = latestDesignData?.tenantPlans || []) {
+  const item = deploymentInstance(role, tenants);
+  // Keep unbound legacy role strings usable outside a plan.
+  return arguments.length === 1 && item.key && !tenants.some(t => getTenantKey(t) === item.key)
+    ? item.name : item.label;
+}
+
+function deploymentVacancy(server, data) {
+  return server.componentKeys?.includes("cn") && !(data.reverse ? data.cnPlacementAudit : data.serverSizing.cnPlacementAudit)?.complete
+    ? "CN 未落位，请检查机型、水位与隔离约束" : "空闲规划主机（非已确认备机）";
+}
+
+function getDeploymentLayer(server) {
   const hasManagement = server.roles.includes("管理节点");
   const hasCn = server.roles.some(isCnRole);
   const hasDn = server.roles.some(isDnRole);
   const hasGtm = server.roles.some(isGtmRole);
-  if (hasManagement) return "management";
+  if (hasManagement) return hasCn || hasDn || hasGtm ? "mixed" : "management";
   if (hasDn && (hasCn || hasGtm)) return "mixed";
   if (hasDn) return "data";
   if (hasCn || hasGtm) return "compute";
@@ -8464,11 +8596,40 @@ function chunkExcelItems(items, size) {
   return chunks;
 }
 
+function buildDeploymentMatrix(placement) {
+  const layerDefinitions = [
+    { key: "management", label: "管理层", style: excelStyles.managementLayer },
+    { key: "compute", label: "计算层", style: excelStyles.computeLayer },
+    { key: "data", label: "数据层", style: excelStyles.dataLayer },
+    { key: "mixed", label: "融合层", style: excelStyles.mixedLayer },
+    { key: "reserve", label: "预留层", style: excelStyles.reserve }
+  ];
+
+  const siteLayerEntries = placement.sites.map(({ hosts: siteServers }) => {
+    const entries = {};
+    layerDefinitions.forEach((layer) => {
+      entries[layer.key] = [];
+      const layerServers = siteServers.filter((server) => getDeploymentLayer(server) === layer.key);
+      groupServersByRack(layerServers).forEach(([rackName, rackServers]) => {
+        const chunks = chunkExcelItems(rackServers, 3);
+        chunks.forEach((serverChunk, chunkIndex) => entries[layer.key].push({
+          rackLabel: chunks.length > 1 ? `${rackName}（${chunkIndex + 1}/${chunks.length}）` : rackName,
+          servers: serverChunk
+        }));
+      });
+    });
+    return entries;
+  });
+
+  return { layerDefinitions, siteLayerEntries };
+}
+
 function buildNetworkPlanningSheet(data, servers, azNames, placement = getDeliverySitePlacement(data, servers)) {
   const rows = [];
   const styles = [];
   const merges = [];
   const rowHeights = {};
+  const visualUnits = value => Array.from(String(value)).reduce((n, c) => n + (c.codePointAt(0) > 255 ? 2 : 1), 0);
   const siteWidth = 6;
   const width = 1 + azNames.length * siteWidth;
   const siteStartColumn = (azIndex) => 1 + azIndex * siteWidth;
@@ -8499,15 +8660,9 @@ function buildNetworkPlanningSheet(data, servers, azNames, placement = getDelive
   row = addRow(["规划口径", `${environmentLabels[data.environment]} · ${modeLabels[data.mode]} · ${data.reverse ? "资源约束反推" : getPlanShapeLabel(data)} · ${data.businessTenants} 个租户 · ${servers.length} 台服务器`], excelStyles.info, 28);
   merges.push(`B${row}:${excelColumnName(width - 1)}${row}`);
 
-  const layerDefinitions = [
-    { key: "management", label: "管理层", style: excelStyles.managementLayer },
-    { key: "compute", label: "计算层", style: excelStyles.computeLayer },
-    { key: "data", label: "数据层", style: excelStyles.dataLayer },
-    { key: "mixed", label: "融合层", style: excelStyles.mixedLayer },
-    { key: "reserve", label: "预留层", style: excelStyles.reserve }
-  ];
-
-  addRow([""], excelStyles.default, 8);
+  const { layerDefinitions, siteLayerEntries } = buildDeploymentMatrix(placement);
+  row = addRow(["读图", deploymentGuide(data)], excelStyles.note, 36);
+  mergeColumns(row, 1, width - 1);
   row = addRow(["中心 / AZ"]);
   setCell(row, 0, "中心 / AZ", excelStyles.header);
   azNames.forEach((az, azIndex) => {
@@ -8536,27 +8691,10 @@ function buildNetworkPlanningSheet(data, servers, azNames, placement = getDelive
   styleRow(row, excelStyles.header);
   azNames.forEach((_, azIndex) => {
     const start = siteStartColumn(azIndex);
-    ["服务器 / IP", "组件实例", "服务器 / IP", "组件实例", "服务器 / IP", "组件实例"]
+    Array(3).fill(["服务器 / IP", "租户 · 组件实例 · 职责"]).flat()
       .forEach((label, offset) => setCell(row, start + offset, label, excelStyles.header));
   });
   rowHeights[row] = 28;
-
-  const siteLayerEntries = azNames.map((_, azIndex) => {
-    const siteServers = placement.sites[azIndex].hosts;
-    const entries = {};
-    layerDefinitions.forEach((layer) => {
-      entries[layer.key] = [];
-      const layerServers = siteServers.filter((server) => getExcelServerLayer(server) === layer.key);
-      groupServersByRack(layerServers).forEach(([rackName, rackServers]) => {
-        const chunks = chunkExcelItems(rackServers, 3);
-        chunks.forEach((serverChunk, chunkIndex) => entries[layer.key].push({
-          rackLabel: chunks.length > 1 ? `${rackName}（${chunkIndex + 1}/${chunks.length}）` : rackName,
-          servers: serverChunk
-        }));
-      });
-    });
-    return entries;
-  });
 
   layerDefinitions.forEach((layer) => {
     const maxEntries = Math.max(0, ...siteLayerEntries.map((entries) => entries[layer.key].length));
@@ -8588,10 +8726,19 @@ function buildNetworkPlanningSheet(data, servers, azNames, placement = getDelive
               setCell(dataRow,serverColumn,label,server?excelStyles.sharedServer:excelStyles.note);
             }
             const role=server?.roles[roleIndex];
-            const fullLabel=role?formatExcelRole(role,data.tenantPlans):"";
-            const visualUnits=value=>Array.from(String(value)).reduce((n,c)=>n+(c.codePointAt(0)>255?2:1),0);
-            const value=role?(visualUnits(fullLabel)>600?`${role}（长别名见组件实例）`:fullLabel):roleIndex===0&&server&&!server.roles.length?"空闲规划主机（非已确认备机）":"";
-            const style=role?(parseDnPlacementRole(role)?.role==="M"?excelStyles.pass:isDnRole(role)?excelStyles.dnComponent:isCnRole(role)?excelStyles.cnComponent:isGtmRole(role)?excelStyles.gtmComponent:excelStyles.managementComponent):excelStyles.body;
+            let value = "", style = excelStyles.body;
+            if (role) {
+              const item = deploymentInstance(role, data.tenantPlans);
+              value = item.label;
+              if (visualUnits(value) > 600) {
+                const index = data.tenantPlans.findIndex(t => getTenantKey(t) === item.key);
+                const ref = index < 0 ? "" : `，租户资源第${index + 3}行`;
+                value = `${role} · ${item.duty}（长别名见组件实例${ref}）`;
+              }
+              style = item.primary ? excelStyles.pass : excelStyles[item.type + "Component"];
+            } else if (!roleIndex && server && !server.roles.length) {
+              value = deploymentVacancy(server, data);
+            }
             setCell(dataRow,roleColumn,value,style);
             if(value)rowHeights[dataRow]=Math.min(409,Math.max(rowHeights[dataRow],Math.ceil(visualUnits(value)/24)*15+12));
           }
@@ -8609,7 +8756,7 @@ function buildNetworkPlanningSheet(data, servers, azNames, placement = getDelive
     if (layerEnd > layerStart) merges.push(`A${layerStart}:A${layerEnd}`);
   });
 
-  row = addRow(["部署说明", "各中心横向并排，同一层级、机柜批次和服务器槽位纵向对齐；组件逐行列出，DN主副本-M用绿色；无规划主机只是版式空位，不计库存。IP未读取现网，请在部署地址台账补填并另行核验；超长别名完整值见组件实例。"], excelStyles.note, 32);
+  row = addRow(["部署说明", "各中心横向并排，同一层级、机柜批次和服务器槽位纵向对齐；组件逐行列出，DN主副本-M用绿色；无规划主机只是版式空位，不计库存。IP 未读取现网，请在完整审计版的部署地址台账补填并另行核验。超长别名可按行号查租户资源。"], excelStyles.note, 32);
   merges.push(`B${row}:${excelColumnName(width - 1)}${row}`);
 
   return {
@@ -8617,7 +8764,7 @@ function buildNetworkPlanningSheet(data, servers, azNames, placement = getDelive
     rows,
     styles,
     merges,
-    widths: [12, ...azNames.flatMap(() => [18, 28, 18, 28, 18, 28])],
+    widths: [12, ...azNames.flatMap(() => [20, 34, 20, 34, 20, 34])],
     rowHeights,
     freezeRows: 6,
     freezeColumns: 1,
@@ -8634,7 +8781,7 @@ function buildExcelTableSheet({ name, title, headers, dataRows, widths, rowStyle
     return rowStyle ? rowStyle(values, rowIndex - 2, defaultStyles) : defaultStyles;
   });
   const rowHeights = {1:30,2:28};
-  if (["CN逐机失效","主机资源复核","CN失效观测"].includes(name)) {
+  if (["CN逐机失效","主机资源复核","CN失效观测","CN观测核对","CN设备核对","多资源同窗核对","受控对照证据","共享资源去重","资源关联明细"].includes(name)) {
     rowHeights[1]=54;
     dataRows.forEach((row,i)=>{
       const lines=row.map((value,col)=>{
@@ -8717,7 +8864,7 @@ function buildExcelSheets(data) {
     ["数据库形态", getPlanShapeLabel(data), "租户资源包含 CN、DN，分布式租户绑定 GTM"],
     ["租户数量", data.businessTenants, "租户资源按当前参数逐项生成"],
     ["CN 总实例", data.totalCn, "各中心规划目标合计；实际落位及差异见组网规划"],
-    ["DN Group 总数", data.shardCount, data.reverse ? "按各租户输入的固定Group数汇总；集中式固定1 Group" : "按各租户实际采用Group数汇总；自动由容量/TPS及取偶策略推荐，手动数量保持"],
+    ["DN Group 总数", data.shardCount, data.reverse ? "按各租户输入的固定Group数汇总；集中式固定1 Group" : data.dualSizing ? "按各租户采用的 Group 数汇总。自动建议核对单份容量、DN 本地 TPS 和 QPS，再应用取偶策略。手动数量保留，缺口另列。未评估的性能不计为达标。" : "按各租户实际采用Group数汇总；自动由容量/TPS及取偶策略推荐，手动数量保持"],
     ["DN 副本实例", data.dnInstances, formatDnInstanceSummary(data)],
     ["GTM 实例", data.gtmNodes, `${data.gtmBinding.groupCount} Group × ${data.gtmReplicasPerGroup} 副本`],
     ["管理节点", data.managementNodes, `${data.configuredManagementNodes===0?"跟随部署模式":"手工配置"}。当前环境建议 ${data.recommendedManagementNodes}。`],
@@ -8899,9 +9046,9 @@ function buildExcelSheets(data) {
   servers.forEach((server) => server.roles.forEach((role) => instanceRows.push([
     server.id,
     server.az,
-    server.rack,
+    server.rack || "机柜待核",
     deliveryPoolLabel(server, data),
-    displayTenantKey(parseCnTenant(role) || parseDnPlacementRole(role)?.tenant || (/^(.*)-GTM\d+$/.exec(role)?.[1]) || "集群管理域", data.tenantPlans),
+    deploymentInstance(role, data.tenantPlans).scope,
     isCnRole(role) ? "CN" : isDnRole(role) ? "DN" : isGtmRole(role) ? "GTM" : "管理节点",
     formatExcelRole(role, data.tenantPlans),
     role,
@@ -9020,13 +9167,14 @@ function buildExcelSheets(data) {
     })] : []),buildExcelTableSheet({name:"物理网卡区间观测",title:"同次64位计数算区间平均（非瞬时峰值/共享链路/生产认证）",headers:["情景","宿主机/网卡","物理口","区间数","TX最大区间平均Gbps","RX最大区间平均Gbps","声明状态","公式/问题/依据"],dataRows:networkObservationRows(data),widths:[40,50,55,18,30,30,65,110]}),buildExcelTableSheet({name:"DN副本采集核对",title:"全部幸存非服务DN区间与组max核对（原始采集/状态未认证）",headers:["情景","DN组","参考服务DN","幸存副本/主机","区间数","最大延迟秒","声明状态","问题/依据"],dataRows:replicaObservationRows(data),widths:[40,45,45,60,20,24,65,110]}),buildExcelTableSheet({name:"联合资源观测",title:"同次分区间资源极值声明（设备/链路完整性与原始数据未认证）",headers:["情景","主机/服务DN","指标","阈值方向","阈值","观测极值","单位/状态","依据/修正建议"],dataRows:resourceObservationRows(data),widths:[40,50,45,20,20,20,65,110]}),buildExcelTableSheet({name:"故障覆盖矩阵",title:"显式物理主机/整DC场景声明（不等于资源/一致性或生产认证）",headers:["故障类型","物理资产/机房","完整失效主机集合","已列用例","声明状态","容量条件","恢复观测","边界/待办"],dataRows:failureCoverageRows(data),widths:[20,40,80,45,55,25,25,110]}),buildExcelTableSheet({name:"跑批全窗口观测",title:"去重任务全窗口截止账本（非平均速率或短测外推）",headers:["情景/业务池","原始接收任务数","总窗口秒","截止成功","截止剩余","观测状态","问题/边界"],dataRows:batchObservationRows(data),widths:[55,26,24,24,24,55,110]})] : []),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.controlledComparisonReport) ? [buildExcelTableSheet({
       name: "受控对照证据", title: "A/B/A 单因素对照与重复改善声明",
-      headers: ["情景", "轮次", "因素", "A / B / A 运行", "成功请求 P99 ms", "目标资源读数", "总积压变化范围 B", "P99 改善 %", "目标压力下降 %", "状态或待办"],
-      dataRows: controlledComparisonRows(data), widths: [25, 25, 30, 54, 24, 30, 56, 23, 24, 80]
+      headers: ["情景", "轮次", "因素", "A / B / A 运行", "成功请求 P99 ms", "目标资源读数", "总积压变化范围 B", "P99 改善 %", "目标压力下降 %", "状态或待办", "对照对象与原区间"],
+      dataRows: controlledComparisonRows(data), widths: [25, 25, 30, 54, 24, 30, 56, 23, 24, 80, 68]
     })] : []),
+    ...cnPhysicalSheets(data),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.bottleneckReport) ? [buildExcelTableSheet({
-      name: "多资源同窗核对", title: "资源信号与复制积压的同窗线索，因果待验证",
-      headers: ["情景", "DN 组", "服务源端", "幸存副本", "线缆方向 / 整盘", "区间 ms", "TX 占比 / 阈值 %", "整盘均值 / 阈值", "锁等待 P99 / 阈值 ms", "接收变化 B", "应用变化 B", "总积压变化 B", "状态或待办"],
-      dataRows: bottleneckObservationRows(data), widths: [24, 25, 39, 39, 55, 25, 23, 29, 26, 23, 23, 24, 78]
+      name: "多资源同窗核对", title: "资源信号与复制积压的同窗线索。端口与队列丢弃不相加，缺测留空或标记待补。因果待验证。",
+      headers: ["情景", "DN 组", "服务源端", "幸存副本", "线缆方向 / 整盘", "区间 ms", "TX 占比 / 阈值 %", "整盘均值 / 阈值", "锁等待 P99 / 阈值 ms", "接收变化 B", "应用变化 B", "总积压变化 B", "状态或待办", "路径使用 ID", "发送端丢弃（包）", "出口队列丢弃与采样占用", "本区间受控对照"],
+      dataRows: bottleneckObservationRows(data), widths: [24, 25, 39, 39, 55, 25, 23, 29, 26, 23, 23, 24, 58, 24, 25, 65, 52]
     })] : []),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.replicationBacklogReport) ? [buildExcelTableSheet({
       name: "DN复制积压核对", title: "同次连续日志字节位置与接收、应用进度",
@@ -9035,8 +9183,8 @@ function buildExcelSheets(data) {
     })] : []),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.shortPeakReport) ? [buildExcelTableSheet({
       name: "短区间与设备高水位", title: "所列短区间 TX 平均与清理窗口队列水位",
-      headers: ["情景", "线缆 / 发送端", "原区间 ms", "短区间数", "最大短区间均值 Gbps", "最大均值下界 Gbps", "出口队列", "边界样本峰值 B", "硬件高水位 B", "状态或待办"],
-      dataRows: shortPeakObservationRows(data), widths: [26, 42, 26, 16, 30, 30, 22, 25, 25, 82]
+      headers: ["情景", "线缆 / 发送端", "原区间 ms", "短区间数", "最大短区间均值 Gbps", "最大均值下界 Gbps", "出口队列", "边界样本峰值 B", "硬件高水位 B", "状态或待办", "原区间发送端 TX 丢弃（包）", "原区间出口队列丢弃（包）"],
+      dataRows: shortPeakObservationRows(data), widths: [26, 42, 26, 16, 30, 30, 22, 25, 25, 82, 32, 32]
     })] : []),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.sharedQueueReport) ? [buildExcelTableSheet({
       name: "端口与出口队列", title: "物理端口包速率、分层丢弃和队列采样占用",
@@ -9045,8 +9193,8 @@ function buildExcelSheets(data) {
     })] : []),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.sharedLinkReport) ? [buildExcelTableSheet({
       name: "共享链路区间计数", title: "交换线缆双端声明及分方向 TX 计数占比",
-      headers: ["情景", "物理线缆", "传输方向", "路径声明", "线速 Mbps", "区间最大 TX Gbps", "对端区间最大 RX Gbps", "TX 计数占比 %", "方向上限 %", "状态或待办"],
-      dataRows: sharedLinkObservationRows(data), widths: [26, 29, 39, 26, 20, 28, 32, 26, 22, 78]
+      headers: ["情景", "物理线缆", "传输方向", "路径声明", "线速 Mbps", "区间最大 TX Gbps", "对端区间最大 RX Gbps", "TX 计数占比 %", "方向上限 %", "状态或待办", "路径 ID（完整清单见 JSON）"],
+      dataRows: sharedLinkObservationRows(data), widths: [26, 29, 39, 26, 20, 28, 32, 26, 22, 78, 60]
     })] : []),
     ...(getFailoverReview(data).cases.some(scenario => scenario.resourceReport?.fieldCollectionReport) ? [buildExcelTableSheet({
       name: "现场采集核对", title: "同次观测范围与 GTM 进程采集声明",
@@ -9383,11 +9531,21 @@ async function downloadTopologyImage(targetId, buttonId, filePrefix) {
   }
 }
 
+function topologyRasterSize(width, height) {
+  // Clamp both dimensions and total pixel allocation, even for very tall plans.
+  if (![width, height].every(n => Number.isFinite(n) && n > 0)) throw Error("组网图尺寸无效");
+  const scale = Math.min(2, 16384 / width, 16384 / height, Math.sqrt(48000000 / (width * height)));
+  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+}
+
 async function renderElementToPng(target) {
   await document.fonts?.ready;
   const padding = 12;
   const siteCount = Math.max(1, latestDesignData?.azCount || 1);
-  const preferredWidth = Math.max(target.scrollWidth, Math.min(3000, 120 + siteCount * 460));
+  // Fit three host cards per rack on larger plans, independent of the screen width.
+  const largestSite = Math.max(0, ...Array.from(target.querySelectorAll(".ppt-site-column, .physical-site"),
+    site => site.querySelectorAll(".deployment-host").length));
+  const preferredWidth = Math.max(1040, 40 + siteCount * (largestSite > 9 ? 960 : 660));
   const staging = document.createElement("div");
   staging.style.cssText = "position:fixed;left:-100000px;top:0;z-index:-1;pointer-events:none;background:#08110f;";
   const layoutClone = target.cloneNode(true);
@@ -9469,14 +9627,7 @@ async function renderElementToPng(target) {
   }
   const width = contentWidth + padding * 2;
   const height = contentHeight + padding * 2;
-  const maxDimension = 16384;
-  const maxPixels = 100000000;
-  const scale = Math.max(0.5, Math.min(
-    2,
-    maxDimension / width,
-    maxDimension / height,
-    Math.sqrt(maxPixels / Math.max(1, width * height))
-  ));
+  const raster = topologyRasterSize(width, height);
 
   clone.style.width = `${contentWidth}px`;
   clone.style.height = `${contentHeight}px`;
@@ -9488,12 +9639,13 @@ async function renderElementToPng(target) {
   clone.style.transition = "none";
 
   const serialized = new XMLSerializer().serializeToString(clone);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="${padding}" y="${padding}" width="${contentWidth}" height="${contentHeight}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${contentWidth}px;height:${contentHeight}px;background:#08110f;color:#eef6ea;overflow:visible">${serialized}</div></foreignObject></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${raster.width}" height="${raster.height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><foreignObject x="${padding}" y="${padding}" width="${contentWidth}" height="${contentHeight}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${contentWidth}px;height:${contentHeight}px;background:#08110f;color:#eef6ea;overflow:visible">${serialized}</div></foreignObject></svg>`;
   const image = await loadExportImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
+  canvas.width = raster.width;
+  canvas.height = raster.height;
   const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw Error("浏览器无法分配组网图画布，请关闭占用内存的页面后重试");
   context.fillStyle = "#08110f";
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = true;
@@ -10183,6 +10335,7 @@ function renderMeasuredCnCandidates(data){const r=getMeasuredCnCandidates(data);
 
 function getFailoverReview(data){
  const report=getProductionReport(data),r=report.cnFailoverReport?JSON.parse(JSON.stringify(report.cnFailoverReport)):{status:report.status==='阻断'?'阻断':'未评估',rows:[],cases:[],issues:[{message:report.status==='阻断'?'上层材料或当前设计已阻断，先修正后再评估故障路由':'请先导入测量点/环境，再补充故障负载转移模板；不默认均分或接管路径'}],canDeploy:false,canRecover:false};
+ if (!report.cnFailoverReport) r.deviceIssues=(report.issues||[]).filter(x=>/^(net-observation-|storage-)/.test(x.code) && x.path?.startsWith('$.cnEnvelope.'));
  const structure=GoldenDBCurrentCandidateAdapter.structural(data),context=getProductionContext(data),zones=getAzNames(data.mode,data.azCount);
  for(const row of r.rows){const pool=context.cnPools.find(x=>x.id===row.poolId),tenant=data.tenantPlans.find(t=>getTenantKey(t)===pool?.tenantId);row.poolLabel=pool?[tenant?.name||pool.tenantId,pool.workloadKey==='batch'?'跑批CN':'联机CN',zones[Number(pool.az)]||'中心待核'].join(' / '):row.poolId;if(structure.structureStatus!=='结构算式满足'){row.matched=false;row.safeRate=null;row.window=null;row.status='保留结构未确认';row.detail=structure.structureStatus+'；'+row.detail;}}
  for(const c of r.cases){for(const x of c.recoveryRows||[])x.poolLabel=r.rows.find(row=>row.poolId===x.poolId)?.poolLabel||x.poolId;for(const x of c.services||[]){const target=context.components.find(n=>n.id===x.instanceId),member=target||context.components.find(n=>n.type===x.type&&n.group===x.group),tenant=data.tenantPlans.find(t=>getTenantKey(t)===member?.tenantId),tid=tenant&&getTenantKey(tenant);x.groupLabel=tid&&x.group.startsWith(tid+'-')?tenant.name+x.group.slice(tid.length):x.group;x.instanceLabel=target?target.hostId+' / '+x.groupLabel:'待选择';x.roleLabel=({primary:'存活原主声明','promoted-primary':'提升主声明','gtm-serving':'GTM服务声明'})[x.role]||'待选择';}}
@@ -10192,7 +10345,7 @@ function getFailoverReview(data){
  return r;
 }
 function failoverReviewRows(data){const r=getFailoverReview(data);return r.rows.length?r.rows.map(x=>[x.caseId+' / '+x.poolLabel,x.routedFraction,x.targetRate??'未评估',x.numWork??'不适用',x.pointId??'未评估',x.safeRate??'未评估',x.unit??'未评估',x.window?x.window.processingSeconds+' / '+x.window.availableSeconds:'未评估',x.status,r.cases.find(c=>c.id===x.caseId)?.dependencyGroups.map(g=>g.type+' '+g.group+' '+g.survivors+'/'+g.total).join('；')||'未评估',x.detail]):[['当前设计','','','','','未评估','','',r.status,'未评估',r.issues.map(x=>x.message).join('；')]];}
-function renderFailoverReview(data){const r=getFailoverReview(data),notes=[...new Map(r.issues.map(x=>[x.code+'|'+x.message,x])).values()];return `<details class="failover-review"><summary>故障负载转移：${r.cases.length}个已列情景；完整接管未评估</summary><p>每份业务只计一次，来源路由必须守恒；在线仅检查稳态速率，跑批新增切流时间从原窗口扣除一次。DN/GTM仅列必要幸存配置，仲裁、联合性能及RPO/RTO仍待验证。</p>${notes.slice(0,5).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${notes.length>5?`<details><summary>全部缺口（${notes.length}类）</summary>${notes.map(x=>`<p>${escapeAttr(x.path+'：'+x.message)}</p>`).join('')}</details>`:''}${renderLifecycle(r,data)}${renderResourceObservations(r)}${r.rows.map(x=>`<details><summary>${escapeAttr(x.caseId+' / '+x.poolLabel+'：'+x.status)}</summary><p>${escapeAttr('接收业务份额 '+x.routedFraction+'；目标成功速率 '+(x.targetRate??'未评估')+'；声明安全能力 '+(x.safeRate??'未评估')+' '+(x.unit??''))}</p><p>${escapeAttr(x.window?'处理 '+x.window.processingSeconds+' 秒 / 可用 '+x.window.availableSeconds+' 秒':'')}</p><p>${escapeAttr(x.detail)}</p></details>`).join('')}${r.cases.map(c=>`<details><summary>${escapeAttr(c.id+'：依赖配置、追赶与服务角色')}</summary><p>${escapeAttr(c.dependencyGroups.map(g=>g.type+' '+g.group+'：'+g.survivors+'/'+g.total).join('；'))}</p><p>${escapeAttr(c.dependencyStatus)}</p>${renderRecoveryDetails(c,data)}${renderJointServices(c)}</details>`).join('')}</details>`;}
+function renderFailoverReview(data,r=getFailoverReview(data)){const notes=[...new Map(r.issues.map(x=>[x.code+'|'+x.message,x])).values()];return `<details class="failover-review"><summary>故障负载转移：${r.cases.length}个已列情景；完整接管未评估</summary><p>每份业务只计一次，来源路由必须守恒；在线仅检查稳态速率，跑批新增切流时间从原窗口扣除一次。DN/GTM仅列必要幸存配置，仲裁、联合性能及RPO/RTO仍待验证。</p>${notes.slice(0,5).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${notes.length>5?`<details><summary>全部缺口（${notes.length}类）</summary>${notes.map(x=>`<p>${escapeAttr(x.path+'：'+x.message)}</p>`).join('')}</details>`:''}${renderLifecycle(r,data)}${renderResourceObservations(r)}${r.rows.map(x=>`<details><summary>${escapeAttr(x.caseId+' / '+x.poolLabel+'：'+x.status)}</summary><p>${escapeAttr('接收业务份额 '+x.routedFraction+'；目标成功速率 '+(x.targetRate??'未评估')+'；声明安全能力 '+(x.safeRate??'未评估')+' '+(x.unit??''))}</p><p>${escapeAttr(x.window?'处理 '+x.window.processingSeconds+' 秒 / 可用 '+x.window.availableSeconds+' 秒':'')}</p><p>${escapeAttr(x.detail)}</p></details>`).join('')}${r.cases.map(c=>`<details><summary>${escapeAttr(c.id+'：依赖配置、追赶与服务角色')}</summary><p>${escapeAttr(c.dependencyGroups.map(g=>g.type+' '+g.group+'：'+g.survivors+'/'+g.total).join('；'))}</p><p>${escapeAttr(c.dependencyStatus)}</p>${renderRecoveryDetails(c,data)}${renderJointServices(c)}</details>`).join('')}</details>`;}
 
 function controlledComparisonRows(data) {
   const rows = [];
@@ -10203,8 +10356,8 @@ function controlledComparisonRows(data) {
     for (const row of report.rows) rows.push([scenario.id, row.roundId, row.factorId, row.runIds.join(' / '),
       row.latencyMs.join(' / '), row.targetValues.join(' / ') + ' ' + row.targetUnit,
       row.growth.map(x => x.minBytes + ' 至 ' + x.maxBytes).join(' / '), displayPercent(row.latencyImprovementPct),
-      displayPercent(row.pressureReliefPct), row.matched ? '本轮改善声明满足' : '本轮待补或未复现']);
-    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+      displayPercent(row.pressureReliefPct), row.matched ? '本轮改善声明满足' : '本轮待补或未复现',comparisonAnchorText(report.anchor)]);
+    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message,'']);
   }
   return rows;
 }
@@ -10212,31 +10365,386 @@ function renderControlledComparison(scenario) {
   const report = scenario.resourceReport?.controlledComparisonReport;
   if (!report) return '';
   return `<details class="controlled-comparison"><summary>${escapeAttr(scenario.id + ' / 受控对照：' + report.status)}</summary>
+    ${report.anchor ? '<p>对照对象与原区间 '+escapeAttr(comparisonAnchorText(report.anchor))+'</p>' : ''}
     <p>${report.matchedRounds} 个 A/B/A 轮次满足申报的负载、恢复和改善条件。原始证据和现场因果需独立核验。轮次明细见 Excel 与 JSON。</p>
     ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
 }
-function bottleneckObservationRows(data) {
+// Only group checked observations. Keep per-replica diagnostic rows and sizing untouched.
+// One registry per case. Never add ratios, different windows, or queue and port counters.
+function cnPhysicalWindows(scenario) {
+  const report = scenario?.resourceReport?.bottleneckReport;
+  if (!report || !Array.isArray(report.rows) || !report.rows.length) return null;
+  const inventory = new Map(), ids = new Map(), assets = new Set(), peers = new Set(), slots = new Set();
+  const goodId = v => typeof v === 'string' && v.trim() === v && v.length > 0;
+  const key = JSON.stringify;
+  const count = n => typeof n === 'string' && /^(0|[1-9][0-9]{0,19})$/.test(n) &&
+    BigInt(n) <= 18446744073709551615n ? n : null;
+  const signal = (row,domain,unit) => {
+    const found = Array.isArray(row.signals) ? row.signals.filter(s=>s?.domain===domain && s.unit===unit) : [];
+    const v = found.length===1 ? found[0].value : null;
+    return Number.isFinite(v) && v>=0 ? v : null;
+  };
+  const invalid = reason => ({rows:[],assets:0,peers:0,slots:0,conflicts:0,pending:0,reason});
+  if (!goodId(scenario.id) || report.issues?.some(i=>i.severity==='error')) return invalid('情景编号无效或上游已撤销，无法核对。');
+  if (report.rows.length>5000) return invalid('超出原始同窗记录上限，未提供部分汇总。');
+  // Missing scopes can hide other tenants sharing the same physical asset.
+  const incomplete=report.declarationsMatched!==true || !!report.issues?.length;
+  const types = ['线缆方向','出口队列','本地整盘'];
+  const units = [['TX %','发送端丢弃 包'],['队列丢弃 包','采样最大占用 B'],['IOPS','MiB/s']];
+  function add(type, parts, row, metrics) {
+    const physical = key([type,...parts]);
+    const slot = key([row.startMs,row.endMs]);
+    const peer = key([row.group,row.replicaInstanceId]);
+    const id = key([physical,slot]);
+    assets.add(physical); slots.add(slot); peers.add(peer);
+    if (!ids.has(id)) ids.set(id,{type,parts,start:row.startMs,end:row.endMs,
+      peers:new Set(),paths:new Set(),links:new Map(),values:[new Set(),new Set()],missing:false});
+    const item=ids.get(id);
+    item.peers.add(peer);
+    item.paths.add(row.pathUseId);
+    const service = goodId(row.serviceInstanceId) ? row.serviceInstanceId : '';
+    const ref = key([row.group,service,row.replicaInstanceId,row.pathUseId]);
+    const path = goodId(row.pathId) ? row.pathId : '';
+    const tenant = service && goodId(row.owner?.tenantId) && !row.owner.reason ? row.owner.tenantId : '';
+    const prev = item.links.get(ref);
+    if (!prev) {
+      item.links.set(ref,{group:row.group,service,replica:row.replicaInstanceId,use:row.pathUseId,
+        path,tenant,reason:tenant?'':row.owner?.reason || '缺少已核实的组件或租户 ID'});
+    } else {
+      if (prev.path!==path) prev.path='';
+      if (prev.tenant!==tenant) {
+        prev.tenant='';
+        prev.reason='同一关联的租户信息不一致';
+      }
+    }
+    for (const [n,v] of metrics) {
+      if (v===null) item.missing=true;
+      else item.values[n].add(v);
+    }
+    return item;
+  }
+  for (const r of report.rows) {
+    if (!r || ![r.group,r.replicaInstanceId,r.pathUseId,r.cableId,r.fromPortId,r.toPortId,r.diskAssetId].every(goodId) ||
+        r.fromPortId===r.toPortId || !Number.isSafeInteger(r.startMs) || !Number.isSafeInteger(r.endMs) ||
+        r.startMs<0 || r.endMs<=r.startMs) return invalid('资源身份或区间不完整，未提供部分汇总。');
+    const wire=[r.cableId,r.fromPortId,r.toPortId];
+    const e=r.egress;
+    const link=add(0,wire,r,[[0,signal(r,'network','%')],[1,count(e?.txDiscards)]]);
+    if (!e?.queues?.length) link.missing=true;
+    const diskUnits=new Set((Array.isArray(r.signals)?r.signals:[]).filter(x=>x?.domain==='storage').map(x=>x.unit));
+    if (!diskUnits.size || [...diskUnits].some(unit=>!units[2].includes(unit))) return invalid('整盘量纲缺失，无法核对。');
+    // Only selected metrics are required. Keep both when the source supplies both.
+    add(2,[r.diskAssetId],r,[...diskUnits].map(unit=>[units[2].indexOf(unit),signal(r,'storage',unit)]));
+    const scope=key([wire,r.startMs,r.endMs]);
+    if (!inventory.has(scope)) inventory.set(scope,new Set());
+    if (e==null) {inventory.get(scope).add('missing');continue;}
+    if (!Array.isArray(e.queues) || e.queues.length>128) return invalid('队列目录无效，未提供部分汇总。');
+    const names=new Set();
+    for (const queue of e.queues) {
+      if (!goodId(queue?.id) || names.has(queue.id)) return invalid('同一发送端队列编号缺失或重复，未提供部分汇总。');
+      names.add(queue.id);
+      add(1,[...wire,queue.id],r,[[0,count(queue.droppedPkts)],[1,count(queue.samplePeakBytes)]]);
+    }
+    inventory.get(scope).add(key([...names].sort()));
+    if (ids.size>50000) return invalid('超过物理资源明细上限，未提供部分汇总。');
+  }
+  let pending=0, conflicts=0;
+  const rows=[], associations=[];
+  for (const item of ids.values()) {
+    const {type,parts,start,end,values}=item;
+    const layouts = type===2 ? null : inventory.get(key([parts.slice(0,3),start,end]));
+    const mismatch = layouts && layouts.size>1;
+    const clash=mismatch || values.some(set=>set.size>1);
+    if (clash) conflicts++;
+    else if (item.missing || incomplete) pending++;
+    const status=mismatch?'队列目录不一致，已撤下关联网络读数':clash?'同一物理资源读数冲突，已撤下本行数值':item.missing?'采集待补':incomplete?'同窗覆盖待核':'已核对';
+    const line = [scenario.id,start,end,types[type],parts[0],parts[1]??'',parts[2]??'',parts[3]??'',
+      item.peers.size,item.paths.size];
+    for (let i=0;i<2;i++) {
+      const [value]=values[i];
+      line.push(units[type][i],clash?'':value??'');
+    }
+    rows.push([...line,status]);
+    const links=Array.from(item.links.values());
+    const tenantCount=!incomplete && links.every(x=>x.tenant) ? new Set(links.map(x=>x.tenant)).size : '';
+    associations.push(links.map(x=>{
+      const reason=[x.reason,x.path?'':'物理路径缺失或冲突'].filter(Boolean).join('，');
+      return [x.group,x.service,x.replica,x.use,x.path,x.tenant,tenantCount,reason?'待核 · '+reason:'已核对'];
+    }));
+  }
+  return {rows,associations,assets:assets.size,peers:peers.size,slots:slots.size,conflicts,pending,reason:''};
+}
+
+function cnDuplicateScenarioIds(cases) {
+  const seen=new Set();
+  const duplicates=new Set();
+  for (const s of cases) {
+    if (seen.has(s.id)) duplicates.add(s.id);
+    seen.add(s.id);
+  }
+  return duplicates;
+}
+
+function cnPhysicalTable(cases) {
+  const dataRows=[], associationRows=[], duplicates=cnDuplicateScenarioIds(cases);
+  for (const scenario of cases) {
+    const result=cnPhysicalWindows(scenario);
+    if (!result) continue;
+    if (duplicates.has(scenario.id)) dataRows.push([scenario.id??'',...Array(13).fill(''),'情景编号重复，已撤下数值']);
+    else if (result.reason) dataRows.push([scenario.id??'',...Array(13).fill(''),result.reason]);
+    else for (const [i,row] of result.rows.entries()) {
+      dataRows.push(row);
+      for (const link of result.associations[i]) associationRows.push([...row.slice(0,8),...link]);
+    }
+  }
+  if (!dataRows.length) return null;
+  return {name:'共享资源去重',title:'同一情景和起止时间内，每条线缆方向、每个发送端队列、每块整盘各列一次。不同区间与不同层级不可直接相加。副本数按 DN 组和副本编号去重。整盘只列所选指标，缺测标记待补。',
+    headers:['情景','起始 ms','结束 ms','资源类型','线缆或整盘 ID','发送端','接收端','队列 ID','关联副本数','关联路径使用数','指标一','读数一','指标二','读数二','核对状态'],
+    widths:[22,16,16,18,32,22,22,22,16,21,22,24,25,24,44],dataRows,associationRows};
+}
+function cnPhysicalSheets(data) {
+  const table=cnPhysicalTable(getFailoverReview(data).cases);
+  if (!table) return [];
+  const sheets=[buildExcelTableSheet(table)];
+  if (table.associationRows.length) sheets.push(buildExcelTableSheet({
+    name:'资源关联明细',title:'前八列对应「共享资源去重」的同一资源和时间区间。每行是一条副本与路径的关联。租户数按本资源区间内的租户 ID 去重，归属待核时留空，不能跨行相加。',
+    headers:[...table.headers.slice(0,8),'DN 组','服务 DN ID','副本 ID','路径使用 ID','物理路径 ID','租户 ID','去重租户数','关联状态'],
+    widths:[...table.widths.slice(0,8),28,42,42,28,28,24,18,46],dataRows:table.associationRows
+  }));
+  return sheets;
+}
+
+function cnOwnerPage(links,start=0) {
+  const cnOwnerPageSize=8;
+  const stop=Math.min(start+cnOwnerPageSize,links.length);
+  const html=links.slice(start,stop).map(([group,service,replica,use,path,tenant,,status])=>
+    '<li>'+escapeAttr(['租户 '+(tenant||'待核'),'DN 组 '+group,'服务 DN '+(service||'待核'),
+      '副本 '+replica,'路径使用 '+use,'物理路径 '+(path||'待核'),status].join(' · '))+'</li>').join('');
+  return {html,previous:Math.max(0,start-cnOwnerPageSize),next:stop,range:'第 '+(start+1)+'–'+stop+' 条，共 '+links.length+' 条关联',first:start===0,last:stop===links.length};
+}
+
+function renderCnOwners(links,filtered=false) {
+  const count=links[0][6];
+  const summary='资源关联明细 · '+(count===''?'租户数待核':(filtered?'资源共 ':'')+count+' 个租户')+
+    ' · '+(filtered?'筛选命中 ':'')+links.length+' 条关联';
+  const page=cnOwnerPage(links);
+  const pager=page.last?'':'<div class="cn-owner-pages"><span role="status">'+page.range+'</span>'+
+    '<button type="button" disabled>上一组关联</button><button type="button">下一组关联</button></div>';
+  return '<details class="cn-resource-owners"><summary>'+summary+'</summary>'+pager+'<ul>'+page.html+'</ul></details>';
+}
+
+// Filter associations before paging. A matched resource retains its original shared readings.
+function cnPhysicalSelection(result,tenant=null,peer=null,interval=null) {
+  const items=[];
+  let matches=0;
+  for (const [index,links] of result.associations.entries()) {
+    const row=result.rows[index];
+    if (interval && (row[1]!==interval.start || row[2]!==interval.end)) continue;
+    const selected=tenant===null && !peer ? links : links.filter(link=>
+      (tenant===null || link[5]===tenant) && (!peer || (link[2]===peer.id && link[0]===peer.group)));
+    if (!selected.length) continue;
+    items.push({row,links:selected});
+    matches+=selected.length;
+  }
+  return {items,matches,filtered:tenant!==null || peer!==null || interval!==null};
+}
+
+function cnPhysicalPage(selection,start=0) {
+  const {items,matches,filtered}=selection;
+  const page=items.slice(start,start+12);
+  const html=page.map(({row:r,links})=>{
+    const target=r[3]+' '+r[4]+(r[5]?' '+r[5]+' → '+r[6]:'')+(r[7]?' / '+r[7]:'');
+    const values=[10,12].filter(i=>r[i+1]!=='').map(i=>r[i]+' '+r[i+1]).join('，');
+    const text=[r[1]+'–'+r[2]+' ms',target,(filtered?'资源共 ':'')+r[8]+' 个副本',
+      r[9]+' 条路径引用',values,r[14]].filter(Boolean).join(' · ');
+    return '<p>'+escapeAttr(text)+'</p>'+renderCnOwners(links,filtered);
+  }).join('');
+  const range=page.length?'第 '+(start+1)+'–'+(start+page.length)+' 条，共 '+items.length+' 条资源记录，'+matches+' 条关联':'没有匹配的关联';
+  return {html,range,first:start===0,last:start+page.length>=items.length};
+}
+
+function cnPhysicalFilters(result) {
+  const tenants=new Set();
+  for (const links of result.associations) for (const link of links) tenants.add(link[5]);
+  // Use generated option values so literal IDs can never collide with the two special choices.
+  const pending=tenants.delete('');
+  return [null,...(pending?['']:[]),...Array.from(tenants).sort()];
+}
+
+function cnReplicaChoices(selection) {
+  const peers=new Map();
+  for (const {links} of selection.items) for (const [group,,id] of links) {
+    const key=JSON.stringify([group,id]);
+    if (!peers.has(key)) peers.set(key,{id,group});
+  }
+  return [null,...Array.from(peers.values()).sort((a,b)=>a.id.localeCompare(b.id)||a.group.localeCompare(b.group))];
+}
+
+function cnIntervalChoices(selection) {
+  const windows=new Map();
+  for (const {row} of selection.items) {
+    const [,start,end]=row;
+    windows.set(start+'-'+end,{start,end});
+  }
+  return [null,...Array.from(windows.values()).sort((a,b)=>a.start-b.start||a.end-b.end)];
+}
+
+function cnChoiceOptions(choices,label) {
+  return choices.map((item,i)=>'<option value="'+i+'">'+escapeAttr(label(item))+'</option>').join('');
+}
+function cnReplicaLabel(peer) {return peer ? peer.id+' · DN 组 '+peer.group : '全部副本';}
+function cnIntervalLabel(slot) {return slot ? slot.start+'–'+slot.end+' ms' : '全部时间区间';}
+
+function renderCnPhysicalWindows(scenario,index=0,duplicate=false) {
+  const result=cnPhysicalWindows(scenario);
+  if (!result) return '';
+  if (duplicate) return '<p>情景编号重复，已撤下共享资源和租户关联。</p>';
+  if (result.reason) return '<p>'+escapeAttr(result.reason)+'</p>';
+  const {rows,assets,peers,slots,pending,conflicts}=result;
+  const selection=cnPhysicalSelection(result);
+  const page=cnPhysicalPage(selection);
+  const options=cnChoiceOptions(cnPhysicalFilters(result),id=>
+    id===null?'全部关联':id===''?'租户归属待核':'租户 ID · '+id);
+  const replicas=cnChoiceOptions(cnReplicaChoices(selection),cnReplicaLabel);
+  const intervals=cnChoiceOptions(cnIntervalChoices(selection),cnIntervalLabel);
+  return '<details class="cn-physical-windows" data-cn-scenario="'+index+'"><summary>共享资源去重 · '+assets+' 个资源对象 · '+peers+' 个关联副本</summary>'+
+    '<p>'+slots+' 个时间区间，共 '+rows.length+' 条记录，待补 '+pending+' 条，冲突 '+conflicts+' 条。筛选仅改变关联明细。读数、副本数与路径引用数仍属于整个资源，不能分摊或相加。完整审计 Excel 保留全部关联。</p>'+
+    '<div class="cn-physical-tools"><label>按租户筛选<select>'+options+'</select></label>'+
+    '<label>按副本 ID 定位<select data-cn-replica>'+replicas+'</select></label>'+
+    '<label>时间区间<select data-cn-interval>'+intervals+'</select></label>'+
+    '<span role="status">'+page.range+'</span>'+
+    (rows.length>12?'<button type="button" disabled>上一页</button><button type="button">下一页</button>':'')+
+    '</div><div class="cn-physical-list">'+page.html+'</div></details>';
+}
+
+function bindCnPhysicalFilters(root,cases) {
+  root.querySelectorAll('.cn-physical-windows[data-cn-scenario]').forEach(panel=>{
+    const scenario=cases[Number(panel.dataset.cnScenario)];
+    const tools=panel.querySelector('.cn-physical-tools');
+    const [tenant,replica,interval]=tools.querySelectorAll('select');
+    const [prev,next]=tools.querySelectorAll('button');
+    const list=panel.querySelector('.cn-physical-list');
+    let result,tenants,peers,slots,selection,start=0;
+    // Materialize the matched records only if the user interacts with this scenario.
+    function initialize() {
+      if (selection) return;
+      result=cnPhysicalWindows(scenario);
+      tenants=cnPhysicalFilters(result);
+      selection=cnPhysicalSelection(result);
+      peers=cnReplicaChoices(selection);
+      slots=cnIntervalChoices(selection);
+    }
+    function display(offset) {
+      start=offset;
+      const page=cnPhysicalPage(selection,start);
+      list.innerHTML=page.html;
+      tools.querySelector('[role=status]').textContent=page.range;
+      if (prev) {prev.disabled=page.first;next.disabled=page.last;}
+      bindOwners();
+    }
+    function choose(event) {
+      initialize();
+      const id=tenants[tenant.selectedIndex];
+      if (event.target===tenant) {
+        peers=cnReplicaChoices(cnPhysicalSelection(result,id));
+        replica.innerHTML=cnChoiceOptions(peers,cnReplicaLabel);
+        replica.selectedIndex=0;
+      }
+      const peer=peers[replica.selectedIndex];
+      if (event.target!==interval) {
+        selection=cnPhysicalSelection(result,id,peer);
+        slots=cnIntervalChoices(selection);
+        interval.innerHTML=cnChoiceOptions(slots,cnIntervalLabel);
+        interval.selectedIndex=0;
+      } else {
+        selection=cnPhysicalSelection(result,id,peer,slots[interval.selectedIndex]);
+      }
+      display(0);
+    }
+    function bindOwners() {
+      list.querySelectorAll('.cn-resource-owners').forEach((box,index)=>{
+        const nav=box.querySelector('.cn-owner-pages');
+        if (!nav) return;
+        const [back,forward]=nav.querySelectorAll('button');
+        let page;
+        function turn(forwardStep) {
+          initialize();
+          const links=selection.items[start+index].links;
+          page??=cnOwnerPage(links);
+          page=cnOwnerPage(links,forwardStep?page.next:page.previous);
+          box.querySelector('ul').innerHTML=page.html;
+          nav.querySelector('[role=status]').textContent=page.range;
+          back.disabled=page.first;
+          forward.disabled=page.last;
+        }
+        back.onclick=()=>turn(false);
+        forward.onclick=()=>turn(true);
+      });
+    }
+    tenant.onchange=replica.onchange=interval.onchange=choose;
+    if (prev) {
+      prev.onclick=()=>{initialize();display(start-12);};
+      next.onclick=()=>{initialize();display(start+12);};
+    }
+    bindOwners();
+  });
+}
+
+function comparisonAnchorText(anchor) {
+  if (!anchor) return '';
+  return [anchor.group,anchor.replicaInstanceId,anchor.diskAssetId,anchor.pathUseId,
+    anchor.cableId+' '+anchor.fromPortId+' → '+anchor.toPortId,anchor.startMs+'–'+anchor.endMs+' ms'].join(' / ');
+}
+function bucketComparison(row, report) {
+  const anchor=report?.anchor;
+  if (!anchor || !report.rows.length || !Object.keys(anchor).every(key=>row[key]===anchor[key])) return '';
+  return 'A/B/A '+report.matchedRounds+'/'+report.rows.length+' 轮满足条件，'+report.status;
+}
+function egressText(egress) {
+  if (!egress?.queues.length) return '出口队列待补';
+  return egress.queues.map(q=>q.id+' '+(q.droppedPkts===null ? '待补' :
+    q.droppedPkts+' 包，采样最大占用 '+q.samplePeakBytes+' B')).join('；');
+}
+function bottleneckScenarioRows(scenario) {
+  const report = scenario.resourceReport?.bottleneckReport;
+  if (!report) return [];
   const rows = [];
   const delta = item => item.minBytes + ' 至 ' + item.maxBytes;
   const pressure = signal => signal.value + ' / ' + signal.limit + ' ' + signal.unit + (signal.atOrAbove ? '（达阈值）' : '');
-  for (const scenario of getFailoverReview(data).cases) {
-    const report = scenario.resourceReport?.bottleneckReport;
-    if (!report) continue;
-    for (const row of report.rows) rows.push([scenario.id, row.group, row.serviceInstanceId, row.replicaInstanceId,
-      row.cableId + ' ' + row.fromPortId + ' → ' + row.toPortId + ' / ' + row.diskAssetId, row.startMs + '–' + row.endMs,
-      ...row.signals.map(pressure), delta(row.receiveGrowth), delta(row.applyGrowth), delta(row.totalGrowth),
-      row.coincident ? '压力与明确增长同窗，待对照验证' : '未见明确的同窗线索']);
-    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
-  }
+  const trend = {growing:'总积压增长',draining:'总积压减少',flat:'总积压不变',uncertain:'总积压变化方向不确定'};
+  for (const row of report.rows) rows.push([scenario.id, row.group, row.serviceInstanceId, row.replicaInstanceId,
+    row.cableId + ' ' + row.fromPortId + ' → ' + row.toPortId + ' / ' + row.diskAssetId, row.startMs + '–' + row.endMs,
+    ...row.signals.map(pressure), delta(row.receiveGrowth), delta(row.applyGrowth), delta(row.totalGrowth),
+    row.coincident ? '压力与明确增长同窗，需独立验证' : trend[row.totalGrowth.state],
+    row.pathUseId,row.egress?.txDiscards ?? '',egressText(row.egress),
+    bucketComparison(row,scenario.resourceReport.controlledComparisonReport)]);
+  for (const issue of report.issues) rows.push([scenario.id, ...Array(11).fill(''), issue.path + ' / ' + issue.message, '', '', '', '']);
   return rows;
 }
-function renderBottleneckReview(scenario) {
+function bottleneckObservationRows(data) {
+  return getFailoverReview(data).cases.flatMap(bottleneckScenarioRows);
+}
+function renderCnBottlenecks(cases) {
+  const duplicates=cnDuplicateScenarioIds(cases);
+  return cases.map((scenario,index)=>renderBottleneckReview(scenario,{index,duplicate:duplicates.has(scenario.id)})).join('');
+}
+
+function renderBottleneckReview(scenario,{index=0,duplicate=false}={}) {
   const report = scenario.resourceReport?.bottleneckReport;
   if (!report) return '';
+  const rows=bottleneckScenarioRows(scenario);
+  const describe = row => !row[5] ? row[12] : [
+    row[1]+' 组 '+row[2]+' → '+row[3],row[5]+' ms',row[4], '路径 '+row[13],
+    'TX '+row[6], '整盘 '+row[7], '锁等待 P99 '+row[8], '总积压变化 '+row[11]+' B',row[12],
+    row[14]==='' ? '发送端丢弃待补' : '发送端丢弃 '+row[14]+' 包',row[15],row[16]
+  ].filter(Boolean).join(' · ');
   return `<details class="bottleneck-review"><summary>${escapeAttr(scenario.id + ' / 多资源同窗：' + report.status)}</summary>
-    <p>已对齐 ${report.rows.length} 个所列区间，${report.coincidentBuckets} 个区间出现资源达诊断阈值与总积压明确增长。因果需受控对照，逐桶证据见 Excel 和 JSON。</p>
-    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
+    ${renderCnPhysicalWindows(scenario,index,duplicate)}
+    <p>已对齐 ${report.rows.length} 个所列区间，${report.coincidentBuckets} 个区间出现资源达诊断阈值与总积压明确增长。因果需受控对照，端口与队列丢弃分别列示，不相加。队列占用仅覆盖采样点。</p>
+    ${rows.slice(0,12).map(row=>'<p>'+escapeAttr(describe(row))+'</p>').join('')}
+    ${rows.length>12 ? '<p>其余记录见完整审计 Excel 与 JSON。</p>' : ''}</details>`;
 }
+
 function replicationBacklogRows(data) {
   const rows = [];
   const range = (min, max) => min == null || max == null ? '' : min + '–' + max;
@@ -10263,28 +10771,49 @@ function renderReplicationBacklog(scenario) {
     <p>接收积压和总积压使用源端双读上下界，应用积压使用同一副本快照差值。已有延迟秒数单列，业务一致性及恢复时间需独立验证。</p>
     ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
 }
-function shortPeakObservationRows(data) {
+function shortPeakScenarioRows(scenario) {
+  const report = scenario.resourceReport?.shortPeakReport;
+  if (!report) return [];
   const rows = [];
-  for (const scenario of getFailoverReview(data).cases) {
-    const report = scenario.resourceReport?.shortPeakReport;
-    if (!report) continue;
-    for (const row of report.rows) {
-      const identity = [scenario.id, row.cableId + ' / ' + row.fromPortId, row.windowStartMs + '–' + row.windowEndMs];
-      rows.push([...identity, row.rates?.intervals.length ?? '', row.rates?.maxObservedAverageGbps ?? '',
-        row.rates?.maxAverageLowerBoundGbps ?? '', '', '', '', row.rates ? '短区间平均声明' : '待补采集']);
-      for (const mark of row.watermarks) rows.push([...identity, '', '', '', mark.queueId,
-        mark.boundarySamplePeakBytes, mark.highWaterBytes, mark.aboveBoundarySamples ? '高于边界采样及清理基准' : '清理窗口高水位']);
+  for (const row of report.rows) {
+    const identity = [scenario.id, row.cableId + ' / ' + row.fromPortId, row.windowStartMs + '–' + row.windowEndMs];
+    rows.push([...identity, row.rates?.intervals.length ?? '', row.rates?.maxObservedAverageGbps ?? '',
+      row.rates?.maxAverageLowerBoundGbps ?? '', '', '', '', row.rates ? '短区间平均声明' : '短区间均值待补', '', '']);
+    rows.push([...identity, '', '', '', '', '', '', row.portWindow ? '原区间发送端 TX 丢弃' : '同窗发送端丢弃待补',
+      row.portWindow?.txDiscards ?? '', '']);
+    const marks = new Map(row.watermarks.map(mark => [mark.queueId, mark]));
+    const intervals = new Map((row.queueWindows || []).map(q => [q.queueId,q]));
+    for (const id of new Set([...intervals.keys(), ...marks.keys()])) {
+      const mark = marks.get(id), interval = intervals.get(id);
+      rows.push([...identity, '', '', '', id, interval?.boundarySamplePeakBytes ?? mark?.boundarySamplePeakBytes ?? '',
+        mark?.highWaterBytes ?? '', mark?.aboveBoundarySamples ? '硬件高水位高于边界样本及清理基准' :
+          mark ? '清理窗口硬件高水位' : '硬件高水位未核验', '', interval?.droppedPkts ?? '']);
     }
-    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message]);
+    for (const id of row.missingQueueIds || []) rows.push([...identity, '', '', '', id, '', '', '同窗出口队列采样待补', '', '']);
+    if (!intervals.size && !marks.size && !row.missingQueueIds?.length) rows.push([...identity, '', '', '', '', '', '', '同窗出口队列材料待补', '', '']);
   }
+  for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message, '', '']);
   return rows;
+}
+function shortPeakObservationRows(data) {
+  return getFailoverReview(data).cases.flatMap(shortPeakScenarioRows);
 }
 function renderShortPeakObservations(scenario) {
   const report = scenario.resourceReport?.shortPeakReport;
   if (!report) return '';
+  const rows = shortPeakScenarioRows(scenario);
+  const text = row => [
+    row[1], row[2] ? row[2] + ' ms' : '', row[6] ? '队列 ' + row[6] : '',
+    row[4] === '' ? '' : '短区间最大均值 ' + row[4] + ' Gbps（保守下界 ' + row[5] + '）',
+    row[7] === '' ? '' : '边界样本 ' + row[7] + ' B',
+    row[8] === '' ? '' : '硬件高水位 ' + row[8] + ' B',
+    row[10] === '' ? '' : '发送端 TX 丢弃 ' + row[10] + ' 包',
+    row[11] === '' ? '' : '出口队列丢弃 ' + row[11] + ' 包', row[9]
+  ].filter(Boolean).join(' / ');
   return `<details class="short-peak-observations"><summary>${escapeAttr(scenario.id + ' / 短区间：' + report.status)}</summary>
-    <p>短区间平均与清理窗口设备高水位分别核对。更高水位提示边界采样遗漏占用变化，微突发起止需设备事件证据。</p>
-    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.path + ' / ' + issue.message)}</p>`).join('')}</details>`;
+    <p>仅对照同一线缆、发送端和原区间。端口与队列丢弃范围不同，不相加；同窗不代表因果。短区间均值和设备水位不证明瞬时峰值或端到端丢包；微突发起止需设备事件证据。</p>
+    ${rows.slice(0, 12).map(row => `<p>${escapeAttr(text(row))}</p>`).join('')}
+    ${rows.length > 12 ? '<p>其余记录见完整审计 Excel 和 JSON。</p>' : ''}</details>`;
 }
 function sharedQueueObservationRows(data) {
   const rows = [];
@@ -10311,27 +10840,40 @@ function renderSharedQueueObservations(scenario) {
     <p>端口包速率按实采间隔计算。端口丢弃与出口队列丢弃分开列示，队列峰值仅覆盖采样点。逐项结果见 Excel 和 JSON。</p>
     ${pending}</details>`;
 }
-function sharedLinkObservationRows(data) {
-  const rows = [];
-  for (const scenario of getFailoverReview(data).cases) {
-    const report = scenario.resourceReport?.sharedLinkReport;
-    if (!report) continue;
-    for (const link of report.rows) rows.push([scenario.id, link.cableId, link.fromPortId + ' → ' + link.toPortId,
-      link.sharedDirection ? '所列路径同向共享' : '同线缆反向核对', link.speedMbps, link.maxTxGbps ?? '',
-      link.maxPeerRxGbps ?? '', link.maxCounterRatioPct ?? '', link.txLimitPct, link.status]);
-    for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.message]);
-    if (!report.rows.length && !report.issues.length) rows.push([scenario.id, '', '', '', '', '', '', '', '', report.status]);
-  }
+function sharedLinkScenarioRows(scenario) {
+  const report = scenario.resourceReport?.sharedLinkReport;
+  if (!report) return [];
+  const key = link => JSON.stringify([link.cableId, link.fromPortId, link.toPortId]);
+  const measured = new Map(report.rows.map(row => [key(row), row]));
+  const rows = (report.coverage || []).map(link => {
+    const value = report.countersMatched ? measured.get(key(link)) : null;
+    const paths = link.pathIds || [];
+    const hasOwnIssue = report.issues.some(issue =>
+      issue.path === 'case ' + scenario.id + ' / sharedLinkObservations / ' + link.cableId);
+    return [scenario.id, link.cableId, link.fromPortId + ' → ' + link.toPortId,
+      link.sharedDirection ? '所列路径同向共享' : '同线缆反向核对', value?.speedMbps ?? '',
+      value?.maxTxGbps ?? '', value?.maxPeerRxGbps ?? '', value?.maxCounterRatioPct ?? '',
+      value?.txLimitPct ?? '', value?.status ?? (hasOwnIssue ? '本线缆待补或待核' : report.status),
+      paths.slice(0, 5).join('、') + (paths.length > 5 ? ' 等 ' + paths.length + ' 项' : '')];
+  });
+  for (const issue of report.issues) rows.push([scenario.id, '', '', '', '', '', '', '', '', issue.path + ' / ' + issue.message, '']);
+  if (!rows.length) rows.push([scenario.id, '', '', '', '', '', '', '', '', report.status, '']);
   return rows;
+}
+function sharedLinkObservationRows(data) {
+  return getFailoverReview(data).cases.flatMap(sharedLinkScenarioRows);
 }
 function renderSharedLinkObservations(scenario) {
   const report = scenario.resourceReport?.sharedLinkReport;
   if (!report) return '';
+  const rows = sharedLinkScenarioRows(scenario);
+  const text = row => row[1] ? [row[1], row[2], row[3], row[10] ? '路径 ' + row[10] : '',
+    row[5] === '' ? row[9] : 'TX ' + row[5] + ' Gbps / 对端 RX ' + row[6] + ' Gbps；TX ' + row[7] + '% / 上限 ' + row[8] + '%；' + row[9]]
+    .filter(Boolean).join(' / ') : row[9];
   return `<details class="shared-link-observations"><summary>${escapeAttr(scenario.id + ' / 共享链路：' + report.status)}</summary>
-    <p>双端按同一申报边界对时。TX 计数占比按方向计算，对端 RX 单独显示。现场线速占用、丢包和瞬时峰值需独立验证。</p>
-    ${report.rows.map(link => `<p>${escapeAttr(link.cableId + ' / ' + link.fromPortId + ' → ' + link.toPortId + '：' +
-      (link.maxCounterRatioPct === null ? link.status : link.maxCounterRatioPct + '% / 上限 ' + link.txLimitPct + '%'))}</p>`).join('')}
-    ${report.issues.slice(0, 4).map(issue => `<p>${escapeAttr(issue.message)}</p>`).join('')}</details>`;
+    <p>每条物理线缆仅列两个方向。发送端 TX 与对端 RX 按各自实采区间单列，不相加、不以差额推断丢包。未齐时不填零。</p>
+    ${rows.slice(0, 12).map(row => `<p>${escapeAttr(text(row))}</p>`).join('')}
+    ${rows.length > 12 ? '<p>其余记录见完整审计 Excel 和 JSON。</p>' : ''}</details>`;
 }
 function fieldCollectionRows(data) {
   const rows = [];
@@ -10418,7 +10960,7 @@ function storageObservationRows(data) {
 function networkObservationRows(data){const out=[];for(const c of getFailoverReview(data).cases){const r=c.resourceReport?.networkReport;for(const x of r?.rows||[])out.push([c.id,x.hostId+' / '+x.nic,x.portName+' / '+x.portId,x.intervalCount,x.maxTxIntervalAverageGbps??'未评估',x.maxRxIntervalAverageGbps??'未评估',x.status,x.detail]);if(!r?.rows?.length)out.push([c.id,'','','','','','未评估','应采接口 '+(r?.expectedInterfaces??'未知')+'；'+(r?.detail||'材料未齐')]);for(const x of r?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
 function replicaObservationRows(data){const out=[],context=getProductionContext(data);for(const c of getFailoverReview(data).cases){const r=c.resourceReport?.replicaReport;for(const x of r?.rows||[]){const group=(c.services||[]).find(v=>v.type==='DN'&&v.group===x.group)?.groupLabel||x.group,reference=context.components.find(v=>v.id===x.referenceInstanceId);out.push([c.id,group,(reference?.hostId||'主机待核')+' / '+group+' / 服务DN',x.hostId+' / '+group+' / 副本',x.intervals,x.maxLagSeconds??'未评估',x.status,x.detail]);}if(!r?.rows?.length)out.push([c.id,'','','','','','未评估','待核副本 '+(r?.expectedMembers??'未知')+'；'+(r?.detail||'材料未齐')]);for(const x of r?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
 function resourceObservationRows(data){const r=getFailoverReview(data),out=[];for(const c of r.cases){const rr=c.resourceReport;if(!rr?.rows?.length)out.push([c.id,'待补充','','','','','未评估',(rr?.issues||[]).map(x=>x.message).join('；')]);for(const x of rr?.rows||[])out.push([c.id,x.targetType+' / '+x.targetId,x.label,x.direction==='min'?'下限':'上限',x.limit??'未评估',x.observed??'未评估',x.unit+' / '+x.status,x.detail]);for(const x of rr?.issues||[])out.push([c.id,'异常/待办','','','','','未评估',x.message]);}return out;}
-function renderResourceObservations(r){return `<details class="resource-observations"><summary>联合资源观测：${r.cases.filter(c=>c.resourceReport?.declarationsMatched).length} / ${r.cases.length}个声明条件满足；未认证</summary><p>逐区间峰值与MemAvailable最低值；TX/RX分别核对。阈值须附依据。设备/链路/全副本采集完整性和原始数据仍待认证，不据此修改规格。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：'+(c.resourceReport?.status||'未评估')+'；DN副本明细：'+(c.resourceReport?.replicaReport?.status||'未评估')+'；物理网卡：'+(c.resourceReport?.networkReport?.status||'未评估')+'；块设备：'+(c.resourceReport?.storageReport?.status||'未评估')+(c.resourceReport?.storageReport?.mappingReport ? '，'+c.resourceReport.storageReport.mappingReport.status : ''))}</p>${[...(c.resourceReport?.issues||[]),...(c.resourceReport?.replicaReport?.issues||[]),...(c.resourceReport?.networkReport?.issues||[]),...(c.resourceReport?.storageReport?.issues||[])].slice(0,3).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}`).join('')}<p>异常及全量指标见Excel“联合资源观测”“DN副本采集核对”“物理网卡区间观测”“块设备区间观测”；无阈值或测量时长不足须补充同次演练资料。</p>${r.cases.map(renderNetworkMapping).join('')}${r.cases.map(renderFieldCollection).join('')}${r.cases.map(renderSharedLinkObservations).join('')}${r.cases.map(renderSharedQueueObservations).join('')}${r.cases.map(renderShortPeakObservations).join('')}${r.cases.map(renderReplicationBacklog).join('')}${r.cases.map(renderBottleneckReview).join('')}${r.cases.map(renderControlledComparison).join('')}</details>`;}
+function renderResourceObservations(r){return `<details class="resource-observations"><summary>联合资源观测：${r.cases.filter(c=>c.resourceReport?.declarationsMatched).length} / ${r.cases.length}个声明条件满足；未认证</summary><p>逐区间峰值与MemAvailable最低值；TX/RX分别核对。阈值须附依据。设备/链路/全副本采集完整性和原始数据仍待认证，不据此修改规格。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：'+(c.resourceReport?.status||'未评估')+'；DN副本明细：'+(c.resourceReport?.replicaReport?.status||'未评估')+'；物理网卡：'+(c.resourceReport?.networkReport?.status||'未评估')+'；块设备：'+(c.resourceReport?.storageReport?.status||'未评估')+(c.resourceReport?.storageReport?.mappingReport ? '，'+c.resourceReport.storageReport.mappingReport.status : ''))}</p>${[...(c.resourceReport?.issues||[]),...(c.resourceReport?.replicaReport?.issues||[]),...(c.resourceReport?.networkReport?.issues||[]),...(c.resourceReport?.storageReport?.issues||[])].slice(0,3).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}`).join('')}<p>异常及全量指标见Excel“联合资源观测”“DN副本采集核对”“物理网卡区间观测”“块设备区间观测”；无阈值或测量时长不足须补充同次演练资料。</p>${r.cases.map(renderNetworkMapping).join('')}${r.cases.map(renderFieldCollection).join('')}${r.cases.map(renderSharedLinkObservations).join('')}${r.cases.map(renderSharedQueueObservations).join('')}${r.cases.map(renderShortPeakObservations).join('')}${r.cases.map(renderReplicationBacklog).join('')}${renderCnBottlenecks(r.cases)}${r.cases.map(renderControlledComparison).join('')}</details>`;}
 function failureCoverageRows(data){const f=getFailoverReview(data).failureCoverage,notes=(f?.issues||[]).map(x=>['目录/基线提示','','','','未评估','','',x.message]),rows=(f?.rows||[]).map(x=>[x.scenario==='host-loss'?'单物理主机':'整机房DC',x.targetId,x.hostIds.join('、'),x.caseIds.join('、')||'未列',x.status,x.capacityMatched?'声明条件满足':'未齐',x.recoveryMatched?'观测声明满足':'未齐',x.detail]);return [...notes,...rows].length?[...notes,...rows]:[['未评估','','','','目录/身份未齐','','','材料未齐']];}
 function batchObservationRows(data){const out=[];for(const c of getFailoverReview(data).cases)for(const x of c.batchReport?.rows||[]){const pool=getProductionContext(data).cnPools.find(p=>p.id===x.poolId),tenant=data.tenantPlans.find(t=>getTenantKey(t)===pool?.tenantId);out.push([c.id+' / '+(tenant?.name||'租户待核')+' / 跑批 / '+(getAzNames(data.mode,data.azCount)[Number(pool?.az)]||'中心待核'),x.assignedWork??'未评估',x.totalSeconds??'未评估',x.completedWork??'未评估',x.remainingWork??'未评估',x.status,x.detail]);}return out;}
 function renderLifecycle(r,data){const f=r.failureCoverage;return `<details class="lifecycle-review"><summary>${escapeAttr('故障覆盖：容量声明 '+(f?.capacityCovered??0)+' / '+(f?.expectedHostScenarios!=null&&f?.expectedDcScenarios!=null?f.rows.length:'目录未齐')+'，恢复观测 '+(f?.recoveryObserved??0)+'；未认证')}</summary><p>${escapeAttr(f?.detail||'目录/材料未齐')}</p>${(f?.issues||[]).map(x=>`<p>${escapeAttr(x.message)}</p>`).join('')}${(f?.rows||[]).filter(x=>!x.recoveryMatched).slice(0,5).map(x=>`<p>${escapeAttr((x.scenario==='host-loss'?'物理机 ':'机房 ')+x.targetId+'：'+x.status)}</p>`).join('')}<p>完整场景清单见Excel；资源瓶颈、逐事务及外部副作用一致性仍未认证。</p>${r.cases.map(c=>`<p>${escapeAttr(c.id+'：跑批全窗口 '+(c.batchReport?.status||'未评估'))}</p>`).join('')}</details>`;}

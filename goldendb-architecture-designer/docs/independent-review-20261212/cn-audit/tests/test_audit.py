@@ -5,7 +5,7 @@ from unittest import TestCase
 import json,sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from test_review import fixture, reconcile, report, load_workbook
-from audit_r18 import LOSS,BUDGET,OBS,HEADERS,verify
+from audit_r18 import LOSS,BUDGET,OBS,COVERAGE,DEVICE,HEADERS,verify
 
 
 def pair(shared=True,adjust=True,n=6,observation=True):
@@ -116,3 +116,122 @@ class Audit(TestCase):
             info=dict(list(load_workbook(out)['核对说明'].values)[1:])
             self.assertEqual(info['逐机指标行数'],96)
             self.assertEqual(info['三张表与网页逐行核对'],'一致')
+
+
+def coverage_pair():
+    f,b,_ = pair(observation=False)
+    f[OBS]['A1'] = '详见「CN观测核对」'
+    tab = f.create_sheet(COVERAGE)
+    tab.append(['测试'])
+    tab.append(HEADERS[COVERAGE])
+    hosts = list(f[BUDGET].values)[2:]
+    failed = 'A-07'
+    n = len(hosts)-1
+    for i, (_,host,placed,*_) in enumerate(hosts,3):
+        if host == failed:
+            f[BUDGET].cell(i,10,'有匹配记录')
+            tab.append(['F1',failed,n,n,'有匹配记录','—','七项匹配'])
+        else:
+            f[OBS].append(['F1',failed,host,'60 / 80','32 / 16','500 / 1000','50 / 100','2 / 5','2 / 5','3 / 6'])
+            if placed:
+                tab.append(['—',host,n,0,'缺少情景','—','请补充'])
+    for row in list(f[LOSS].rows)[2:]:
+        if row[1].value == failed:
+            row[14].value = '有匹配记录'
+    tab.append(['F2',failed,n,0,'未评估','A-08','IOPS 缺失'])
+    return f,b
+
+
+class Coverage(TestCase):
+    def test_complete_and_missing_cases(self):
+        f,b=coverage_pair()
+        result=validate(f,b)
+        self.assertEqual(result['observedHosts'],1)
+        self.assertEqual(result['coverageRows'],f[COVERAGE].max_row-2)
+        self.assertFalse(result['canDeploy'])
+
+    def test_missing_survivor(self):
+        f,b=coverage_pair()
+        f[OBS].delete_rows(3)
+        with self.assertRaisesRegex(ValueError,'未完整覆盖'):validate(f,b)
+
+    def test_not_combined_across_runs(self):
+        f,b=coverage_pair()
+        f[OBS]['A3']='F2'
+        with self.assertRaisesRegex(ValueError,'未完整覆盖'):validate(f,b)
+
+    def test_wrong_denominator_or_failed_host(self):
+        for col,value in [(3,1),(4,1),(6,'A-07'),(6,'unknown')]:
+            with self.subTest(col=col):
+                f,b=coverage_pair()
+                f[COVERAGE].cell(f[COVERAGE].max_row,col,value)
+                with self.assertRaises(ValueError):validate(f,b)
+
+    def test_missing_sheet_or_row(self):
+        f,b=coverage_pair()
+        f[COVERAGE].delete_rows(4)
+        with self.assertRaisesRegex(ValueError,'缺少核对'):validate(f,b)
+        del f[COVERAGE]
+        with self.assertRaisesRegex(ValueError,'缺失 CN观测核对'):validate(f,b)
+
+    def test_impossible_limits(self):
+        for key,value in [('D3','60 / 101'),('E3','32 / 0')]:
+            with self.subTest(key=key):
+                f,b=coverage_pair()
+                f[OBS][key]=value
+                with self.assertRaisesRegex(ValueError,'阈值'):validate(f,b)
+
+
+def device_pair():
+    f,b = coverage_pair()
+    f[COVERAGE]['A1'] = '见「CN设备核对」'
+    tab = f.create_sheet(DEVICE)
+    tab.append(['合成数据'])
+    tab.append(HEADERS[DEVICE])
+    for kind,metrics in [('网卡',[('TX Gbps',.5,2),('RX Gbps',.25,3)]),
+                         ('整盘',[('IOPS',80,500),('吞吐 MiB/s',20,50)])]:
+        for trial,lost,host,*_ in list(f[OBS].values)[2:]:
+            for start in [0,300]:
+                for name,avg,peak in metrics:
+                    tab.append([trial,lost,host,kind,2,start,start+300,name,avg,peak,'下界满足','仅核下界'])
+        tab.append(['F2','A-07','—',kind,*['—']*6,'未评估','缺项'])
+    return f,b
+
+
+class Devices(TestCase):
+    def test_device_pair(self):
+        f,b=device_pair()
+        self.assertEqual(validate(f,b)['deviceRows'],f[DEVICE].max_row-2)
+
+    def test_missing_tab(self):
+        f,b=device_pair()
+        del f[DEVICE]
+        with self.assertRaisesRegex(ValueError,'缺失 CN设备核对'):validate(f,b)
+
+    def test_tampered_values(self):
+        for col,val,why in [('A','F2','情景'),('C','A-07','主机'),('E',1,'数量'),('F',2,'区间'),
+                            ('I',2.01,'均值'),('J',4,'峰值'),('H','RX Gbps','重复')]:
+            with self.subTest(col=col):
+                f,b=device_pair()
+                f[DEVICE][col+'3']=val
+                with self.assertRaisesRegex(ValueError,why):validate(f,b)
+
+    def test_withdrawn(self):
+        f,b=device_pair()
+        f[DEVICE].cell(f[DEVICE].max_row,9,0)
+        with self.assertRaisesRegex(ValueError,'待核记录'):validate(f,b)
+
+    def test_missing_survivor(self):
+        f,b=device_pair()
+        f[DEVICE].delete_rows(3,4)
+        with self.assertRaisesRegex(ValueError,'未覆盖'):validate(f,b)
+
+    def test_only_one_interval(self):
+        f,b=device_pair()
+        f[DEVICE].delete_rows(5,2)
+        with self.assertRaisesRegex(ValueError,'区间数量'):validate(f,b)
+
+    def test_missing_direction(self):
+        f,b=device_pair()
+        f[DEVICE].delete_rows(3)
+        with self.assertRaisesRegex(ValueError,'指标缺失'):validate(f,b)

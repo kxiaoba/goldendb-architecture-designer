@@ -40,7 +40,33 @@ function environment(html){
   scrollY:0,scrollTo(){},confirm:()=>false,GoldenDBPlanningWizard:wizard,GoldenDBDesignWorkspace:workspace};
  return {win,events,panel,n:nodes,markup,run:file=>vm.runInNewContext(read(file),win,{filename:file})};
 }
+function checkStandaloneGuard(){
+ const warnings=e=>{
+  const event={preventDefault(){this.warned=true;}};
+  e.events.beforeunload?.(event);
+  return Boolean(event.warned&&event.returnValue);
+ };
+ for(const [type,id,action] of [['input','planningBuild'],['change','deploymentMode'],['click','addReverseTenantBtn'],
+   ['click','','adjust-business-cn'],['click','','remove-business-tenant'],['click','','auto-business-shards']]){
+  const e=environment('index.html');
+  e.n.expertSteps.querySelectorAll=()=>[];
+  e.run('expert-workspace.js');
+  assert(!warnings(e));
+  const click=(id,action)=>{
+   const button=new Element('button',id);button.dataset.action=action;button.closest=()=>button;
+   e.panel.emit('click',button);
+  };
+  click('goReview');click('','download-dn-local-template');
+  assert(!warnings(e),'navigation and downloads must not mark a page as edited');
+  if(type==='click')click(id,action);
+  else e.panel.emit(type,e.n[id]);
+  assert(warnings(e)&&warnings(e),'refresh protection missing after '+(id||action));
+ }
+ console.log('PASS T14 standalone edits, tenant actions and repeated cancelled unloads');
+}
 async function main(){
+ checkStandaloneGuard();
+
  const q=environment('wizard.html'),e=environment('index.html'),{n,panel}=e;
  const input={purpose:'replacement',scene:'bankCore',siteInventory:'metro',failureScope:'site',topology:'local2az',
    projectId:'00053',tenantId:'007',tenantName:'核心',capacityBasis:'planned',dataTb:31,host:'lab64',raid:'raid10',revision:4};
@@ -85,6 +111,7 @@ async function main(){
    getDeliverySitePlacement:()=>({identityComplete:true,unassignedHosts:0,sites:['A','B'].map((name,azIndex)=>({
     name,hosts:[{id:'S'+azIndex,azIndex}],actual:{cn:1,dn:2,gtm:1,management:1}}))})});
  e.run('business-intake-mapping-ui.js');e.run('expert-workspace.js');
+ assert(!e.events.beforeunload,'embedded view delegates the warning to its parent');
  const tick=()=>new Promise(done=>setImmediate(done));
  const back=async()=>{q.n.backToQuick.emit('click');await tick();assert.equal(q.n.proOverview.hidden,false);};
  for(const patch of [{source:{}},{origin:'https://invalid.example'},{data:{...ready.data,token:'wrong'}}])q.events.message({...ready,...patch});

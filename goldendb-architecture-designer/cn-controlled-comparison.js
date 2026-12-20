@@ -60,6 +60,7 @@ function withdraw(report,reason) {
   report.repeatableDeclared=false;
   report.status='未评估（'+reason+'）';
   report.rows=[];
+  report.anchor=null;
   report.matchedRounds=0;
 }
 
@@ -94,7 +95,8 @@ function audit(c,material,parent) {
       ![policy.maxBaselineDriftPct,policy.maxSideEffectPct].every(x=>nonnegative(x)&&x<100)) {
     note('unknown','control-policy','先声明时钟、稳定等待、最小改善及漂移/副作用容差');
   }
-  const row=arr(parent?.bottleneckReport?.rows).find(x=>same(choose(x,SCOPE),input.scope));
+  const anchors=arr(parent?.bottleneckReport?.rows).filter(x=>same(choose(x,SCOPE),input.scope));
+  const row=anchors.length===1 ? anchors[0] : null;
   if (!parent?.bottleneckReport?.declarationsMatched) note('unknown','control-parent','先核对完整的同窗证据');
   else if (!row) note('error','control-anchor','锚点须精确对应当前副本、路径、整盘与时间桶');
   else if (!row.coincident || !row.signals.some(s=>s.domain===factor.domain&&s.atOrAbove)) {
@@ -111,6 +113,7 @@ function audit(c,material,parent) {
   else if (!same(input.binding,binding(c,material))) note('error','control-binding','当前同窗、对照材料或证据已改变');
   if (report.issues.length) return finish();
 
+  report.anchor=choose(row,SCOPE);
   const anchorRun=c.bottleneckReview.run, start=clock.instant(anchorRun.start)+row.startMs;
   const duration=row.endMs-row.startMs, anchorEnd=clock.instant(anchorRun.end);
   const evidence=new Map();

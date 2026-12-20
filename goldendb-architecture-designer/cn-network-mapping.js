@@ -161,6 +161,12 @@ function audit(caseData, context, material, parent) {
   if (resolved.size !== input.interfaces.length && !report.issues.length) error('net-map-kind', '发现未支持的接口类型');
   if (report.issues.length) return finish();
 
+  const cablePorts = new Map();
+  for (const cable of cables.values()) {
+    for (const portId of [cable.aPortId, cable.bPortId]) {
+      cablePorts.set(portId, (cablePorts.get(portId) || 0) + 1);
+    }
+  }
   const usages = new Map(), distinctUses = new Set(), usedPaths = new Map();
   let steps = 0;
   for (const use of input.uses) {
@@ -183,10 +189,10 @@ function audit(caseData, context, material, parent) {
       continue;
     }
 
-    if (!usedPaths.has(path.id)) usedPaths.set(path.id, tracePath(path, ports, cables, transits, switches, live));
+    if (!usedPaths.has(path.id)) usedPaths.set(path.id, tracePath(path, ports, cables, transits, switches, live, cablePorts));
     const links = usedPaths.get(path.id);
     if (!links) {
-      error('net-map-path', '路径 ' + path.id + ' 的端口、链路方向、状态、连续性或交换机归属不匹配');
+      error('net-map-path', '路径 ' + path.id + ' 的端口、链路方向、状态、连续性或交换机归属不匹配，或物理口重复登记为多条线缆');
       continue;
     }
     report.uses.push({id: use.id, interfaceId: iface.id, pathId: path.id, sourcePortId: sourcePort});
@@ -201,7 +207,7 @@ function audit(caseData, context, material, parent) {
   return finish();
 }
 
-function tracePath(path, ports, cables, transits, switches, live) {
+function tracePath(path, ports, cables, transits, switches, live, cablePorts) {
   const links = [];
   let current = path.segments[0]?.fromPortId, previousKind = 'transit';
   const visited = new Set([current]);
@@ -223,7 +229,8 @@ function tracePath(path, ports, cables, transits, switches, live) {
     if (cable) {
       const forward = cable.aPortId === from.id && cable.bPortId === to.id;
       const reverse = cable.bPortId === from.id && cable.aPortId === to.id;
-      if ((!forward && !reverse) || (fromSwitch && fromSwitch === toSwitch)) return null;
+      if ((!forward && !reverse) || (fromSwitch && fromSwitch === toSwitch) ||
+          cablePorts.get(from.id) !== 1 || cablePorts.get(to.id) !== 1) return null;
       if (fromSwitch && toSwitch) links.push({cableId: cable.id, fromPortId: from.id, toPortId: to.id});
     } else if (!transit || !fromSwitch || fromSwitch !== toSwitch || transit.switchId !== fromSwitch ||
         transit.fromPortId !== from.id || transit.toPortId !== to.id || transit.networkId !== networkId) return null;

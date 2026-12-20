@@ -40,10 +40,11 @@ function binding(c, material) {
   }));
 }
 
-function withdraw(report, reason) {
+function withdraw(report, reason, keepCoverage = false) {
   if (!report) return;
   report.declarationsMatched = false;
   report.countersMatched = false;
+  if (!keepCoverage) report.coverage = [];
   report.status = '未评估（' + reason + '）';
   for (const row of report.rows) {
     row.intervals = [];
@@ -57,9 +58,11 @@ function withdraw(report, reason) {
 
 function audit(c, material, parent) {
   const input = c?.sharedLinkObservations;
-  if (input == null) return null;
+  const map = parent?.networkMappingReport;
+  const matchedMapping = parent?.declarationsMatched && map?.declarationsMatched;
+  if (input == null && !(matchedMapping && map.sharedLinks.length)) return null;
   const report = {
-    status: '未评估', issues: [], rows: [], expectedLinks: null,
+    status: '未评估', issues: [], rows: [], coverage: [], expectedLinks: null,
     declarationsMatched: false, countersMatched: false, authenticated: false, instantPeakValidated: false,
     wireUtilizationValidated: false, lossValidated: false, sharedCapacityValidated: false, canDeploy: false
   };
@@ -69,9 +72,33 @@ function audit(c, material, parent) {
   const error = (code, message, id) => note('error', code, message, id);
   const unknown = (code, message, id) => note('unknown', code, message, id);
   const invalid = () => {
-    withdraw(report, '共享链路采集条件未齐');
+    withdraw(report, '共享链路采集条件未齐', true);
     return report;
   };
+
+  if (matchedMapping) {
+    const shared = new Map();
+    const uses = new Map((map.uses || []).map(use => [use.id, use]));
+    for (const link of map.sharedLinks) {
+      const key = JSON.stringify([link.cableId, link.fromPortId, link.toPortId]);
+      if (!shared.has(key)) shared.set(key, {...link, useIds: new Set()});
+      for (const id of link.useIds || []) shared.get(key).useIds.add(id);
+    }
+    const cables = new Set([...shared.values()].map(link => link.cableId));
+    report.expectedLinks = cables.size;
+    for (const cable of (physical(material)?.cables || []).filter(item => cables.has(item.id))) {
+      for (const [fromPortId, toPortId] of [[cable.aPortId, cable.bPortId], [cable.bPortId, cable.aPortId]]) {
+        const link = shared.get(JSON.stringify([cable.id, fromPortId, toPortId]));
+        const useIds = [...(link?.useIds || [])];
+        report.coverage.push({cableId: cable.id, fromPortId, toPortId, sharedDirection: !!link,
+          useIds, pathIds: [...new Set(useIds.map(id => uses.get(id)?.pathId).filter(Boolean))]});
+      }
+    }
+    if (input == null) {
+      for (const id of cables) unknown('shared-obs-missing-link', '缺少本次共享线缆双端采集，不能补零', id);
+      return invalid();
+    }
+  }
 
   if (!fields(input, ['schema', 'binding', 'run', 'maxSkewMs', 'maxIntervalMs', 'evidenceIds', 'links']) ||
       input.schema !== SCHEMA || !fields(input.run, ['id', 'start', 'end']) || !list(input.links) ||
@@ -84,8 +111,7 @@ function audit(c, material, parent) {
     unknown('shared-obs-budget', '共享链路计数超过10000点，不输出部分结果');
     return invalid();
   }
-  const map = parent?.networkMappingReport;
-  if (!parent?.declarationsMatched || !map?.declarationsMatched) {
+  if (!matchedMapping) {
     unknown('shared-obs-parent', '先补齐同次联合资源和有向物理链路映射');
     return invalid();
   }
@@ -121,7 +147,10 @@ function audit(c, material, parent) {
   const submitted = new Set(input.links.map(link => link?.cableId));
   if (submitted.size !== input.links.length || [...submitted].some(id => !shared.has(id))) {
     error('shared-obs-coverage', '按物理线缆 ID 填写，不能重复登记或借用其他物理口、聚合口和逻辑别名');
-  } else if (submitted.size !== shared.size) unknown('shared-obs-coverage', '缺少所列共享线缆的双端采集，不能补零');
+  }
+  for (const id of shared) {
+    if (!submitted.has(id)) unknown('shared-obs-coverage', '缺少所列共享线缆的双端采集，不能补零', id);
+  }
   if (report.issues.length) return invalid();
   if (!same(input.binding, binding(c, material))) {
     error('shared-obs-binding', '目录、计数或证据已变更，核对原始资料后重新绑定');
@@ -145,8 +174,9 @@ function audit(c, material, parent) {
       unknown('shared-obs-line-policy', '核对双端一致的固定全双工协商速率、时钟误差和两个方向的 TX 百分比上限', id);
       continue;
     }
-    const a = counters(link.a.samples, link.a.clockErrorMs, policy, (level, code, message) => note(level, code, message, id));
-    const b = counters(link.b.samples, link.b.clockErrorMs, policy, (level, code, message) => note(level, code, message, id));
+    const endpoint = end => counters(end.samples, end.clockErrorMs, policy,
+      (level, code, message) => note(level, code, end.portId + '：' + message, id));
+    const a = endpoint(link.a), b = endpoint(link.b);
     if (!a || !b) continue;
     if (a.length !== b.length || a.some((point, i) => point.boundary !== b[i].boundary ||
         Math.abs(point.time - b[i].time) + link.a.clockErrorMs + link.b.clockErrorMs > policy.maxSkewMs)) {
