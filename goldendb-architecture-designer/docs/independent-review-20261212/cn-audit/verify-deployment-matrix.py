@@ -9,6 +9,11 @@ expected = {r['id']:r for r in json.loads((base / 'expected.json').read_text())}
 snapshots = []
 for name in ['brief', 'full']:
     book = load_workbook(base / (name + '.xlsx'))
+    overview = book['组网架构图']
+    actual = [[v or '' for v in row] for row in list(overview.values)[1:]]
+    assert actual == json.loads((base/'displayed.json').read_text())
+    assert [r[0] for r in actual[1:] if r[0]] == ['管理层','计算层','存储层']
+    assert all(c.alignment.wrap_text for row in list(overview.rows)[2:] for c in row if c.value)
     sheet = book['组网规划']
     assert sheet.freeze_panes == 'B7'
     ranges = list(sheet.merged_cells.ranges)

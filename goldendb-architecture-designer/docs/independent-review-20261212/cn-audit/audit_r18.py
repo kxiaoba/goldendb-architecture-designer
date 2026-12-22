@@ -1,5 +1,6 @@
 """Cross-check unmodified R18+ online TPS + QPS exports. No pass/fail decision on deployment."""
 from collections import Counter
+from datetime import datetime
 from math import isfinite, isclose
 from pathlib import Path
 import json
@@ -7,7 +8,10 @@ import json
 LOSS, BUDGET, OBS = 'CN逐机失效', '主机资源复核', 'CN失效观测'
 COVERAGE = 'CN观测核对'
 DEVICE = 'CN设备核对'
+WINDOW = 'CN同窗明细'
 HEADERS = {
+    WINDOW: ('情景','失效主机','幸存主机','运行 ID','运行开始 UTC','运行结束 UTC','起始秒','结束秒',
+             'CPU %','可用内存 GiB','IOPS','吞吐 MiB/s','IO P99 ms','TX Gbps','RX Gbps','规划净盘 TB','受影响租户 ID'),
     DEVICE: ('情景','失效主机','幸存主机','设备类型','设备数','起始秒','结束秒','指标','设备均值之和','主机区间峰值','核对结果','核对说明'),
     COVERAGE: ('情景','失效主机','应核幸存主机数','匹配主机数','核对结果','待核幸存主机','核对说明'),
     LOSS: ('中心','失效主机','涉及租户数','租户','负载','原有效 CN','同机损失','按情景剩余','单位','失效后初算','目标或时限','缺口','状态','租户 ID','失效观测'),
@@ -157,6 +161,51 @@ def verify_devices(rows, measurements, coverage):
                 check(close(max(w[metric] for w in windows.values()), value), '设备表与主机观测峰值不符')
 
 
+def verify_windows(sheets, inventory):
+    """Rebuild all seven extrema, sampling grids and device comparisons from the workbook."""
+    observations = {tuple(r[:3]): r[3:] for r in sheets[OBS]}
+    disks = {r[1]: r[6] if r[7] == '净盘' else '口径待核' for r in sheets[BUDGET]}
+    runs, grids, groups = {}, {}, {}
+    for i, row in enumerate(sheets[WINDOW], 3):
+        trial, lost, live, run, begin, finish, start, end, *values, disk, ids = row
+        where = f'{WINDOW} 第 {i} 行'
+        key = trial, lost, live
+        check(key in observations and live in disks, where+' 情景或主机不符')
+        check(disk == disks[live], where+' 规划净盘不符')
+        members = inventory[lost][1]
+        check(isinstance(ids, str) and Counter(ids.split('、')) == Counter(members.keys()), where+' 受影响租户不符')
+        check(isinstance(run, str) and run.strip() and all(isinstance(t, str) and t.endswith('Z') for t in (begin, finish)),
+              where+' 运行编号或 UTC 时间不符')
+        check(runs.setdefault(trial, (run, begin, finish)) == (run, begin, finish), where+' 混入不同运行')
+        check(number(start) and number(end) and start < end and all(map(number, values)), where+' 非法区间或读数')
+        windows = groups.setdefault(key, {})
+        check((start,end) not in windows, where+' 重复区间')
+        windows[start,end] = values
+    check(groups.keys() == observations.keys(), WINDOW+' 幸存主机不完整')
+    for key, windows in groups.items():
+        trial = key[0]
+        _, begin, finish = runs[trial]
+        duration = (datetime.fromisoformat(finish[:-1])-datetime.fromisoformat(begin[:-1])).total_seconds()
+        grid = sorted(windows)
+        check(2 <= len(grid) <= 1000 and grid[0][0] == 0 and grid[-1][1] == duration and
+              all(a[1] == b[0] for a,b in zip(grid, grid[1:])), WINDOW+' 未连续覆盖运行')
+        check(grid == grids.setdefault(trial,grid), WINDOW+' 幸存主机采样区间不同')
+        for j, expected in enumerate(observations[key]):
+            actual = (min if j == 1 else max)(values[j] for values in windows.values())
+            check(close(actual, float(expected.split(' / ')[0])), WINDOW+' 极值与失效观测不符')
+    columns = {'TX Gbps': 5, 'RX Gbps': 6, 'IOPS': 2, '吞吐 MiB/s': 3}
+    covered = {}
+    for row in sheets[DEVICE]:
+        if row[10] != '下界满足':
+            continue
+        key, slot = tuple(row[:3]), tuple(row[5:7])
+        values = groups.get(key, {}).get(slot)
+        check(values is not None and close(values[columns[row[7]]],row[9]), WINDOW+' 设备分段或峰值不符')
+        covered.setdefault((key,row[3]),set()).add(slot)
+    for (key,_), slots in covered.items():
+        check(slots == groups[key].keys(), WINDOW+' 设备区间未完整覆盖')
+
+
 def read_audit_sheets(book):
     sheets = {name: read_sheet(book, name) for name in (LOSS, BUDGET, OBS)}
     # The R18/R19 titles do not reference the new sheet.
@@ -165,6 +214,9 @@ def read_audit_sheets(book):
     if DEVICE in book.sheetnames or any(DEVICE in str(book[n]['A1'].value) for n in (OBS,COVERAGE) if n in sheets):
         check(COVERAGE in sheets, '缺失 '+COVERAGE)
         sheets[DEVICE] = read_sheet(book, DEVICE)
+    if WINDOW in book.sheetnames or WINDOW in str(book[OBS]['A1'].value):
+        check(DEVICE in sheets, '缺失 '+DEVICE)
+        sheets[WINDOW] = read_sheet(book, WINDOW)
     return sheets
 
 
@@ -176,6 +228,8 @@ def verify(book,sites,tenants,inventory,policy=None,snapshot=None):
         verify_coverage(sheets[COVERAGE], sheets[OBS], inventory)
     if DEVICE in sheets:
         verify_devices(sheets[DEVICE], sheets[OBS], sheets[COVERAGE])
+    if WINDOW in sheets:
+        verify_windows(sheets, inventory)
     def flag(h):
         return '有匹配记录' if h in observed else '未评估'
     shared=sum(len(members)>1 for _,members in inventory.values())
@@ -235,6 +289,7 @@ def verify(book,sites,tenants,inventory,policy=None,snapshot=None):
     if snapshot is not None:
         compare_browser(sheets,snapshot,policy)
     return {'lossRows':len(seen),'budgetRows':len(hosts),'observationRows':len(sheets[OBS]),
+            'windowRows':len(sheets[WINDOW]) if WINDOW in sheets else None,
             'deviceRows':len(sheets[DEVICE]) if DEVICE in sheets else None,
             'coverageRows':len(sheets[COVERAGE]) if COVERAGE in sheets else None,
             'observedHosts':len(observed),'sharedHosts':shared,'shortageRows':shortage,

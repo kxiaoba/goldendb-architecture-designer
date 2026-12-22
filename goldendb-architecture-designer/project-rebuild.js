@@ -84,7 +84,7 @@ function compare(plan,record){
   ensure(sameKeys(r,plan.rows[0])&&string(r.kind)&&string(r.id)&&object(r.actual)&&object(r.expected)&&
     typeof r.evidenceRef==='string'&&typeof r.note==='string','记录行字段有误。不得添加审批、部署标记或删除字段。');
   ensure(!byKey.has(key(r)),'记录编号重复：'+r.kind+' / '+r.id);
-  byKey.set(key(r),r);
+  byKey.set(key(r),{...r,recordRow:byKey.size+1});
  }
  for(const row of plan.rows){
   const r=byKey.get(key(row));
@@ -209,13 +209,55 @@ function evidenceLinks(comparison,record){
  });
  return links;
 }
+// A changed reference is independent of the deployment verdict. Only expose valid IDs.
+function referenceChanges(oldLocation,newLocation){
+ const unchanged=[];
+ const counts={'新增引用':0,'更换引用':0,'取消引用':0},rows=[],groups=new Map();
+ function group(evidenceRef){
+  if(!groups.has(evidenceRef))groups.set(evidenceRef,{evidenceRef,previousCount:0,currentCount:0,retained:[]});
+  return groups.get(evidenceRef);
+ }
+ const ref=r=>validReference(r?.evidenceRef)?r.evidenceRef:null;
+ function side(r,evidenceRef,locate){
+  if(!r)return {reason:'计划外未填报'};
+  if(r.status==='缺行')return {reason:'缺行'};
+  const reference=evidenceRef?{evidenceRef}:{reason:r.evidenceRef?'编号无效':'编号留空'};
+  return {...reference,recordRow:r.recordRow,status:r.status,reported:locate(r).reported};
+ }
+ function visit(a,b){
+  const from=ref(a),to=ref(b);
+  if(from===to){if(to)unchanged.push(b);return;}
+  const change=!from?'新增引用':!to?'取消引用':'更换引用';
+  if(from)group(from).previousCount++;
+  if(to)group(to).currentCount++;
+  counts[change]++;
+  const {kind,id}=b||a;
+  rows.push({kind,id,change,previous:side(a,from,oldLocation),current:side(b,to,newLocation)});
+ }
+ function finish(){
+  // Store remaining links once per affected reference, even when many rows switch together.
+  for(const row of unchanged){
+   const g=groups.get(row.evidenceRef);
+   if(!g)continue;
+   g.previousCount++;g.currentCount++;
+   const {kind,id,status,recordRow}=row;
+   g.retained.push({kind,id,status,recordRow,reported:newLocation(row).reported});
+  }
+  return {counts,rows,groups:[...groups.values()]};
+ }
+ return {visit,finish};
+}
 // Both sides are comparisons against the same verified template, never imported reports.
-function changes(before,after){
+function assertSameEnvironment(before,after){
  ensure(canonical(before.binding)===canonical(after.binding),'两次记录对应的冻结项目不同。');
  ensure(string(before.environmentId)&&string(after.environmentId)&&before.environmentId===after.environmentId,
   '两次记录须填写相同的隔离环境编号。');
+}
+function changes(before,after){
+ assertSameEnvironment(before,after);
  const prior=new Map(before.rows.map(row=>[key(row),row]));
  const oldLocation=placementIndex(before),newLocation=placementIndex(after);
+ const references=referenceChanges(oldLocation,newLocation);
  const counts={'新增异常':0,'异常有变':0,'计划外未再填报':0,'转为相符':0,'异常未变':0,'持续相符':0};
  const rows=[];
  function facts(row,locate){
@@ -235,6 +277,7 @@ function changes(before,after){
    canonical(value(a,k))!==canonical(value(b,k))).sort();
  }
  function visit(a,b){
+  references.visit(a,b);
   if(a?.status==='填报相符'&&b?.status==='填报相符'){counts['持续相符']++;return;}
   const previous=facts(a,oldLocation),current=facts(b,newLocation);
   const fields=changedFields(a,b);
@@ -257,9 +300,9 @@ function changes(before,after){
  for(const row of prior.values())visit(row,null);
  return {schema:'goldendb-isolated-rebuild-changes-v1',binding:{...after.binding},environmentId:after.environmentId,
   previousStatus:before.status,currentStatus:after.status,previousMissing:before.missing,currentMissing:after.missing,
-  counts,rows,approved:false,evidenceVerified:false,canDeploy:false};
+  counts,rows,evidenceChanges:references.finish(),approved:false,evidenceVerified:false,canDeploy:false};
 }
-const api={template,compare,changes,placementIndex,evidenceLinks,validReference};
+const api={template,compare,changes,assertSameEnvironment,placementIndex,evidenceLinks,validReference};
 root.GoldenDBProjectRebuild=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

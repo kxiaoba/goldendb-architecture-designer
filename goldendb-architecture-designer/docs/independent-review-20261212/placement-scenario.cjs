@@ -192,9 +192,48 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
   const result=await readDownload('rebuildChangeReport');
   requireState(result.rows.length===5&&result.counts['异常未变']===274&&!result.approved&&!result.canDeploy,'更正报告错误');
  }
+ const oldList=g('rebuildPriorIndex'),oldFiles=g('rebuildPriorFiles'),pairButton=g('rebuildCompareFiles');
+ const pairStatus=g('rebuildOriginalStatus'),pairLinks=g('rebuildOriginalLinks'),pairSave=g('rebuildOriginalReport');
+ const newList=await GoldenDBProjectDelivery.rebuildIndex(original,new TextEncoder().encode(JSON.stringify(corrected)));
+ Object.assign(newList.entries[0],{name:'ref.txt',sha256:'a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9'});
+ await upload(inputIndex,JSON.stringify(newList),'current.json');
+ await upload(proof,'abd','ref.txt');
+ await upload(oldList,JSON.stringify(form),'prior.json');
+ Object.defineProperty(oldFiles,'files',{configurable:true,value:[]});oldFiles.onchange();
+ await pairButton.onclick();
+ requireState(pairStatus.textContent.includes('无法比较 1 个')&&pairLinks.textContent.includes('缺原件'),'未选上次原件误判为变化');
+ await upload(oldFiles,'abc','ref.txt');
+ requireState(pairSave.disabled&&!pairLinks.textContent,'更换上次原件仍可下载');
+ await pairButton.onclick();
+ requireState(pairStatus.textContent.includes('内容变化 1 个')&&pairStatus.textContent.includes('上次 14 条、本次 14 条')&&
+  pairLinks.textContent.includes('摘要相符 → 摘要相符')&&!pairSave.disabled,pairStatus.textContent);
+ const item=pairLinks.querySelector('details');
+ item.open=true;item.ontoggle();
+ requireState(item.textContent.includes(sha256)&&item.textContent.includes(newList.entries[0].sha256),'缺少两次摘要');
+ item.querySelectorAll('button')[1].click();
+ requireState(item.textContent.includes('SYNTHETIC-WRONG')&&item.textContent.includes(moved.id),'关联第二页缺少变更实例');
+ if(readDownload){
+  const result=await readDownload('rebuildOriginalReport');
+  requireState(result.rows.length===1&&result.rows[0].previous.relatedRows.length===14&&result.rows[0].current.relatedRows.length===14&&
+   !result.approved&&!result.canDeploy&&!result.evidenceVerified,'同号报告错误');
+ }
+ await upload(oldList,JSON.stringify(newList),'wrong.json');
+ await pairButton.onclick();
+ requireState(pairSave.disabled&&pairStatus.textContent.includes('摘要不一致')&&!changeDownload.disabled,'错用上次清单未阻断');
+ await upload(oldList,JSON.stringify(form),'prior.json');
+ let finishPair,signalPair;
+ const readingPair=new Promise(ok=>{signalPair=ok;});
+ Object.defineProperty(oldFiles,'files',{configurable:true,value:[{name:'ref.txt',size:3,arrayBuffer:()=>new Promise(ok=>{finishPair=ok;signalPair();})}]});
+ oldFiles.onchange();
+ const waiting=pairButton.onclick();
+ await Promise.race([readingPair,waiting]);requireState(!!finishPair,'未读取上次原件');
+ await upload(proof,'abc','ref.txt');
+ finishPair(new TextEncoder().encode('abc').buffer);await waiting;
+ requireState(pairSave.disabled&&!pairStatus.textContent&&!pairLinks.textContent,'迟到的对照覆盖本次新选择');
  const currentText=recordStatus.textContent;
  await upload(prior,JSON.stringify({...record,environmentId:'SECOND-LAB'}),'another.json');
  requireState(changeDownload.disabled&&!changes.textContent&&changeStatus.textContent.includes('隔离环境')&&recordStatus.textContent===currentText&&!recordReport.disabled,'跨环境对照未被隔离');
+ requireState(oldList.disabled&&pairButton.disabled&&pairSave.disabled&&!pairLinks.textContent,'跨环境材料未清除');
  const many=structuredClone(record);
  for(let i=0;i<13;i++)many.rows.push({...many.rows[0],id:'TEST-EXTRA-'+i});
  await upload(prior,JSON.stringify(many),'many.json');
@@ -205,6 +244,45 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
  requireState(changes.textContent.includes('TEST-EXTRA-12')&&changes.querySelectorAll('strong').length===1,'变化列表第二页丢失');
  await upload(prior,JSON.stringify(corrected),'same.json');
  requireState(changes.textContent.includes('未发现')&&!changeDownload.disabled,'同一份记录出现变化');
+ // Replacing a reference must remain visible even when no deployment field changed.
+ const changedRef=structuredClone(corrected);
+ const changedComponent=changedRef.rows.find(r=>r.kind==='组件'&&r.id===moved.id);
+ changedComponent.evidenceRef='TEST-REF-NEW';
+ changedComponent.note='PRIVATE-OBSERVATION';
+ changedRef.rows.reverse();
+ await upload(recordFile,JSON.stringify(changedRef),'reference.json');
+ await upload(prior,JSON.stringify(corrected),'prior.json');
+ const refPanel=changes.querySelector('section');
+ requireState(refPanel&&changeStatus.textContent.includes('证据引用变化 1 条')&&changes.textContent.includes('未发现实装')
+  &&refPanel.textContent.includes('更换引用 · 组件 · '+moved.id)&&refPanel.textContent.includes('TEST-REF-NEW')
+  &&!changes.textContent.includes('PRIVATE-OBSERVATION'),'仅换编号时未分离部署和引用变化');
+ const shared=refPanel.querySelector('details');
+ requireState(shared&&shared.textContent.includes('上次 14 条，本次 13 条，继续引用 13 条'),'共用原件关联计数错误');
+ shared.open=true;shared.querySelectorAll('button')[1].click();
+ requireState(shared.textContent.includes('第 11–13 项')&&shared.textContent.includes(moved.id),'共用编号第二页丢失');
+ if(readDownload){
+  const report=await readDownload('rebuildChangeReport'),e=report.evidenceChanges;
+  requireState(!report.rows.length&&e.counts['更换引用']===1&&e.groups.find(v=>v.evidenceRef==='TEST-REF').retained.length===13
+   &&e.rows[0].current.recordRow===changedRef.rows.indexOf(changedComponent)+1
+   &&!JSON.stringify(report).includes('PRIVATE-OBSERVATION')&&!report.evidenceVerified&&!report.canDeploy,'引用报告与页面不一致');
+ }
+ const split=structuredClone(corrected);
+ split.rows.filter(r=>r.evidenceRef).forEach((r,i)=>{r.evidenceRef=i===0?'':'SPLIT-'+i;});
+ await upload(recordFile,JSON.stringify(split),'split.json');
+ await upload(prior,JSON.stringify(corrected),'prior.json');
+ const selector=changes.querySelector('select[aria-label="按证据引用变化筛选"]');
+ requireState(selector&&changeStatus.textContent.includes('证据引用变化 14 条')&&!changes.textContent.includes('TEST-REF-NEW'),'批量切换残留上次编号');
+ const groups=selector.parentElement.lastElementChild;
+ groups.querySelectorAll('button')[1].click();
+ requireState(groups.textContent.includes('第 13–14 项'),'批量切换后编号分组翻页错误');
+ selector.value='更换引用';selector.onchange();
+ const refNext=selector.nextElementSibling.querySelectorAll('button')[1];
+ refNext.click();
+ requireState(refNext.disabled&&selector.nextElementSibling.textContent.includes('第 13–13 项'),'更换编号翻页错误');
+ selector.value='取消引用';selector.onchange();
+ requireState(selector.nextElementSibling.textContent.includes('编号留空')&&!selector.nextElementSibling.textContent.includes('SPLIT-'),'取消引用筛选错误');
+ await upload(recordFile,JSON.stringify(corrected),'restore.json');
+ requireState(!changes.textContent&&!changeStatus.textContent&&changeDownload.disabled,'切换记录未清除引用对照');
  let finishPrior;
  Object.defineProperty(prior,'files',{configurable:true,value:[{name:'old.json',size:50,arrayBuffer:()=>new Promise(ok=>{finishPrior=ok;})}]});
  const slowPrior=prior.onchange();
@@ -250,5 +328,5 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
  await verify();
  requireState(!panel.textContent&&status.textContent.includes('工单基线匹配'),status.textContent);
  requireState(recordFile.disabled&&recordReport.disabled&&!recordFile.value,'回退工单出现复建操作');
- return {correctionSummary,latePreviousIgnored:true,isolated,matched,mismatch,linkedRecords:14,dependentOnly:2,pagedReferences:true,lateDigestIgnored:true,lateReadIgnored:true,first,expanded,second,same,unchanged,changed,stale,overflow,revoked:true,rollbackIndependent:true};
+ return {correctionSummary,referenceOnly:1,retained:13,splitReferences:14,latePreviousIgnored:true,isolated,matched,mismatch,linkedRecords:14,dependentOnly:2,pagedReferences:true,lateDigestIgnored:true,lateReadIgnored:true,first,expanded,second,same,unchanged,changed,stale,overflow,revoked:true,rollbackIndependent:true};
 };

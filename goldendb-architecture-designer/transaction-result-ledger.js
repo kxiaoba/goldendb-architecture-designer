@@ -113,7 +113,8 @@
   }
   return {dn,gtm,serviceTenants};
  }
- function compareRegisters({app,participants,runId,start,end},expected,dn){
+ function compareRegisters({app,participants,runId,start,end},expected,dn,declared){
+  const partial=declared==null||declared>expected.size;
   if(!object(app,['sourceRef','runId','startAt','endAt','count','rows'])||
      !object(participants,['sourceRef','runId','rows']))return {blocked:'原始摘录格式不匹配。'};
   for(const [actual,approved] of [[app.runId,runId],[participants.runId,runId]]){
@@ -132,6 +133,12 @@
   for(const row of app.rows){
    if(!object(row,['requestId','idempotencyKey','confirmedAt','tenantId'])||!token(row.tenantId)||!token(row.requestId)||appTenants.has(row.requestId))return {blocked:'应用摘录存在无效或重复请求。'};
    const x=expected.get(row.requestId);
+   if(!x&&partial){
+    const at=instant(row.confirmedAt);
+    if(!token(row.idempotencyKey)||!Number.isFinite(at)||at<instant(start)||at>instant(end))
+     return {blocked:'应用摘录的幂等键无效或确认时间超出冻结窗口。'};
+    appTenants.set(row.requestId,row.tenantId);continue;
+   }
    if(!x||row.idempotencyKey!==x.idempotencyKey||instant(row.confirmedAt)!==instant(x.confirmedAt))return {blocked:'应用摘录的请求、幂等键或确认时间不匹配：'+row.requestId+'。'};
    appTenants.set(row.requestId,row.tenantId);
    const foreign=foreignGroup(x,row.tenantId);
@@ -140,24 +147,29 @@
   for(const row of participants.rows){
    if(!object(row,['requestId','tenantId','gtid','gtmGroup','dnGroups'])||!token(row.tenantId)||!token(row.requestId)||seen.has(row.requestId))return {blocked:'协调器摘录存在无效或重复请求。'};
    const x=expected.get(row.requestId);
+   if(!x&&partial){
+    if(appTenants.has(row.requestId)&&appTenants.get(row.requestId)!==row.tenantId)
+     return {blocked:'应用与协调器摘录的请求租户冲突。'};
+    seen.add(row.requestId);continue;
+   }
    if(!x||x.gtid!==row.gtid||x.gtmGroup!==row.gtmGroup||!sameSet(x.dnGroups,row.dnGroups)||
       appTenants.has(row.requestId)&&appTenants.get(row.requestId)!==row.tenantId)return {blocked:'请求 '+row.requestId+' 的协调器摘录与事务身份、租户或实际参与 DN 集合冲突。'};
    const foreign=foreignGroup(x,row.tenantId);
    if(foreign)return {blocked:'请求 '+row.requestId+' 的协调器租户与参与 DN '+foreign+' 不一致。'};
    seen.add(row.requestId);
   }
-  if(app.count!=null&&(!Number.isSafeInteger(app.count)||app.count<0||app.count!==expected.size))
+  if(app.count!=null&&(!Number.isSafeInteger(app.count)||app.count<0||declared!=null&&app.count!==declared))
    return {blocked:'应用原查询总数与确认清单总数不一致。'};
-  if(!text(app.sourceRef)||!text(participants.sourceRef)||!app.runId||!participants.runId||!app.startAt||!app.endAt||
+  if(partial||!text(app.sourceRef)||!text(participants.sourceRef)||!app.runId||!participants.runId||!app.startAt||!app.endAt||
      app.count==null||appTenants.size!==expected.size||seen.size!==expected.size)return {pending:'需补齐同次运行、完整确认窗口、原查询总数、两份摘录及各自原件引用。'};
   return null;
  }
- function compareApplication({confirmed,observed,event,end,groups,design,registers}){
+ function compareApplication({confirmed,observed,event,end,groups,design,registers,confirmationCount=confirmed?.length}){
   const out={status:'待核验',rpoSeconds:null,missing:0,issues:[]};
   const fail=(m,status='阻断')=>({...out,status,issues:[m]});
   const cutoff=instant(event), last=instant(end);
   if(!Number.isFinite(cutoff)||!Number.isFinite(last)||last<=cutoff||!list(confirmed)||!list(observed)||
-     !confirmed.length||confirmed.length>5000||observed.length>5000)return fail('缺完整逐笔输入或超过工具预算；不得截断签审。','待核验');
+     (!confirmed.length&&!confirmationCount)||confirmed.length>5000||observed.length>5000)return fail('缺完整逐笔输入或超过工具预算；不得截断签审。','待核验');
   const expected=new Map(),seenGtid=new Set(),keys=new Set();
   const {gtm,dn,serviceTenants}=applicationScope(groups,design);
   let scopeMissing=false;
@@ -178,9 +190,10 @@
    if(!service)scopeMissing=true;
    expected.set(x.requestId,x);keys.add(x.idempotencyKey);seenGtid.add(x.gtid);
   }
+  const partial=confirmationCount==null||confirmationCount>expected.size;
   let registerIssue;
   if(registers){
-   registerIssue=compareRegisters(registers,expected,dn);
+   registerIssue=compareRegisters(registers,expected,dn,confirmationCount);
    if(registerIssue?.blocked)return fail(registerIssue.blocked);
   }
   const reviewed=new Set();let oldest=cutoff, unresolved=false;
@@ -191,17 +204,21 @@
       !['committed','absent','unknown'].includes(x.gtm)||!list(x.dnResults)||x.dnResults.length>128||x.dnResults.some(d=>!object(d,['groupId','result'])||!token(d.groupId)||!['committed','absent','unknown'].includes(d.result))||
       !(x.effectCount===null||Number.isSafeInteger(x.effectCount)&&x.effectCount>=0))return fail('应用、GTM、DN 或业务效果字段缺失、时间错误或不合法。');
    const orig=expected.get(x.requestId);
-   if(!orig||reviewed.has(x.requestId)||orig.idempotencyKey!==x.idempotencyKey||orig.gtid!==x.gtid||orig.gtmGroup!==x.gtmGroup||!sameSet(orig.dnGroups,x.dnResults.map(d=>d.groupId)))
-    return fail('发现漏重置换、重复恢复记录或身份映射冲突；总数/总额相等也不能通过。');
+   if(reviewed.has(x.requestId))return fail('同一请求存在重复恢复记录。');
    reviewed.add(x.requestId);
    if(x.effectCount>1)return fail('业务效果重复。');
+   if(!orig&&!partial||orig&&(orig.idempotencyKey!==x.idempotencyKey||orig.gtid!==x.gtid||orig.gtmGroup!==x.gtmGroup||!sameSet(orig.dnGroups,x.dnResults.map(d=>d.groupId))))
+    return fail('发现漏重置换、重复恢复记录或身份映射冲突；总数/总额相等也不能通过。');
    const outcomes=[x.app,x.gtm,...x.dnResults.map(d=>d.result)];
    if(x.effectCount!==null)outcomes.push(x.effectCount===1?'committed':'absent');
    const known=new Set(outcomes.filter(result=>result!=='unknown'));
    if(known.size>1)return fail('请求 '+x.requestId+' 的应用、事务参与记录或业务效果相互矛盾。');
+   if(!orig)continue;
    if(outcomes.includes('unknown')||x.effectCount===null){unresolved=true;continue;}
    if(x.app==='absent'){oldest=Math.min(oldest,instant(orig.confirmedAt));out.missing++;}
   }
+  // A subset can establish a contradiction, never full coverage or an RPO.
+  if(confirmationCount!==expected.size)return fail('确认清单未覆盖登记总数。','待核验');
   const lossAge=out.missing?Math.max(1,Math.ceil((cutoff-oldest)/1000)):0;
   if(reviewed.size!==expected.size||unresolved||scopeMissing||registerIssue){
    const pending=fail(registerIssue?.pending||(scopeMissing?'冻结目录缺少可判定的租户与参与组绑定。':'已确认集合覆盖不全或仍有未知提交/业务效果。'),'待核验');

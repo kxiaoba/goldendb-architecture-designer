@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url');
 const base=path.resolve(process.argv[2]),out=path.resolve(process.argv[3]);
 fs.mkdirSync(out);
 const read=name=>fs.readFileSync(path.join(base,name),'utf8');
-const dom=new JSDOM(read('index.html'),{url:pathToFileURL(path.join(base,'index.html')).href+'?inputs=all',runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM(read('index.html'),{url:pathToFileURL(path.join(base,'index.html')).href+(process.argv[4]==='--demand'?'?view=expert':'?inputs=all'),runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window, doc=w.document,ctx=dom.getInternalVMContext();
 const run=(src,filename)=>vm.runInContext(src,ctx,{filename});
 const errors=[];
@@ -91,6 +91,21 @@ async function checkHistory(dir){
   const name=el.getAttribute('src');
   run(read(name),name);
  }
+ if(process.argv[4]==='--demand'){
+  run(require('./professional-demand.cjs').toString(),'professional-demand.cjs');
+  const result=w.checkPeakDemand();
+  for(const [id,link,name] of [['downloadExcelBtn','preparedFullExcel','full'],['downloadConciseExcelBtn','preparedConciseExcel','brief']]){
+   const button=doc.getElementById(id),anchor=doc.getElementById(link);
+   assert(!button.disabled);
+   button.click();
+   assert(anchor.download.startsWith('不可采购草稿'),errors.join(' '));
+   const bytes=await resolveObjectURL(anchor.href).arrayBuffer();
+   fs.writeFileSync(path.join(out,name+'.xlsx'),new Uint8Array(bytes));
+  }
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'demand.json'),JSON.stringify(result,null,2));
+  return;
+ }
  if(process.argv[4]==='--matrix'){
   for(const [width,height] of [[700,400],[2400,14000],[1400,80000],[50000,20000],[8192,8192]]){
    const dim=w.topologyRasterSize(width,height);
@@ -112,6 +127,58 @@ async function checkHistory(dir){
   }
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(out,'sizing.json'),JSON.stringify(sizing,null,2));
+  return;
+ }
+ if(process.argv[4]==='--host-grid'){
+  const {cases,rows,links}=JSON.parse(fs.readFileSync(process.argv[5],'utf8'));
+  const root=doc.createElement('section');
+  doc.body.append(root);
+  root.innerHTML=w.renderCnBottlenecks(cases);
+  w.bindCnPhysicalFilters(root,cases);
+  const panels=[...root.querySelectorAll('.cn-physical-windows')];
+  assert.equal(panels.length,7);
+  const summary=[];
+  for(const [i,panel] of panels.entries()){
+   const id=cases[i].id, expected=rows.filter(r=>r[0]===id);
+   const next=panel.querySelectorAll('.cn-physical-tools button')[1];
+   let n=0,associations=0;
+   panel.parentElement.open=panel.open=true;
+   for(;;){
+    for(const line of panel.querySelectorAll('.cn-physical-list p')){
+     const r=expected[n++],owners=line.nextElementSibling;
+     for(const value of [r[1]+'–'+r[2]+' ms',r[3]+' '+r[4],r[8]+' 个副本',r[9]+' 条路径引用',r[14]])
+      assert(line.textContent.includes(value),value);
+     for(const k of [10,12])if(r[k+1]!=='')assert(line.textContent.includes(r[k]+' '+r[k+1]));
+     const ref=links.filter(a=>a.slice(0,8).every((v,k)=>r[k]===v));
+     assert(owners.querySelector('summary').textContent.includes(i?'租户数待核':'4 个租户'));
+     const items=owners.querySelectorAll('li');
+     assert.equal(items.length,ref.length);
+     for(const [j,a] of ref.entries()){
+      assert.equal(a[14],i?'':4);
+      assert(items[j].textContent.includes('租户 '+a[13]+' ·'));
+      assert(items[j].textContent.endsWith(a[15]));
+     }
+     associations+=items.length;
+    }
+    assert(n<=expected.length);
+    if(!next||next.disabled)break;
+    next.click();
+   }
+   assert.equal(n,expected.length);
+   const select=panel.querySelector('select');
+   select.selectedIndex=[...select.options].findIndex(o=>o.textContent.endsWith('T4'));
+   assert(select.selectedIndex>0);
+   select.dispatchEvent(new w.Event('change',{bubbles:true}));
+   const targets=[...panel.querySelectorAll('.cn-resource-owners')];
+   assert(targets.length&&targets.every(box=>box.textContent.includes('租户 T4 ·')&&
+    box.textContent.includes(i?'租户数待核':'4 个租户')));
+   summary.push({id,rows:n,associations,filtered:targets.length});
+  }
+  const table=w.cnPhysicalTable(cases);
+  assert.equal(JSON.stringify(table.dataRows),JSON.stringify(rows));
+  assert.equal(JSON.stringify(table.associationRows),JSON.stringify(links));
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'host-grid.json'),JSON.stringify(summary,null,2));
   return;
  }
  if(process.argv[4]==='--physical'){
@@ -279,7 +346,7 @@ async function checkHistory(dir){
   const g=id=>doc.getElementById(id);
   const upload=g('deliveryReviewFile'),details=g('deliveryReviewDetails'),check=g('checkFrozenDelivery');
   const log=[];
-  for(const name of ['synthetic-project.zip','conflicting-run.zip','window-cases.zip','expanded.zip','missing.zip','load-complete.zip','load-gap.zip','load-blocked.zip','load-missing.zip','load-conflict.zip','synthetic-project.zip']){
+  for(const name of ['synthetic-project.zip','conflicting-run.zip','window-cases.zip','reconciliation-cases.zip','expanded.zip','missing.zip','load-complete.zip','load-gap.zip','load-blocked.zip','load-missing.zip','load-conflict.zip','load-unbound.zip','load-split.zip','load-partial-end.zip','load-multiple.zip','load-complete.zip','synthetic-project.zip']){
    const file=new File([fs.readFileSync(path.join(process.argv[5],name))],name);
    Object.defineProperty(upload,'files',{configurable:true,value:[file]});upload.onchange();
    assert.equal(details.textContent,'');assert(!check.disabled);
@@ -297,6 +364,20 @@ async function checkHistory(dir){
     assert.match(details.textContent,/第 2 个探针窗口与前一窗口重叠/);
     assert.match(details.textContent,/业务效果重复/);
     assert.match(details.textContent,/备份恢复：阻断.*首次达标 150 秒/);
+   }else if(name==='reconciliation-cases.zip'){
+    const result=JSON.parse(fs.readFileSync(path.join(process.argv[5],'reconciliation-review.json'),'utf8'));
+    for(const row of result.measurements){
+     const actual=lines.find(line=>line.startsWith(row.label+'：'));
+     assert(actual&&actual.includes(row.status)&&actual.includes('RTO 30 / 120'),row.label);
+     assert(actual.includes('确认清单 '+row.reconciliation.confirmed+'/2'));
+     if(row.id!=='host-loss')assert.doesNotMatch(actual,/外部入账摘录相符|RPO/);
+     if(row.id==='backup-restore')assert.doesNotMatch(actual,/外部流水|共同请求/);
+    }
+    assert.match(first,/共同请求 2\/2.*外部入账摘录相符 2 笔/);
+    assert.match(second,/待核验.*确认清单 1\/2/);
+    assert.match(details.textContent,/同城生产中心失效：阻断.*恢复记录重复 1 行/);
+    assert.match(details.textContent,/首次目标写入前回退：待核验.*共同请求 0\/2/);
+    assert.match(details.textContent,/外部入账笔数与恢复记录冲突/);
    }else if(name==='conflicting-run.zip'){
     assert.match(first,/阻断/);assert.doesNotMatch(first,/RTO|RPO|run-host-loss/);
     assert.match(details.textContent,/运行编号无效或不一致/);
@@ -304,6 +385,7 @@ async function checkHistory(dir){
     assert.match(first,/运行 run-host-loss.*构建 6.2.1-fixture.*RTO 30 .*120/);
     assert.doesNotMatch(details.textContent,/运行编号无效或不一致|连续覆盖|业务效果重复/);
    }
+   if(name!=='reconciliation-cases.zip')assert.doesNotMatch(first,/外部流水|协调器摘录|恢复记录重复/);
    const coverage=lines.find(t=>t.startsWith('T16 恢复演练'));
    const load=lines.filter(t=>/^(现场压测|正常业务|峰值与跑批重叠)：/.test(t));
    if(name.startsWith('load-')){
@@ -330,6 +412,12 @@ async function checkHistory(dir){
    if(name==='load-complete.zip')assert.match(trace[0],/窗口一致/);
    if(name==='load-missing.zip')assert.match(trace[2],/待核验.*一致窗口 1\/2/);
    if(name==='load-conflict.zip')assert.match(trace[2],/阻断.*第 2 个窗口P99.*采集值 179，填报值 180/);
+   if(name==='load-unbound.zip')assert.match(trace[2],/待核验.*一致窗口 0\/2.*采集侧运行编号/);
+   if(name==='load-split.zip')assert.match(trace[2],/一致窗口 0\/2.*仅采集侧缺少.*序号 2.*仅填报侧缺少.*序号 1/);
+   if(name==='load-partial-end.zip')assert.match(trace[2],/阻断.*跑批时间/);
+   if(name==='load-multiple.zip')assert.match(trace[2],/阻断.*数值不符 2 个窗口.*1–2/);
+   if(name==='load-complete.zip')assert.doesNotMatch(trace[2],/缺少|待补|数值不符/);
+   if(name==='window-cases.zip')assert.match(first,/首次连续达标为第 4 窗/);
    if(!name.startsWith('load-'))assert.equal(trace.length,0);
    log.push({name,status,first,second,coverage,load,trace});
   }

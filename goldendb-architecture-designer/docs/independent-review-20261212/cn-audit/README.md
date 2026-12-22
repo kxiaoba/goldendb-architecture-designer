@@ -38,3 +38,25 @@
     python3 "$audit/check-exports.py" "$REMEDIATION_TEST_OUTPUT" --width 390
 
 此处的 44 条不足和 96 条指标仅适用于上述同城双中心、每中心四租户 6、6、5、7 个 CN 的测试样例。其他项目请使用 cn_host_review.py。
+
+## 第四十六轮逐机同窗复核
+
+在专业页的「校验与交付」展开「CN 单机失效影响」。完整工作簿新增「CN同窗明细」。双表复核时仍从服务器清单复算每台主机失效后的同中心承载，兼容带「计算接入」的实例名称。完整表含「组件实例」时，另按主机、中心、显示名和实例 ID 核对 CN 归属。
+
+同窗明细按情景、失效主机、幸存主机和运行范围核对，逐项重算区间极值。内存取最低值。独立程序同时对比设备分段、主机峰值、受影响租户和规划净盘。旧版未提供该表时，报告会写明缺项。没有演练记录时，明细只显示表头，未测量的值不计为零。净盘的规划预算、IOPS、吞吐和现场净盘余量不能互相替代。
+
+在项目根目录复测。使用安装了 openpyxl 的 Python 3.10 以上环境，并配置 JSDOM_PATH。
+
+```sh
+D=docs/independent-review-20261212
+W=$(mktemp -d)
+unzip -q "$D/GoldenDB-双页组网设计-第四十六轮-20261221.zip" -d "$W/release"
+REMEDIATION_TEST_OUTPUT="$W/focused" node tests/cn-host-loss.cjs
+node "$D/cn-audit/run-dom.cjs" "$W/release" "$W/exports"
+python3 "$D/cn-audit/check-exports.py" "$W/exports"
+(cd "$D/cn-audit" && python3 -m unittest discover -s tests)
+node "$D/cn-audit/host-windows-browser.cjs" "$W/release" "$W/focused/window-checks.json"
+echo "file://$W/release/check-cn.html?inputs=all"
+```
+
+最后一条输出的是临时检查页。用 Chrome 打开后核对两种策略、10 行合成读数和四种容器宽度。检查页只使用本次测试生成的 JSON，不能导入客户数据。用例不依赖第十七轮历史文件。旧版 prepare-history.py 需搭配旧版 rd-21-frozen-delivery.cjs，当前版测试中有第十七轮尚未支持的恢复窗口断言。

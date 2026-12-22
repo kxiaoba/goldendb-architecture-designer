@@ -98,7 +98,11 @@ def site_counts(book, fields):
 def compare(full, brief):
     fields = summary(full['方案摘要'])
     check(fields == summary(brief['规划概览']), '两版摘要不同')
-    check(len(brief.sheetnames) == 7, '请提供精简版规划工作簿')
+    has_map = '组网架构图' in full.sheetnames
+    check(('组网架构图' in brief.sheetnames) == has_map, '两版架构图缺失不一致')
+    check(len(brief.sheetnames) == (8 if has_map else 7), '请提供精简版规划工作簿')
+    if has_map:
+        check(list(full['组网架构图'].values) == list(brief['组网架构图'].values), '两版架构图不同')
     for name in ['组网规划', '服务器清单', '规划主机清单', '租户资源']:
         check(list(full[name].values) == list(brief[name].values), f'{name} 数据不同')
     check(fields['实际服务器'][0] == brief['服务器清单'].max_row - 2, '服务器总数不符')

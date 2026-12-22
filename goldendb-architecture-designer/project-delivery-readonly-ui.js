@@ -76,18 +76,20 @@ function placementLines(row,planned,reported,line){
  if(row.dependencyGaps?.length){
   line('本行字段'+row.fieldStatus+' · 依赖待核：'+row.dependencyGaps.join('、'));
  }
- for(const [label,where] of [['规划',planned],['填报',reported]]){
-  if(where.endpoints?.length){
-   for(const endpoint of where.endpoints){
-    const name=label+endpoint.direction+'端点 '+endpoint.id;
-    if(endpoint.external)line(name+' · 外部端点');
-    else line(name+' · 地址主机 '+(endpoint.hostId||'未提供')+
-     ' · 组件 '+(endpoint.componentId||'未提供')+' · 组件主机 '+(endpoint.componentHostId||'未提供'));
-   }
-  }else{
-   if(where.hostIds.length)line(label+'主机 '+where.hostIds.join('、'));
-   if(where.componentIds.length&&!where.componentIds.includes(row.id))line(label+'组件 '+where.componentIds.join('、'));
+ placementSide('规划',planned,line,row.id);
+ placementSide('填报',reported,line,row.id);
+}
+function placementSide(label,where,line,id){
+ if(where.endpoints?.length){
+  for(const endpoint of where.endpoints){
+   const name=label+endpoint.direction+'端点 '+endpoint.id;
+   if(endpoint.external)line(name+' · 外部端点');
+   else line(name+' · 地址主机 '+(endpoint.hostId||'未提供')+
+    ' · 组件 '+(endpoint.componentId||'未提供')+' · 组件主机 '+(endpoint.componentHostId||'未提供'));
   }
+ }else{
+  if(where.hostIds.length)line(label+'主机 '+where.hostIds.join('、'));
+  if(where.componentIds.length&&!where.componentIds.includes(id))line(label+'组件 '+where.componentIds.join('、'));
  }
 }
 function locationMatches(where,text){
@@ -101,6 +103,7 @@ function linkedRecord(row){
  title.textContent='第 '+row.recordRow+' 条 · '+row.kind+' · '+row.status;
  card.append(title);
  function line(text){card.append(document.createElement('br'),text);}
+ if('counterpartRow' in row)line(row.counterpartRow?'另一次对应第 '+row.counterpartRow+' 条':'仅这次引用此编号');
  line('编号 '+row.id);
  placementLines(row,row.planned,row.reported,line);
  if(row.fields.length)line('偏差字段 '+row.fields.join('、'));
@@ -173,6 +176,66 @@ function evidenceIssue(row){
  return group;
 }
 
+async function readIndex(file){
+ if(!/\.json$/i.test(file.name)||!file.size||file.size>api.MAX_REBUILD)throw Error('请选择非空且不超过 16 MiB 的清单 JSON。');
+ return new Uint8Array(await file.arrayBuffer());
+}
+const priorIndex=$('rebuildPriorIndex'),priorFiles=$('rebuildPriorFiles'),compareFiles=$('rebuildCompareFiles');
+const originalStatus=$('rebuildOriginalStatus'),originalLinks=$('rebuildOriginalLinks'),originalReport=$('rebuildOriginalReport');
+let previousBytes=null,pairGeneration=0,pairReport=null;
+function resetPair(clearPrior=false){
+ pairGeneration++;pairReport=null;
+ if(!compareFiles)return;
+ if(clearPrior){priorIndex.value='';priorFiles.value='';}
+ priorIndex.disabled=priorFiles.disabled=!previousBytes;
+ compareFiles.disabled=!previousBytes||!recordBytes||!priorIndex.files.length||!indexFile.files.length;
+ originalReport.disabled=true;originalLinks.replaceChildren();originalStatus.textContent='';
+}
+function originalCard(row){
+ const panel=document.createElement('details'),title=document.createElement('summary');
+ title.textContent=[row.evidenceRef,row.status,row.nameChanged?'文件名变化':'',row.declarationChanged?'清单摘要变化':'',
+  row.previous.status+' → '+row.current.status,'共同关联 '+row.retained+' 条，仅上次 '+row.previousOnly+' 条，仅本次 '+row.currentOnly+' 条'].filter(Boolean).join(' · ');
+ panel.append(title);
+ panel.ontoggle=()=>{
+  if(!panel.open||panel.childElementCount>1)return;
+  for(const [label,side] of [['上次',row.previous],['本次',row.current]]){
+   const head=document.createElement('strong');
+   head.textContent=label+' · '+(side.name||'无清单项')+' · '+side.status;
+   panel.append(head);
+   for(const [kind,value] of [['清单',side.expectedSha256],['实算',side.actualSha256]]){
+    const line=document.createElement('div');
+    line.textContent=kind+' SHA-256  '+(value||'不可用');panel.append(line);
+   }
+   panel.append(paged(side.relatedRows,10,linkedRecord));
+  }
+ };
+ return panel;
+}
+if(compareFiles){
+ priorIndex.onchange=priorFiles.onchange=()=>resetPair();
+ compareFiles.onclick=async()=>{
+  if(compareFiles.disabled)return;
+  resetPair();
+  const ticket=pairGeneration,context=verified;
+  const before={record:previousBytes,files:Array.from(priorFiles.files)};
+  const after={record:recordBytes,files:Array.from(originals.files)};
+  compareFiles.disabled=true;originalStatus.textContent='正在本机对照两次原件…';
+  try{
+   [before.index,after.index]=await Promise.all([readIndex(priorIndex.files[0]),readIndex(indexFile.files[0])]);
+   if(ticket!==pairGeneration)return;
+   const result=await api.compareRebuildOriginals(context,before,after);
+   if(ticket!==pairGeneration)return;
+   const {rows,counts,reviewCount,previousRows,currentRows}=result;
+   originalStatus.textContent=(rows.length?'共同编号 '+rows.length+' 个，'+Object.entries(counts).map(([k,v])=>k+' '+v+' 个').join('，')+
+    '。需复核 '+reviewCount+' 个，关联上次 '+previousRows+' 条、本次 '+currentRows+' 条记录。':'两次记录没有共同证据编号，无法比较原件。')+
+    '仅比较共同编号的实算摘要。新增和撤销引用请看更正对照。缺件不代表撤销，内容相同不证明真实性。';
+   if(rows.length)originalLinks.append(paged(rows,12,originalCard));
+   pairReport=result;originalReport.disabled=false;
+  }catch(e){if(ticket===pairGeneration)originalStatus.textContent='同号原件对照中止，'+e.message;}
+  finally{if(ticket===pairGeneration)compareFiles.disabled=false;}
+ };
+ originalReport.onclick=()=>{if(pairReport)downloadRecord('同号原件对照报告',pairReport);};
+}
 function resetDigests(clearInputs=false){
  digestGeneration++;digests=null;linkedIssues?.replaceChildren();
  if(!indexForm)return;
@@ -183,7 +246,7 @@ function resetDigests(clearInputs=false){
  digestText.textContent='';saveDigests.disabled=true;
 }
 if(indexForm){
- indexFile.onchange=originals.onchange=()=>resetDigests();
+ indexFile.onchange=originals.onchange=()=>{resetDigests();resetPair();};
  indexForm.onclick=async()=>{
   if(!recordBytes)return;
   const ticket=recordGeneration;
@@ -200,8 +263,7 @@ if(indexForm){
   verifyFiles.disabled=true;
   digestText.textContent='正在本机核对原件摘要…';
   try{
-   if(!/\.json$/i.test(file.name)||!file.size||file.size>api.MAX_REBUILD)throw Error('请选择非空且不超过 16 MiB 的清单 JSON。');
-   const index=new Uint8Array(await file.arrayBuffer());
+   const index=await readIndex(file);
    if(ticket!==digestGeneration)return;
    const result=await api.compareOriginals(context,bytes,index,selected);
    if(ticket!==digestGeneration)return;
@@ -223,18 +285,66 @@ const previousFile=$('rebuildPrevious'),changeReport=$('rebuildChangeReport');
 const changeStatus=$('rebuildChangeStatus'),changeList=$('rebuildChanges');
 let changeAttempt=0,changeResult=null;
 function clearChanges(resetFile=false){
- changeAttempt++;changeResult=null;
+ changeAttempt++;changeResult=null;previousBytes=null;resetPair(true);
  if(!previousFile)return;
  if(resetFile)previousFile.value='';
  previousFile.disabled=!recordBytes;
  changeStatus.textContent='';changeList.replaceChildren();changeReport.disabled=true;
+}
+function showReferenceChanges({counts,rows,groups}){
+ if(!rows.length){changeStatus.append(' 有效证据引用未变。');return;}
+ changeStatus.append(' 证据引用变化 '+rows.length+' 条，涉及 '+groups.length+' 个编号。');
+ const panel=document.createElement('section'),title=document.createElement('h4'),hint=document.createElement('p');
+ panel.style.overflowWrap='anywhere';
+ title.textContent='证据引用变化';
+ hint.textContent='序号按各自文件的记录顺序计算。取消引用仅表示该对象本次未提供有效编号，不能据此判定原件已撤销。';
+ const filter=document.createElement('select'),list=document.createElement('div');
+ filter.setAttribute('aria-label','按证据引用变化筛选');
+ filter.add(new Option('全部引用变化（'+rows.length+'）',''));
+ for(const [type,n] of Object.entries(counts))if(n)filter.add(new Option(type+'（'+n+'）',type));
+ function describe(box,label,side){
+  const line=text=>{const div=document.createElement('div');div.textContent=text;box.append(div);};
+  line(label+(side.recordRow?'第 '+side.recordRow+' 条 · '+side.status:'')+
+   (side.evidenceRef||side.reason?' · '+(side.evidenceRef||side.reason):''));
+  if(side.reported)placementSide('填报',side.reported,line);
+ }
+ function card(row){
+  const box=document.createElement('div');
+  box.style.cssText='border-top:1px solid var(--line);padding:8px 0';
+  box.textContent=row.change+' · '+row.kind+' · '+row.id;
+  describe(box,'上次',row.previous);describe(box,'本次',row.current);
+  return box;
+ }
+ function group(g){
+  const box=document.createElement(g.retained.length?'details':'p');
+  const label=g.evidenceRef+' · 上次 '+g.previousCount+' 条，本次 '+g.currentCount+' 条，继续引用 '+g.retained.length+' 条';
+  if(!g.retained.length){box.textContent=label;return box;}
+  const summary=document.createElement('summary');
+  summary.textContent=label;
+  box.append(summary,paged(g.retained,10,row=>{
+   const item=document.createElement('div');
+   item.style.marginBlock='8px';
+   item.textContent=row.kind+' · '+row.id;
+   describe(item,'本次',row);return item;
+  }));
+  return box;
+ }
+ filter.onchange=()=>list.replaceChildren(paged(rows.filter(r=>!filter.value||r.change===filter.value),12,card));
+ const heading=document.createElement('h4');
+ heading.textContent='涉及的全部编号 · 展开查看继续引用的对象';
+ panel.append(title,hint,filter,list,heading,paged(groups,12,group));
+ changeList.append(panel);filter.onchange();
 }
 function showChanges(result){
  const {counts,rows}=result;
  const total=counts['新增异常']+counts['异常有变']+counts['异常未变'];
  changeStatus.textContent='本次仍有 '+total+' 条异常。'+Object.entries(counts).map(([k,v])=>k+' '+v+' 条').join('，')+
   '。本次结论：'+result.currentStatus+'。转为相符仅表示本次填报通过比对，仍须核验原件。';
- if(!rows.length){changeList.textContent='未发现实装核对项变化。';return;}
+ if(!rows.length)changeList.textContent='未发现实装核对状态或字段变化。';
+ else showDeploymentChanges(counts,rows);
+ showReferenceChanges(result.evidenceChanges);
+}
+function showDeploymentChanges(counts,rows){
  const filter=document.createElement('select'),list=document.createElement('div');
  filter.setAttribute('aria-label','按变化类型筛选');
  filter.add(new Option('全部变化（'+rows.length+'）',''));
@@ -273,6 +383,7 @@ if(previousFile)previousFile.onchange=async()=>{
   const result=await api.compareRebuildChanges(context,bytes,current);
   if(ticket!==changeAttempt||context!==verified)return;
   showChanges(result);changeResult=result;changeReport.disabled=false;
+  previousBytes=bytes;resetPair();
  }catch(e){
   if(ticket===changeAttempt&&context===verified)changeStatus.textContent='对照中止：'+e.message;
  }

@@ -51,6 +51,7 @@ function withdraw(report, reason) {
   if (!report) return;
   report.declarationsMatched = false;
   report.status = '未评估（' + reason + '）';
+  delete report.run;
   report.rows = [];
   report.coincidentBuckets = 0;
 }
@@ -145,6 +146,7 @@ function audit(c, context, material, parent, joint) {
   else if (!same(input.binding,binding(c,material))) note('error','bottleneck-binding','当前证据、阈值或采样已变化');
   if (report.issues.length) return finish();
 
+  if (c.scenario === 'host-loss' && c.unavailableHostIds?.length === 1) report.run = {...input.run};
   const used = new Set();
   let buckets = 0;
   for (const scope of input.scopes) {

@@ -5,7 +5,7 @@ from unittest import TestCase
 import json,sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from test_review import fixture, reconcile, report, load_workbook
-from audit_r18 import LOSS,BUDGET,OBS,COVERAGE,DEVICE,HEADERS,verify
+from audit_r18 import LOSS,BUDGET,OBS,COVERAGE,DEVICE,WINDOW,HEADERS,verify
 
 
 def pair(shared=True,adjust=True,n=6,observation=True):
@@ -235,3 +235,70 @@ class Devices(TestCase):
         f,b=device_pair()
         f[DEVICE].delete_rows(3)
         with self.assertRaisesRegex(ValueError,'指标缺失'):validate(f,b)
+
+
+def window_pair():
+    f,b = device_pair()
+    f[OBS]['A1'] = '见「CN同窗明细」'
+    tab = f.create_sheet(WINDOW)
+    tab.append(['合成数据'])
+    tab.append(HEADERS[WINDOW])
+    for trial,lost,host,*_ in list(f[OBS].values)[2:]:
+        for start in (0,300):
+            tab.append([trial,lost,host,'run1','2026-12-01T00:00:00Z','2026-12-01T00:10:00Z',
+                        start,start+300,60 if start else 0,40 if start else 32,500,50,2,2,3,
+                        '0 / 10','TID1、TID2、TID3、TID4'])
+    return f,b
+
+
+class WindowReview(TestCase):
+    def test_match_and_legacy(self):
+        f,b=window_pair()
+        self.assertEqual(validate(f,b)['windowRows'], 2*(f[OBS].max_row-2))
+        self.assertIsNone(validate(*device_pair())['windowRows'])
+
+    def test_missing_sheet(self):
+        f,b=window_pair()
+        del f[WINDOW]
+        with self.assertRaisesRegex(ValueError,'缺失 CN同窗明细'):validate(f,b)
+
+    def test_window_tampering(self):
+        for col,value in [('D','other'),('H',290),('I',61),('J',31),('P','0 / 12'),('Q','TID1、TID2')]:
+            with self.subTest(col=col):
+                f,b=window_pair()
+                f[WINDOW][col+'3']=value
+                with self.assertRaisesRegex(ValueError,WINDOW):validate(f,b)
+
+    def test_host_shift(self):
+        f,b=window_pair()
+        f[WINDOW]['H3']=f[WINDOW]['G4']=240
+        with self.assertRaisesRegex(ValueError,'采样区间不同'):validate(f,b)
+
+    def test_per_window_device_peak(self):
+        f,b=window_pair()
+        f[DEVICE]['J3']=1
+        with self.assertRaisesRegex(ValueError,'设备分段或峰值不符'):validate(f,b)
+
+    def test_missing_survivor(self):
+        f,b=window_pair()
+        f[WINDOW].delete_rows(3,2)
+        with self.assertRaisesRegex(ValueError,'幸存主机不完整'):validate(f,b)
+
+    def test_deployment_labels_and_component_ids(self):
+        f,b,_=pair(observation=False)
+        components=f.create_sheet('组件实例')
+        components.append(['测试'])
+        components.append(['服务器','中心/AZ','组件类型','实例名称','实例ID'])
+        for book in (f,b):
+            for row in list(book['服务器清单'].rows)[2:]:
+                roles=row[3].value.split(' / ')
+                row[3].value=' / '.join(r+' · 计算接入' if '-CN' in r else r for r in roles)
+                if book is f:
+                    for role in roles:
+                        if '-CN' not in role:continue
+                        label,ordinal=role.rsplit('-CN',1)
+                        key={'账务':'TID1','清算':'TID2'}.get(label,label[-5:-1])
+                        components.append([row[0].value,row[1].value,'CN',role+' · 计算接入',key+'-CN'+ordinal])
+        self.assertEqual(validate(f,b)['lossRows'],96)
+        components['E3']='TID1-CN999'
+        with self.assertRaisesRegex(ValueError,'实例 ID'):validate(f,b)

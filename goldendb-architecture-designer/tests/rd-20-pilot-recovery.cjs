@@ -76,6 +76,23 @@ async function testWindowBoundaries(checked){
  const fail=(e,n)=>e.probeWindows.slice(0,n).forEach(w=>Object.assign(w,{successes:0,p99Ms:null}));
  const exact=await checked(e=>fail(e,2),'资料齐备，待独立签审');
  assert.deepEqual(exact.measurements[0].rto,[120,120]);
+ const atLimit=exact.measurements[0].probeProgress;
+ assert.deepEqual(atLimit.firstQualified,{from:3,to:4});
+ assert.equal(atLimit.lastFailure.window,2);
+ assert.match(api.measurementText(exact.measurements[0]),/第 3–4 窗.*RTO 120/);
+ const reset=await checked(e=>{
+  Object.assign(e.probeWindows[1],{attempts:100,successes:98,p99Ms:201});
+  e.probeWindows[4].p99Ms=300;
+ },'资料齐备，待独立签审');
+ const progress=reset.measurements[0].probeProgress;
+ assert.deepEqual(progress.lastFailure,{window:2,reasons:['错误率超限','P99 超限']});
+ assert.deepEqual(progress.firstQualified,{from:3,to:4});
+ assert.equal(progress.checked,6);
+ const boundary=await checked(e=>{
+  for(const v of e.probeWindows)Object.assign(v,{attempts:100,successes:99,p99Ms:200});
+ },'资料齐备，待独立签审');
+ assert.deepEqual(boundary.measurements[0].probeProgress.firstQualified,{from:1,to:2});
+ assert.equal(boundary.measurements[0].probeProgress.lastFailure,null);
  const over=await checked(e=>fail(e,3),'阻断');
  assert.deepEqual(over.measurements[0].rto,[150,120]);
  for(const [count,expected] of [[3,'待补材料'],[4,'阻断'],[5,'阻断']]){
@@ -83,6 +100,8 @@ async function testWindowBoundaries(checked){
   const m=r.measurements[0];
   assert.equal(m.probePrefix.continuousSeconds,30*count);
   assert.equal(m.probePrefix.window,count+1);
+  assert.equal(m.probeProgress.checked,count);
+  assert.deepEqual(m.probeProgress.firstQualified,count===5?{from:4,to:5}:null);
   assert.equal(m.probePrefix.firstQualifiedSeconds,count===5?150:null);
   assert(!m.rto&&!m.rpo);
   assert.match(api.measurementText(m),/目标 120 秒/);
@@ -113,6 +132,75 @@ async function testWindowBoundaries(checked){
  assert.equal(loss.measurements[0].lossAgeLowerBoundSeconds,1);
  assert(!loss.measurements[0].rpo&&!loss.measurements[0].rto);
  console.log('PASS T16 exact cutoff, interrupted prefix, overlap, partial confirmation and conflicting effects');
+}
+async function testReconciliation(checked){
+ const run=async (edit,status='阻断')=>{
+  const r=await checked(e=>{attachPostings(e);edit(e);},status);
+  const line=r.measurements[0];
+  assert.deepEqual(line.rto,[60,120]);
+  if(status!=='资料齐备，待独立签审')assert.equal(line.matchedPostingRequests,undefined);
+  return line;
+ };
+ const gap=await run(e=>e.confirmed.pop(),'待补材料');
+ assert.equal(gap.rpo,undefined);
+ assert.equal(gap.reconciliation.confirmed,1);
+ assert.match(api.measurementText(gap),/确认清单 1\/2/);
+ for(const edit of [
+  e=>e.participantRegister.rows[0].tenantId='other',
+  e=>e.applicationRegister.rows[0].confirmedAt=at(-2),
+  e=>e.applicationRegister.rows[1]=structuredClone(e.applicationRegister.rows[0]),
+  e=>e.observed[1].effectCount=2,
+  e=>e.observed[1].gtm='absent',
+  e=>e.participantRegister.rows[1].gtid='other-for-missing',
+  e=>e.applicationRegister.rows[1].idempotencyKey='different-for-missing',
+  e=>e.applicationRegister.rows[1].confirmedAt=at(-301),
+  e=>e.observed.push(structuredClone(e.observed[1])),
+  e=>e.postingRegister.rows[1].postingIds=['entry-x'],
+  e=>e.observed[1].requestId='third'
+ ])assert(!(await run(e=>{e.confirmed.pop();edit(e);})).rpo);
+ for(const edit of [
+  e=>e.observed.push(structuredClone(e.observed[0])),
+  e=>e.confirmed.push(structuredClone(e.confirmed[0])),
+  e=>e.participantRegister.runId='other',
+  e=>{e.dnSource=null;e.observed[0].effectCount=2;},
+  e=>{e.gtmSource=null;e.participantRegister.rows[0].gtid='other';},
+  e=>{e.confirmationStart=at(-1);e.observed[1].effectCount=2;},
+  e=>{e.confirmationCount=null;e.observed[0].effectCount=2;},
+  e=>{e.confirmed[0].confirmedAt=e.applicationRegister.rows[0].confirmedAt=at(-300.001);},
+  e=>{e.confirmed[0].confirmedAt=e.applicationRegister.rows[0].confirmedAt=at(.001);}
+ ])assert(!(await run(edit)).rpo);
+ const exact=await run(e=>{
+  e.confirmed[0].confirmedAt=e.applicationRegister.rows[0].confirmedAt=at(-300);
+  e.confirmed[1].confirmedAt=e.applicationRegister.rows[1].confirmedAt=at(0);
+  e.observed.reverse();e.applicationRegister.rows.reverse();
+ },'资料齐备，待独立签审');
+ assert.equal(exact.matchedPostingRequests,2);
+ assert.deepEqual(exact.rpo,[0,0]);
+ const missing=await run(e=>{e.observed.pop();e.postingRegister.rows.shift();},'待补材料');
+ assert.equal(missing.reconciliation.observed,1);
+ assert.equal(missing.reconciliation.postings,1);
+ assert.equal(missing.reconciliation.common,0);
+ const hidden=await checked(e=>{e.appSource=null;e.observed[0].effectCount=2;},'阻断');
+ assert(!hidden.measurements[0].rto&&!hidden.measurements[0].rpo);
+ await run(e=>{e.confirmed=[];e.observed[1].effectCount=2;});
+ await run(e=>{e.confirmed=[];},'待补材料');
+ assert.match(api.measurementText(missing),/恢复记录 1\/2.*外部流水 1\/2/);
+ const dup=await run(e=>e.observed.push(structuredClone(e.observed[0])));
+ assert.match(api.measurementText(dup),/恢复记录重复 1/);
+ assert(!JSON.stringify(dup.reconciliation).includes('idem-'));
+ const wrong=await run(e=>e.postingRegister.runId='other');
+ assert.equal(wrong.reconciliation.postings,undefined);
+ assert.equal(wrong.rpo,undefined);
+ const incompletePosting=await run(e=>e.postingRegister.rows.pop(),'待补材料');
+ assert.equal(incompletePosting.rpo,undefined);
+ const out=await run(e=>{e.postingRegister.rows[0].postingIds=[];});
+ assert.equal(out.matchedPostingRequests,undefined);assert.equal(out.rpo,undefined);
+ const lower=await run(e=>{
+  e.postingRegister.rows.pop();e.postingRegister.rows[0].postingIds=[];
+  Object.assign(e.observed[0],{app:'absent',gtm:'absent',effectCount:0,dnResults:[{groupId:'t1-g1',result:'absent'}]});
+ });
+ assert.equal(lower.lossAgeLowerBoundSeconds,1);assert(!lower.rpo);
+ console.log('PASS T16 partial confirmations, duplicates, source gaps, independent registers, cutoff ±1 ms and cross-run evidence');
 }
 async function testDrillBinding(f){
  const {canonical}=require('../dn-capacity-matching.js');
@@ -166,7 +254,35 @@ async function testDrillBinding(f){
  assert.match(api.measurementText(valid.measurements[0]),/运行 run-host-loss.*构建 6\.2\.1-test/);
  console.log('PASS T16 freeze consistency, run identity, mixed omissions, null JSON and independent RTO');
 }
+// Direct contract boundary tests. Uploaded originals also have a separate 512 KiB byte limit.
+function testWindowGridLimits(){
+ const targets=recover.loadTargets().map((t,i)=>({...t,probeId:'p',intervalSeconds:1,
+  startAt:at(i?1:0),endAt:at(i?2049:1),minGoodPerSecond:1,maxErrorsPermille:0,maxP99Ms:1}));
+ assert(recover.validLoadTargets(targets));
+ assert(!recover.validLoadTargets([targets[0],{...targets[1],endAt:at(2050)}]));
+ const f={sha256:'synthetic',payload:{product:{targetVersion:'test'},criteria:{loadTargets:targets}}};
+ const trace=recover.traceTemplate(f),summary=recover.loadTemplate(f);
+ for(const doc of [trace,summary]){
+  doc.capacitySha256='cap';
+  doc.workloads.forEach((w,i)=>{
+   Object.assign(w,{runId:'r'+i,sourceRef:'test'});
+   if(i)Object.assign(w,{batchStartAt:at(1),batchEndAt:at(2049)});
+   w.windows=Array.from({length:i?2048:1},(_,k)=>({startAt:at(i+k),endAt:at(i+k+1),
+    ...(doc===trace?{errors:0,successMs:[[0,1]]}:{attempts:1,successes:1,p99Ms:0})}));
+  });
+ }
+ const verify=()=>recover.traceLoad(f,trace,summary,'cap',Date.parse(at(2049)));
+ assert.deepEqual(verify().rows.map(r=>r.matched),[1,2048]);
+ trace.workloads[1].windows=trace.workloads[1].windows.filter((_,i)=>i%2===0);
+ const partial=verify(),row=partial.rows[1];
+ assert.equal(row.matched,1024);assert.equal(row.coverage.missingTrace.length,1024);
+ assert.equal(row.coverage.missingTrace.at(-1),2048);
+ const line=api.fieldLoadText({fieldLoad:{rows:[]},capacityTrace:partial}).at(-1);
+ assert.match(line,/2、4、6、8、10、12、…/);assert(line.length<200);
+ console.log('PASS T16 approved 1 and 2048 windows, 2049 rejected, compact display and full gap list');
+}
 async function testFieldLoad(){
+ testWindowGridLimits();
  const v=fixture(),criteria=api.fieldCriteriaTemplate(mode,scope);
  for(const [i,t] of criteria.loadTargets.entries())Object.assign(t,{probeId:'business',intervalSeconds:30,
   startAt:'2026-12-01T07:0'+i+':00Z',endAt:'2026-12-01T07:0'+(i+1)+':00Z',
@@ -225,6 +341,47 @@ async function testFieldLoad(){
  }
  const diff=await changeTrace((t,w,s)=>{w.windows.shift();s.successMs=[[199,990]];},'阻断');
  assert.deepEqual(diff.capacityTrace.rows[1].difference,{index:2,field:'p99Ms',calculated:199,reported:200});
+ // R47: equal counters cannot establish an identity or a shared batch time span.
+ for(const side of ['trace','summary']){
+  for(const key of ['runId','sourceRef','batchStartAt','batchEndAt']){
+   const pending=await check((x,n,p,write,t)=>{(side==='trace'?t.workloads[1]:p)[key]=null;},'待补材料');
+   const row=pending.capacityTrace.rows[1];
+   assert.equal(row.matched,0);assert.equal(row.status,'待核验');
+   assert.match(row.message,side==='trace'?/采集侧/:/填报侧/);
+   assert.equal(pending.capacityTrace.rows[0].matched,2);
+  }
+  for(const patch of [{batchStartAt:null,batchEndAt:'2026-12-01T07:01:59.999Z'},
+    {batchEndAt:null,batchStartAt:'2026-12-01T07:01:00.001Z'},{batchStartAt:null,batchEndAt:'invalid'}]){
+   const bad=await check((x,n,p,write,t)=>Object.assign(side==='trace'?t.workloads[1]:p,patch),'阻断');
+   assert.match(bad.capacityTrace.rows[1].message,/跑批时间/);
+  }
+ }
+ const partial=await check((x,n,p,write,t)=>{p.windows.shift();t.workloads[1].windows.pop();},'待补材料');
+ assert.deepEqual(partial.capacityTrace.rows[1].coverage,{missingTrace:[2],missingSummary:[1],missingBoth:[],conflicts:[]});
+ assert.match(api.fieldLoadText(partial).at(-1),/仅采集侧缺少.*序号 2.*仅填报侧缺少.*序号 1/);
+ const both=await check((x,n,p,write,t)=>{p.windows.shift();t.workloads[1].windows.shift();},'待补材料');
+ assert.deepEqual(both.capacityTrace.rows[1].coverage.missingBoth,[1]);
+ assert.equal(both.capacityTrace.rows[1].matched,1);
+ const several=await changeTrace((t,w)=>{
+  w.windows[0].successMs=[[199,990]];
+  w.windows[1].successMs=[[198,991]];
+ },'阻断');
+ const detail=several.capacityTrace.rows[1];
+ assert.deepEqual(detail.coverage.conflicts,[1,2]);
+ assert.deepEqual(detail.differences.map(x=>x.field),['p99Ms','attempts','successes','p99Ms']);
+ assert.deepEqual(detail.difference,detail.differences[0]);assert.equal(detail.matched,0);
+ const first=await changeTrace((t,w)=>{w.windows[0].errors=9;},'阻断');
+ assert.equal(first.capacityTrace.rows[1].matched,1);
+ const noId=await changeTrace((t,w)=>{w.runId=null;w.windows[0].errors=9;},'阻断');
+ assert.equal(noId.capacityTrace.rows[1].matched,0);
+ assert.match(noId.capacityTrace.rows[1].message,/请求数.*运行编号/);
+ const noMix=await changeTrace((t,w)=>{w.runId='other';w.windows[0].errors=9;},'阻断');
+ assert(!noMix.capacityTrace.rows[1].coverage);assert.equal(noMix.capacityTrace.rows[1].matched,0);
+ const stamp=await changeTrace((t,w)=>{w.windows[0].startAt=w.windows[0].startAt.replace('Z','.000Z');},'资料齐备，待独立签审');
+ assert.equal(stamp.capacityTrace.rows[1].matched,2);
+ const shifted=await changeTrace((t,w)=>{w.windows[1].startAt='2026-12-01T07:01:30.001Z';},'阻断');
+ assert.match(shifted.capacityTrace.rows[1].message,/第 2 条记录.*间隔/);
+ console.log('PASS T16 unbound identity, partial batch contradictions, disjoint gaps, multiple differences, UTC alignment');
  const duplicate=await check((x,n)=>n.windows.unshift({...n.windows[0],p99Ms:199}),'阻断');
  assert.equal(duplicate.fieldLoad.status,'阻断');
  assert.equal(duplicate.capacityTrace.status,'阻断');
@@ -312,6 +469,7 @@ async function testFieldLoad(){
   assert.equal(r.status,expected,JSON.stringify(r.issues));assert.equal(r.canDeploy,false);assert.equal(r.authenticated,false);return r;
  };
  await testWindowBoundaries(checked);
+ await testReconciliation(checked);
  const good=await checked(()=>{},'资料齐备，待独立签审');
  assert.equal(good.drillCoverage.measured,7);
  assert.deepEqual(good.drillCoverage.fieldChecks,['正常业务','峰值与跑批重叠']);

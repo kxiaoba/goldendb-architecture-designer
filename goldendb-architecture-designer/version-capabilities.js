@@ -95,7 +95,7 @@ function productModelIssue(productId){
  if(productId==='goldendb-lite-v7')return 'Lite V7 没有 CN/GTM。请使用 GoldenDB Lite V7 集中式规划入口；当前计算页不生成 Lite 实例或服务器清单。';
  return null;
 }
-function resolvePlanningProduct(key,rawBuild){
+function resolvePlanningProduct(key,rawBuild,entry){
  const p=typeof key==="string"&&Object.hasOwn(PLANNING_PRODUCTS,key)?PLANNING_PRODUCTS[key]:null;
  if(!p)return {issue:productModelIssue(null),field:'planningProduct'};
  const modelIssue=productModelIssue(p.productId);
@@ -105,6 +105,8 @@ function resolvePlanningProduct(key,rawBuild){
    if(build.status==="conflict")return {...p,issue:build.message+" "+boundary,field:'planningBuild'};
    return {...p,issue:boundary,field:'planningProduct'};
  }
+ // Only the interactive planner can create an unbound draft.
+ if(entry==="planning-draft"&&build.status==="missing")return {...p,key,targetVersion:"",issue:null};
  if(build.targetVersion) {
    return {...p,targetVersion:build.targetVersion,key,issue:null,
      ...(build.status==="alias"?{buildAlias:{raw:build.raw,source:build.source}}:{})};
@@ -125,7 +127,7 @@ function effectiveDeploymentShape(distributed,total){
   return distributed===total?"distributed":"mixed";
 }
 function assessPlanningDeployment({key,rawBuild,carrier,topology,entry}) {
-  const product=resolvePlanningProduct(key,rawBuild);
+  const product=resolvePlanningProduct(key,rawBuild,entry);
   const mode=typeof topology==="string"&&Object.hasOwn(TOPOLOGY_MATRIX,topology)?TOPOLOGY_MATRIX[topology]:null;
   const source=product.productId==="goldendb-v6"?"v6":product.productId==="goldendb-v7"?"v7":
     product.productId==="goldendb-lite-v7"?"lite":null;
@@ -152,7 +154,7 @@ function assessPlanningDeployment({key,rawBuild,carrier,topology,entry}) {
     rows.push(["操作系统适配","公开清单（产品族）",family+" 在 x86 平台的适配记录示例：OpenCloudOS 9、TencentOS 4。项目需核对数据库补丁、操作系统小版本、CPU 型号和部署方式。"]);
     sources.push(PUBLIC_DEPLOYMENT_SOURCES.opencloudos,PUBLIC_DEPLOYMENT_SOURCES.tencentos);
   }
-  const buildStatus=build?.targetVersion?"完整构建已填写":build?.status==="conflict"?"产品与版本冲突":"完整构建待补";
+  const buildStatus=build?.targetVersion?"完整构建已填写":build?.status==="conflict"?"产品与版本冲突":entry==="planning-draft"&&build?.status==="missing"?"未绑定版本 · 仅规划":"完整构建待补";
   const buildDetail=build?.targetVersion?`${build.targetVersion}。公开架构资料不等于该构建的部署支持证明；需提供绑定当前方案的证据。`
     :build?.message??"从安装包或现网版本页复制完整构建，材料逐字匹配。";
   rows.push(["构建与支持证据",buildStatus,buildDetail]);

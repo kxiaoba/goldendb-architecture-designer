@@ -34,6 +34,28 @@ module.exports = async function checkDeploymentMatrix(save) {
     const full=buildExcelSheets(data),brief=buildConciseExcelSheets(data,full);
     const matrix=full.find(s=>s.name==='组网规划'),instances=full.find(s=>s.name==='组件实例').rows.slice(2);
     compare(matrix,brief.find(s=>s.name==='组网规划'),'full / brief');
+    const map=full.find(s=>s.name==='组网架构图'),table=document.querySelector('#topology .architecture-map table');
+    compare(map,brief.find(s=>s.name==='组网架构图'),'map variants');
+    const mapped=[...table.querySelectorAll('td[data-instance]')];
+    const pairs=mapped.map(el=>JSON.stringify([el.dataset.server,el.dataset.instance])).sort();
+    compare(pairs,hosts.flatMap(h=>h.roles.map(r=>JSON.stringify([h.id,r]))).sort(),'map placements');
+    compare([...table.querySelectorAll('.arch-band')].map(e=>e.textContent),['管理层','计算层','存储层'],'three layers');
+    const displayed=[...table.rows].map((row,i)=>{
+      const values=Array(map.widths.length).fill('');
+      let c=2;
+      for(const cell of row.cells){
+        const index=i===0?cell.cellIndex:cell.classList.contains('arch-band')?0:cell.classList.contains('arch-tenant')?1:c++;
+        values[index]=cell.textContent;
+        if(cell.dataset.server){
+          const h=hosts.find(h=>h.id===cell.dataset.server);
+          check(h.azIndex===index-2&&cell.textContent.includes(h.id),'map site');
+          check(cell.classList.contains('arch-primary')===cell.dataset.instance.endsWith('-Master'),'map primary');
+        }
+      }
+      return values;
+    });
+    compare(displayed,map.rows.slice(1),'displayed cells');
+    if(sample==='multi')save('displayed.json',new TextEncoder().encode(JSON.stringify(displayed)));
     const expected=new Map(hosts.map(h=>[h.id,h]));
     check(expected.size===hosts.length&&hosts.length>0,'host identity');
     let masters=0,roles=0;

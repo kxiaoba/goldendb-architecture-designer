@@ -116,6 +116,7 @@ def reconcile(full,brief):
     directory=records(tables['服务器清单'],['服务器','中心/AZ','CN数','实例明细'])
     require(len(directory)==state['实际服务器'],'实际服务器总数不符')
     inventory,seen,placed={},set(),Counter()
+    expected_cn = Counter()
     for r in directory:
         host,site,n=r['服务器'],r['中心/AZ'],r['CN数']
         require(isinstance(host,str) and host.strip() and host not in inventory, '主机 ID 重复或缺失 '+str(host))
@@ -123,6 +124,8 @@ def reconcile(full,brief):
         roles=str(r['实例明细']).split(' / ')
         members=Counter()
         for role in roles:
+            display = role
+            role = role.removesuffix(' · 计算接入')
             if not re.search(r'-CN\d+$',role):
                 continue
             require(role in targets, host+' 无法唯一映射 '+role+'，分池、改名或自定义标签请用原工具核对')
@@ -130,11 +133,17 @@ def reconcile(full,brief):
             seen.add(role)
             key,planned=targets[role]
             require(site==planned,role+' 所在中心与预期不符')
+            expected_cn[host,site,display,key+'-CN'+role.rsplit('-CN',1)[1]] += 1
             members[key]+=1
             placed[site]+=1
         require(sum(members.values())==n,host+' 实例明细和 CN 数不符')
         inventory[host]=(site,members)
     require(seen==set(targets),'服务器清单缺少目标 CN')
+    if '组件实例' in full.sheetnames:
+        components = records(rows(full,'组件实例'), ['服务器','中心/AZ','组件类型','实例名称','实例ID'])
+        actual_cn = Counter((r['服务器'],r['中心/AZ'],r['实例名称'],r['实例ID'])
+                            for r in components if r['组件类型']=='CN')
+        require(actual_cn == expected_cn, '组件实例与服务器清单的 CN 主机、名称或实例 ID 不符')
     for i,site in enumerate(sites):
         lines=str(network[4][1+i*6]).splitlines()
         count=sum(zone==site for zone,_ in inventory.values())
@@ -229,7 +238,8 @@ def report(full_path,brief_path,dest,*,audit=False,policy=None,browser=None):
             ['有匹配记录的失效主机数',info['observedHosts']],
             ['观测核对行数',info['coverageRows'] if info['coverageRows'] is not None else '旧版未提供'],
             ['设备核对行数',info['deviceRows'] if info['deviceRows'] is not None else '旧版未提供'],
-            ['五张表与网页逐行核对' if info['deviceRows'] is not None else '四张表与网页逐行核对' if info['coverageRows'] is not None else '三张表与网页逐行核对','一致' if info['browserCompared'] else '未提供页面记录'],
+            ['同窗明细行数',info['windowRows'] if info['windowRows'] is not None else '旧版未提供'],
+            ['六张表与网页逐行核对' if info['windowRows'] is not None else '五张表与网页逐行核对' if info['deviceRows'] is not None else '四张表与网页逐行核对' if info['coverageRows'] is not None else '三张表与网页逐行核对','一致' if info['browserCompared'] else '未提供页面记录'],
             ['严格核对范围','同一方案的联机 TPS 和 QPS。检查失效数量、预算、指标算术和观测关联。未复核实测来源、容量标定和生产资格。']]
     else:
         checks=[['核对范围','仅按落位数复算，未检查审计表。需要逐行核对时请附加 --audit。']]

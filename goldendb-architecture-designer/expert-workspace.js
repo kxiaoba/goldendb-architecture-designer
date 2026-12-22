@@ -7,9 +7,9 @@ const steps=$('expertSteps'),panel=document.querySelector('.input-panel'),busine
 const token=location.hash.match(/^#workspace-([a-f0-9]{32})$/)?.[1];
 const embedded=!!token&&root.parent!==root;
 const hints={
-  project:'先确认环境、目标产品、完整构建与站点，再核对业务需求。',
+  project:'先确认环境、产品模板与站点。规划阶段可留空构建号。',
   tenant:'检查租户、组网和来源。完成差异预览与隔离试算，再确认应用。',
-  load:'区分联机峰值和批量窗口，按目标环境标定 CN、DN。',
+  load:'先核对增长和容量水位。有匹配压测数据时，可在第一步切换高级计算方式。',
   host:'确认物理资源、预留水位、混部和反亲和，再看逐机落位。',
   verify:'核对结构、风险与实施材料。规划结果不代表已通过上线验收。',
   all:'显示全部输入。切换步骤不会重置参数。'
@@ -103,7 +103,7 @@ function receiveApplied(mapping,applicationRevision){
 function overview(){
   const mode=$('designModule').value==='business'?$('deploymentMode'):$('reverseDeploymentMode');
   const label=[mode.selectedOptions[0]?.textContent,$('planningProduct').value||'产品待选',
-    $('planningBuild').value||'构建待填',$('summaryDeliveryStage').textContent].join(' · ');
+    $('planningBuild').value||'版本未绑定',$('summaryDeliveryStage').textContent].join(' · ');
   const response={type:'overview',epoch,label,totals:null,reason:'专业参数已保留，尚无与本次需求一致的落位。请核对组网、绑定租户并确认应用。'};
   const review=file&&handed&&wizard.assess(file.inputs).network.specialReview;
   if(review)response.label+=' · 快速交接的'+review;

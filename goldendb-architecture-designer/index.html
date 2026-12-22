@@ -55,7 +55,7 @@
           </div>
 
           <nav id="expertSteps" class="expert-steps" aria-label="专业设计步骤" hidden>
-            <button type="button" data-step="project">1 版本与组网</button>
+            <button type="button" data-step="project">1 产品与组网</button>
             <button type="button" data-step="tenant">2 租户与交接</button>
             <button type="button" data-step="load">3 性能标定</button>
             <button type="button" data-step="host">4 主机与部署</button>
@@ -98,11 +98,11 @@
                 <option value="lite-v7">GoldenDB Lite V7 集中式（使用独立规划页）</option>
               </select>
             </label>
-            <label class="field"><span>完整版本 / 构建号</span>
-              <input id="planningBuild" type="text" maxlength="96" placeholder="从安装包清单或现网版本页复制">
+            <label class="field"><span>版本 / 构建号（选填）</span>
+              <input id="planningBuild" type="text" maxlength="96" placeholder="留空可生成规划草案">
             </label>
           </div>
-          <p class="field-help">从安装包或现网版本页复制完整值。评审材料须逐字匹配。</p>
+          <p class="field-help">规划可留空。绑定实施证据时，再按安装包填写完整构建号。</p>
           <label class="field"><span>部署载体</span><select id="planningCarrier">
             <option value="physical">物理机</option>
             <option value="container">容器（概念核对）</option>
@@ -215,6 +215,14 @@
               </select>
             </label>
 
+            <label class="field"><span>负载规划方式</span>
+              <select id="onlineSizingBasis">
+                <option value="demand" selected>按业务峰值反推每核需求</option>
+                <option value="dual">高级 · 按实测 TPS 和 QPS 估算数量</option>
+                <option value="converted">高级 · 按已采样的 SQL / 事务换算</option>
+              </select>
+              <small id="demandGuide">各租户分别填写同一峰段的数据库 TPS、SQL QPS 和数据量。每个生产 AZ 独立承载完整需求。没有压测时只出组网草案。</small>
+            </label>
             <div class="tenant-editor-section">
               <div class="section-headline">
                 <div>
@@ -239,17 +247,17 @@
             <div class="divider"></div>
 
             <label class="field"><span>生产同租户单机 CN 上限（项目策略）</span><input id="businessProductionTenantCnLimit" type="number" min="1" value="1"><small>默认分散；提高上限前核对单机故障损失和剩余负载能力。</small></label>
-            <div class="section-label">CN 计算节点公式</div>
+            <div class="section-label" id="cnBasisHeading">CN 与增长参数</div>
             <label class="field"><span>CN 标定水位口径</span><select id="cnCalibrationWaterMode"><option value="raw">原始标定，再乘目标水位</option><option value="safe">标定已含目标水位，不再折减</option></select></label>
             <label class="field"><span>CN 标定来源（建议填写）</span><input id="cnCalibrationSource" maxlength="240" placeholder="记录构建、机型和压测报告编号"></label>
             <div class="grid-two">
-              <label class="field"><span>联机性能计算口径</span><select id="onlineSizingBasis"><option value="dual">独立录入 TPS 和 QPS</option><option value="converted">仅诊断：按有依据的 SQL/事务换算</option></select></label>
+
               <label class="field" hidden><span>实测每数据库事务 SQL 执行数</span><input id="sqlPerTxn" type="number" min="1" step="any" disabled><small>同一工作负载采样窗内，用成功 SQL 执行数除以成功数据库事务数，注明采集来源；不要拿接口 TPS 替代数据库 TPS。</small></label>
               <label class="field" hidden><span>SQL/事务采样来源</span><input id="sqlPerTxnSource" maxlength="240" disabled placeholder="监控报表、时间窗口和负载范围"></label>
-              <label class="field"><span>CN 单物理核 SQL QPS 标定</span><input id="cnReferenceQpsPerCore" type="number" min="0.01" step="any" placeholder="同构建、规格和 SQL 模型下的实测"></label>
-              <label class="field"><span>单主 DN 整实例本地 SQL QPS 标定</span><input id="dnReferenceQps" type="number" min="0.01" step="any" placeholder="与 DN 的 TPS 标定采用相同水位口径"></label>
+              <label class="field"><span>CN 每核 SQL QPS 标定</span><input id="cnReferenceQpsPerCore" type="number" min="0.01" step="any" placeholder="同构建、规格和 SQL 模型下的实测"></label>
+              <label class="field"><span>单主 DN 整实例 SQL QPS 标定</span><input id="dnReferenceQps" type="number" min="0.01" step="any" placeholder="与 DN 的 TPS 标定采用相同水位口径"></label>
               <label class="field">
-                <span>单核 TPS K</span>
+                <span>CN 每核 TPS 标定（示例 50）</span>
                 <input id="singleCoreTps" type="number" min="1" value="50">
               </label>
               <label class="field">
@@ -280,14 +288,14 @@
             <div class="section-headline parameter-headline">
               <div>
                 <span class="section-label">DN 分片与单节点规格规划</span>
-                <small>录入容量水位和同一套 DN 性能标定，页面统一计算单核 TPS、性能分片数及每分片 DN 规格。标定仅用于初算，生产必须使用同机型、同 SQL 模型完成 POC 校准。</small>
+                <small class="calibration-only">录入容量水位和同一套 DN 性能标定，页面统一计算单核 TPS、性能分片数及每分片 DN 规格。标定仅用于初算，生产必须使用同机型、同 SQL 模型完成 POC 校准。</small>
               </div>
             </div>
             <div class="dn-planning-section">
               <section class="dn-planning-group">
                 <div class="dn-planning-group-title">
                   <strong>规划输入</strong>
-                  <span>容量水位独立参与容量分片；核数、内存、性能与事务模型须来自同一标定。</span>
+                  <span class="calibration-only">容量水位独立参与容量分片；核数、内存、性能与事务模型须来自同一标定。</span>
                 </div>
                 <div class="grid-two dn-planning-fields">
                   <label class="field"><span>DN 性能标定单位</span><select id="dnCalibrationUnit"><option value="instanceTps">整实例 TPS</option><option value="coreQps">单核 QPS（需匹配事务模型）</option></select></label>
@@ -313,10 +321,10 @@
                     <input id="dnReferenceTps" type="number" min="1" value="2000">
                   </label>
                 </div>
-                <p class="dn-planning-note">整实例 TPS 默认参考：16C / 64GB / 2000TPS。单核 1000QPS 为待验证项目输入，不是产品上限；须补齐匹配事务模型与来源。客户机型须使用同机型 POC 标定。</p>
+                <p class="dn-planning-note calibration-only">整实例 TPS 默认参考：16C / 64GB / 2000TPS。单核 1000QPS 为待验证项目输入，不是产品上限；须补齐匹配事务模型与来源。客户机型须使用同机型 POC 标定。</p>
               </section>
 
-              <section class="dn-planning-group dn-planning-result">
+              <section class="dn-planning-group dn-planning-result calibration-only">
                 <div class="dn-planning-group-title">
                   <strong>自动计算结果</strong>
                   <span>只读结果，修改上方标定参数后自动联动。</span>
@@ -701,7 +709,7 @@
             </div>
             <div class="canvas-actions">
               <div class="legend">
-                <span>机房 / 部署层 / 机柜 / 服务器</span>
+                <span>管理层 / 计算层 / 存储层</span>
               </div>
               <button id="downloadTopologyBtn" class="ghost-btn export-btn" type="button">下载组网规划 PNG</button>
             </div>
@@ -797,16 +805,30 @@
                 <summary>核对证据原件摘要</summary>
                 <p class="field-help">先导入带证据编号的复建记录。下载模板，从独立受控清单填写原件名和 SHA-256。原件只在本机读取，报告不含文件内容。</p>
                 <button type="button" class="ghost-btn" id="rebuildIndex" disabled>下载证据清单模板 JSON</button>
-                <label class="field"><span>填好的证据清单 JSON（≤ 16 MiB）</span>
+                <label class="field"><span>本次证据清单 JSON（≤ 16 MiB）</span>
                   <input type="file" id="rebuildIndexFile" accept=".json,application/json" disabled>
                 </label>
-                <label class="field"><span>证据原件（可多选，最多 256 份，合计 ≤ 64 MiB）</span>
+                <label class="field"><span>本次证据原件（可多选，最多 256 份，合计 ≤ 64 MiB）</span>
                   <input type="file" id="rebuildOriginals" multiple disabled>
                 </label>
                 <button type="button" class="ghost-btn" id="rebuildVerify" disabled>核对原件摘要</button>
                 <div id="rebuildDigestStatus" role="status"></div>
                 <div id="rebuildDigestLinks" style="min-width:0;overflow-wrap:anywhere"></div>
                 <button type="button" class="ghost-btn" id="rebuildDigests" disabled>下载原件摘要报告 JSON</button>
+                <details>
+                  <summary>对照两次同号原件</summary>
+                  <p class="field-help">先在「对照更正前后的复建记录」选择上次记录。沿用上方本次清单和原件，在此补充上次材料。两份清单各自绑定对应记录。原件可留空查看缺件。</p>
+                  <label class="field"><span>上次证据清单 JSON（≤ 16 MiB）</span>
+                    <input type="file" id="rebuildPriorIndex" accept=".json,application/json" disabled>
+                  </label>
+                  <label class="field"><span>上次证据原件（可多选，最多 256 份，合计 ≤ 64 MiB）</span>
+                    <input type="file" id="rebuildPriorFiles" multiple disabled>
+                  </label>
+                  <button type="button" class="ghost-btn" id="rebuildCompareFiles" disabled>对照同号原件</button>
+                  <p id="rebuildOriginalStatus" role="status"></p>
+                  <div id="rebuildOriginalLinks" style="min-width:0;overflow-wrap:anywhere"></div>
+                  <button type="button" class="ghost-btn" id="rebuildOriginalReport" disabled>下载同号原件对照报告 JSON</button>
+                </details>
               </details>
               <p class="field-help">仅比较本地填报值，不验证证据真实性，不授予部署或偏差批准。<a href="./docs/implementation-review-guide.md">填写说明</a></p>
             </details>

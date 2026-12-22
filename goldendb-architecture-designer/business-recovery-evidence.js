@@ -34,14 +34,16 @@ function probeMeasurement(input,target,start,end){
  const windows=input.probeWindows,m=target.method;
  if(!Array.isArray(windows)||!windows.length||windows.length>2048)return {pending:'探针窗口资料不完整。'};
  let n=0,qualified=null,cursor=start;
+ const progress={intervalSeconds:m.intervalSeconds,required:m.steadyWindows,checked:0,
+  firstQualified:null,lastFailure:null};
  const overdue=()=>qualified===null?cursor-start>=target.rtoTargetSeconds*1000:qualified-start>target.rtoTargetSeconds*1000;
  // Only the contiguous prefix can prove a missed deadline. Never stitch across a gap.
  function interrupted(index,reason,invalid=false){
   const prefix={window:index+1,reason,continuousSeconds:(cursor-start)/1000,
    firstQualifiedSeconds:qualified===null?null:(qualified-start)/1000,targetSeconds:target.rtoTargetSeconds};
   const message='第 '+prefix.window+' 个探针窗口'+reason+'。';
-  if(overdue())return {prefix,blocked:'连续探针记录已证明超过恢复时限。'+message};
-  return invalid?{prefix,blocked:message}:{prefix,pending:message};
+  if(overdue())return {progress,prefix,blocked:'连续探针记录已证明超过恢复时限。'+message};
+  return invalid?{progress,prefix,blocked:message}:{progress,prefix,pending:message};
  }
  for(const [i,w] of windows.entries()){
   if(!exact(w,['startAt','endAt','attempts','successes','p99Ms'])||
@@ -54,39 +56,84 @@ function probeMeasurement(input,target,start,end){
   if(wEnd>end)return interrupted(i,'超出演练结束时间');
   if(wEnd-wStart!==m.intervalSeconds*1000)return interrupted(i,'长度与批准间隔不符');
   cursor=wEnd;
-  const good=w.attempts>=m.minRequests&&w.successes>=m.minGoodPerSecond*m.intervalSeconds&&
-    w.p99Ms!==null&&w.p99Ms<=m.maxP99Ms&&(w.attempts-w.successes)*1000<=m.maxErrorsPermille*w.attempts;
-  n=good?n+1:0;if(n>=m.steadyWindows&&qualified===null)qualified=cursor;
+  progress.checked=i+1;
+  // Later samples still need structural validation but cannot move the first recovery point.
+  if(qualified!==null)continue;
+  const reasons=[];
+  if(w.attempts<m.minRequests)reasons.push('请求数不足');
+  if(w.successes<m.minGoodPerSecond*m.intervalSeconds)reasons.push('成功吞吐不足');
+  if((w.attempts-w.successes)*1000>m.maxErrorsPermille*w.attempts)reasons.push('错误率超限');
+  if(w.p99Ms!==null&&w.p99Ms>m.maxP99Ms)reasons.push('P99 超限');
+  if(reasons.length){
+   n=0;
+   progress.lastFailure={window:i+1,reasons};
+  }else if(++n===m.steadyWindows){
+   qualified=cursor;
+   progress.firstQualified={from:i+2-n,to:i+1};
+  }
  }
  if(end-cursor>=m.intervalSeconds*1000)return interrupted(windows.length,'缺失，结束前仍有完整窗口未采样');
  const seconds=qualified===null?null:Math.ceil((qualified-start)/1000);
- if(overdue())return {seconds,blocked:'应用恢复超过冻结 RTO 目标。'};
- return seconds===null?{pending:'未覆盖恢复达标窗口。'}:{seconds};
+ if(overdue())return {progress,seconds,blocked:'应用恢复超过冻结 RTO 目标。'};
+ return seconds===null?{progress,pending:'未覆盖恢复达标窗口。'}:{progress,seconds};
+}
+// Count distinct IDs, not rows. An intersection measures coverage, not agreement.
+function requestCoverage(input){
+ const declared=int(input.confirmationCount,1,5000)?input.confirmationCount:null;
+ const summary={declared,duplicates:{}},identities=new Map();
+ let identityConflict=false;
+ const sources=[['confirmed',input.confirmed],['observed',input.observed]];
+ let complete=true;
+ for(const [key,name] of [['applicationRegister','application'],['participantRegister','participants'],['postingRegister','postings']]){
+  const source=input[key];
+  if(!Object.hasOwn(input,key))continue;
+  if(source?.runId===input.runId)sources.push([name,source.rows]);
+  else complete=false;
+ }
+ let common=null;
+ for(const [name,rows] of sources){
+  if(!Array.isArray(rows)||rows.length>5000){complete=false;continue;}
+  const ids=new Set();
+  let duplicates=0;
+  for(const row of rows){
+   if(!text(row?.requestId,160))continue;
+   if(ids.has(row.requestId))duplicates++;
+   ids.add(row.requestId);
+   // Even if a confirmation is missing, the submitted registers may contradict one another.
+   if(!identities.has(row.requestId))identities.set(row.requestId,{});
+   const known=identities.get(row.requestId);
+   for(const key of ['idempotencyKey','gtid','gtmGroup','tenantId']){
+    if(!text(row[key],160))continue;
+    if(known[key]!=null&&known[key]!==row[key])identityConflict=true;
+    known[key]=row[key];
+   }
+  }
+  if(duplicates)summary.duplicates[name]=duplicates;
+  summary[name]=ids.size;
+  if(common===null)common=ids;
+  else for(const id of common)if(!ids.has(id))common.delete(id);
+ }
+ if(complete)summary.common=common.size;
+ const conflict=declared!==null&&identities.size>declared?'各份记录的不同请求数超过应用确认总数。':
+  Object.keys(summary.duplicates).length?'同一份逐笔记录中有重复请求。':
+  identityConflict?'同一请求在不同摘录中的事务身份不一致。':null;
+ return {summary,conflict};
 }
 function transactionMeasurement(input,frozen,target,start){
- const m=target.method;
- if(![input.gtmSource,input.dnSource].every(v=>text(v,512)))return {pending:'缺 GTM 或参与 DN 对账原件出处。'};
- const from=instant(input.confirmationStart);
+ const from=start-target.method.confirmationWindowSeconds*1000;
  const incomplete='缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。';
- if(from!==start-m.confirmationWindowSeconds*1000||!int(input.confirmationCount,1,5000)||
-    !Array.isArray(input.confirmed)||input.confirmed.length>5000||
-    input.confirmed.some(x=>!Number.isFinite(instant(x?.confirmedAt))||instant(x.confirmedAt)<from))
-  return {pending:incomplete};
- if(input.confirmed.length!==input.confirmationCount){
-  // Missing rows cannot disprove an explicit conflict on a known request.
-  // Never treat a subset as the full population for RPO or register coverage.
-  if(input.confirmed.length&&Array.isArray(input.observed)&&input.observed.length<=5000){
-   const known=new Set(input.confirmed.map(x=>x.requestId));
-   const partial=ledger.compareApplication({confirmed:input.confirmed,observed:input.observed.filter(x=>known.has(x?.requestId)),
-    event:input.faultAt,end:input.endedAt,groups:frozen.payload.components,design:frozen.payload.design});
-   if(partial.status==='阻断')return {blocked:'确认清单数量不符，已提交的逐笔记录存在冲突。'+partial.issues[0]};
-  }
-  return {pending:incomplete};
- }
- const r=ledger.compareApplication({confirmed:input.confirmed,observed:input.observed,event:input.faultAt,end:input.endedAt,groups:frozen.payload.components,
-  design:frozen.payload.design,registers:input.schema!==SCHEMA?{app:input.applicationRegister,participants:input.participantRegister,
-   start:input.confirmationStart,end:input.faultAt,runId:input.runId}:null});
- if(r.status==='阻断')return {blocked:r.issues[0]};
+ if(!Array.isArray(input.confirmed)||input.confirmed.length>5000)return {pending:incomplete};
+ const counted=int(input.confirmationCount,1,5000);
+ const partial=counted&&input.confirmed.length!==input.confirmationCount;
+ if(input.confirmed.some(x=>instant(x?.confirmedAt)<from||instant(x?.confirmedAt)>start))
+  return {blocked:'应用确认时间超出冻结确认窗口。'};
+ const r=ledger.compareApplication({confirmed:input.confirmed,observed:input.observed,event:input.faultAt,end:input.endedAt,
+  confirmationCount:counted?input.confirmationCount:null,groups:frozen.payload.components,design:frozen.payload.design,
+  registers:input.schema!==SCHEMA?{app:input.applicationRegister,participants:input.participantRegister,
+   start:new Date(from).toISOString(),end:input.faultAt,runId:input.runId}:null});
+ if(r.status==='阻断')return {blocked:(partial?'确认清单数量不符，已提交的逐笔记录存在冲突。':'')+r.issues[0]};
+ if(!counted||partial||instant(input.confirmationStart)!==from)return {pending:incomplete};
+ if(![input.gtmSource,input.dnSource].every(v=>text(v,512)))return {pending:'缺 GTM 或参与 DN 对账原件出处。'};
  if(r.status!=='已计算'){
   const lower=r.lossAgeLowerBoundSeconds;
   if(lower!=null&&lower>target.rpoTargetSeconds)return {lower,missing:r.missing,blocked:'已确认的事务损失年龄下限超过冻结 RPO 目标。'+r.issues[0]};
@@ -102,15 +149,22 @@ function postingMeasurement(input,start,end){
  if(register.rows.length>5000)return {pending:'外部流水摘录超过 5000 行，请保留完整原件。'};
  if(!Array.isArray(input.confirmed)||!Array.isArray(input.observed)||
     input.confirmed.length>5000||input.observed.length>5000)return {pending:'缺同批请求或恢复记录。'};
- const requests=new Map(input.confirmed.map(x=>[x?.requestId,x]));
- const observations=new Map(input.observed.map(x=>[x?.requestId,x]));
+ const requests=new Map(),observations=new Map();
+ for(const [rows,index] of [[input.confirmed,requests],[input.observed,observations]]){
+  for(const row of rows){
+   if(!text(row?.requestId,160)||index.has(row.requestId))return {blocked:'逐笔记录缺少唯一请求编号，外部流水无法配对。'};
+   index.set(row.requestId,row);
+  }
+ }
+ const partial=!int(input.confirmationCount,1,5000)||requests.size<input.confirmationCount;
  const seen=new Set(),owners=new Set();
  let pending='';
  for(const row of register.rows){
   if(!exact(row,['requestId','idempotencyKey','checkedAt','postingIds','reversedPostingIds'])||
      !text(row.requestId,160)||seen.has(row.requestId))return {blocked:'外部流水摘录有重复请求或行格式错误。'};
   const request=requests.get(row.requestId),observed=observations.get(row.requestId);
-  if(!request||request.idempotencyKey!==row.idempotencyKey)return {blocked:'外部流水的请求或幂等键与确认清单冲突：'+row.requestId+'。'};
+  if(!text(row.idempotencyKey,160)||(!request&&!partial)||request&&request.idempotencyKey!==row.idempotencyKey||
+     observed&&observed.idempotencyKey!==row.idempotencyKey)return {blocked:'外部流水的请求或幂等键与确认清单冲突：'+row.requestId+'。'};
   const queried=instant(row.checkedAt);
   if(!Number.isFinite(queried)||queried<start||queried>end||
      observed&&queried!==instant(observed.checkedAt))return {blocked:'外部流水与恢复观察的查询时点不符：'+row.requestId+'。'};
@@ -163,20 +217,32 @@ function evaluate(frozen,target,input,at,indexRunId=input?.runId){
  const postingConflict=runConflict(input,'postingRegister','外部流水');
  const incomplete=message=>registerConflict||postingConflict
   ?done('阻断',[registerConflict,postingConflict,message].filter(Boolean).join(' ')):done('待核验',message);
- if(indexRunId==null)return incomplete('证据索引缺同次运行编号。');
- if(![input.clockSource,input.appSource].every(v=>text(v,512)))return incomplete('缺统一时钟或应用证据出处。');
+ const provenanceGap=indexRunId==null?'证据索引缺同次运行编号。':
+  ![input.clockSource,input.appSource].every(v=>text(v,512))?'缺统一时钟或应用证据出处。':'';
  const start=instant(input.faultAt),end=instant(input.endedAt);
  if(!Number.isFinite(start)||!Number.isFinite(end)||!Number.isFinite(at)||end<=start||end>at)return incomplete('运行起止或回读时钟无效。');
- const probe=probeMeasurement(input,target,start,end);
+ const {summary,conflict}=requestCoverage(input);
  const transactions=registerConflict?{blocked:registerConflict}:transactionMeasurement(input,frozen,target,start);
  const postings=postingConflict?{blocked:postingConflict}:withPostings?postingMeasurement(input,start,end):{};
- const measures=[probe,transactions,postings];
- const details={runId:input.runId,rto:probe.seconds??null,rpo:transactions.seconds??null};
+ // A missing index or source prevents credit but cannot erase an explicit contradiction.
+ const measures=[transactions,postings];
+ if(conflict&&!measures.some(m=>m.blocked))measures.push({blocked:conflict});
+ if(provenanceGap){
+  const conflicts=measures.map(m=>m.blocked).filter(Boolean);
+  return done(conflicts.length?'阻断':'待核验',[...conflicts,provenanceGap].join(' '));
+ }
+ const probe=probeMeasurement(input,target,start,end);
+ measures.unshift(probe);
+ // V3 requires independent external evidence. An unmatched posting cannot certify zero loss.
+ const reconciled=!conflict&&(!withPostings||postings.matched!=null);
+ const details={runId:input.runId,rto:probe.seconds??null,rpo:reconciled?transactions.seconds??null:null,reconciliation:summary};
  if(probe.prefix)details.probePrefix=probe.prefix;
- if(postings.matched!=null)details.matchedPostingRequests=postings.matched;
+ if(probe.progress)details.probeProgress=probe.progress;
+ if(postings.matched!=null&&transactions.seconds!=null&&reconciled)details.matchedPostingRequests=postings.matched;
  if(transactions.missing!=null)details.missingConfirmed=transactions.missing;
  if(transactions.matchedRegisterRequests!=null)details.matchedRegisterRequests=transactions.matchedRegisterRequests;
  if(transactions.lower!=null)details.lossAgeLowerBoundSeconds=transactions.lower;
+ else if(!reconciled&&transactions.seconds>0)details.lossAgeLowerBoundSeconds=transactions.seconds;
  const messages=measures.flatMap(m=>m.blocked||m.pending||[]);
  if(measures.some(m=>m.blocked))return done('阻断',messages.join(' '),details);
  if(messages.length)return done('待核验',messages.join(' '),details);
@@ -238,15 +304,18 @@ function loadRow(t,w,example,observed){
  row.worst={minSuccessesPerSecond:null,maxErrorsPermille:null,maxP99Ms:null};
  if(t.mode==='peak-batch'){
   const a=instant(w.batchStartAt),b=instant(w.batchEndAt);
-  if(w.batchStartAt==null||w.batchEndAt==null)gap='缺跑批起止时间。';
-  else if(!Number.isFinite(a)||!Number.isFinite(b)||a>start||b<end||b>observed)return stop('跑批时间未覆盖批准区间或晚于原件采集时间。');
+  // An absent endpoint cannot excuse a known contradiction at the other endpoint.
+  if((w.batchStartAt!=null&&(!Number.isFinite(a)||a>start||a>observed))||
+     (w.batchEndAt!=null&&(!Number.isFinite(b)||b<end||b>observed)))
+   return stop('跑批时间未覆盖批准区间或晚于原件采集时间。');
+  if(w.batchStartAt==null||w.batchEndAt==null)gap+='缺跑批起止时间。';
  }
  let next=0;
  for(const v of w.windows){
   if(!exact(v,['startAt','endAt','attempts','successes','p99Ms'])||!int(v.attempts,0,1000000000000)||
     !int(v.successes,0,v.attempts)||!(v.successes===0?v.p99Ms===null:int(v.p99Ms,0,3600000)))return stop('请求数、成功数、P99 或窗口结构不合法。');
   const a=instant(v.startAt),b=instant(v.endAt),i=(a-start)/step;
-  if(!int(i,next,row.expected-1)||b!==a+step||b>observed)return stop('窗口重复、乱序、越界或与批准采样间隔不符。');
+  if(!int(i,next,row.expected-1)||b!==a+step||b>observed)return stop('第 '+(row.checked+1)+' 条记录的窗口重复、乱序、越界或与批准采样间隔不符。');
   if(i>next&&!gap)gap='缺少第 '+(next+1)+' 个窗口。';
   next=i+1;row.checked++;
   const errors=v.attempts-v.successes;
@@ -294,6 +363,29 @@ function rebuildWindow(w){
  }
  return {startAt:w.startAt,endAt:w.endAt,attempts:successes+w.errors,successes,p99Ms};
 }
+// Both lists have already passed loadRow's time-grid and duplicate checks.
+// Missing windows are located by the approved clock, never by their position in the file.
+function compareLoadWindows(target,source,declared,expected){
+ const start=instant(target.startAt),step=target.intervalSeconds*1000;
+ const index=w=>new Map((w?.windows||[]).map(v=>[instant(v.startAt),v]));
+ const samples=index(source),reports=index(declared);
+ const coverage={missingTrace:[],missingSummary:[],missingBoth:[],conflicts:[]};
+ const differences=[];
+ let matched=0;
+ for(let i=1;i<=expected;i++){
+  const time=start+(i-1)*step,a=samples.get(time),b=reports.get(time);
+  if(!a||!b){
+   const missing=!a&&!b?coverage.missingBoth:!a?coverage.missingTrace:coverage.missingSummary;
+   missing.push(i);
+   continue;
+  }
+  const fields=['attempts','successes','p99Ms'].filter(k=>a[k]!==b[k]);
+  if(!fields.length){matched++;continue;}
+  coverage.conflicts.push(i);
+  for(const field of fields)differences.push({index:i,field,calculated:a[field],reported:b[field]});
+ }
+ return {coverage,differences,matched};
+}
 function traceLoad(f,trace,summary,hash,observed,summaryObserved=observed){
  const contract=traceTemplate(f);
  const fail=message=>({status:'阻断',message,rows:[]});
@@ -324,33 +416,49 @@ function traceLoad(f,trace,summary,hash,observed,summaryObserved=observed){
   if(assessed?.status==='阻断'){
    conflict('填报窗口已阻断。'+assessed.message);continue;
   }
-  if(!source)continue;
-  if(!declared||!Array.isArray(declared.windows)){
-   Object.assign(row,{status:'待核验',message:'缺少对应的现场窗口记录。'});continue;
-  }
-  if(['runId','probeId','sourceRef'].some(k=>text(source[k],1000)&&text(declared[k],1000)&&source[k]!==declared[k])){
-   conflict('运行编号、探针或采集出处与现场窗口记录不符。');continue;
-  }
-  if(row.mode==='peak-batch'&&['batchStartAt','batchEndAt'].some(k=>source[k]!=null&&declared[k]!=null&&instant(source[k])!==instant(declared[k]))){
-   conflict('跑批起止时间与现场窗口记录不符。');continue;
-  }
-  const windows=new Map(declared.windows.map(w=>[instant(w?.startAt),w]));
   const t=f.payload.criteria.loadTargets.find(t=>t.mode===row.mode);
-  for(const w of source.windows){
-   const v=windows.get(instant(w.startAt));
-   if(!v)continue;
-   const index=1+(instant(w.startAt)-instant(t.startAt))/(1000*t.intervalSeconds);
-   const difference=['attempts','successes','p99Ms'].find(k=>v[k]!==w[k]);
-   if(instant(v.endAt)!==instant(w.endAt)||difference){
-    const name={attempts:'请求数',successes:'成功数',p99Ms:'P99'}[difference]||'结束时间';
-    conflict('第 '+index+' 个窗口'+name+'与采集记录不符。');
-    row.difference={index,field:difference||'endAt',calculated:w[difference||'endAt'],reported:v[difference||'endAt']};
-    break;
-   }
-   row.matched++;
+  if(!source||!declared){
+   row.coverage=compareLoadWindows(t,source,declared,row.expected).coverage;
+   row.status='待核验';
+   row.message=!source&&!declared?'两侧均缺少该工况。':!source?'缺少对应的采集工况。':'缺少对应的现场窗口记录。';
+   continue;
   }
-  if(row.status!=='阻断'&&(assessed?.status==='待核验'||row.matched!==row.expected))
-   Object.assign(row,{status:'待核验',message:row.message||'现场窗口或运行来源缺失。'});
+  const missing=[];
+  for(const [key,label,max] of [['runId','运行编号',160],['sourceRef','采集出处',1000]]){
+   if(!text(source[key],max))missing.push('采集侧'+label);
+   if(!text(declared[key],max))missing.push('填报侧'+label);
+   if(text(source[key],1000)&&text(declared[key],1000)&&source[key]!==declared[key]){
+    conflict(label+'与现场窗口记录不符。');break;
+   }
+  }
+  if(row.status==='阻断')continue;
+  if(row.mode==='peak-batch'){
+   for(const [key,label] of [['batchStartAt','跑批开始时间'],['batchEndAt','跑批结束时间']]){
+    if(source[key]==null)missing.push('采集侧'+label);
+    if(declared[key]==null)missing.push('填报侧'+label);
+    if(source[key]!=null&&declared[key]!=null&&instant(source[key])!==instant(declared[key])){
+     conflict(label+'与现场窗口记录不符。');break;
+    }
+   }
+  }
+  if(row.status==='阻断')continue;
+  const compared=compareLoadWindows(t,source,declared,row.expected);
+  row.coverage=compared.coverage;
+  // Count comparable windows only. Missing provenance never hides a numerical contradiction.
+  if(missing.length){
+   row.status='待核验';
+   row.message=missing.join('、')+'待补，暂不计入一致窗口。';
+  }else row.matched=compared.matched;
+  if(compared.differences.length){
+   row.differences=compared.differences;
+   row.difference=row.differences[0];
+   const {index,field}=row.difference;
+   const name={attempts:'请求数',successes:'成功数',p99Ms:'P99'}[field];
+   conflict('第 '+index+' 个窗口'+name+'与采集记录不符。'+(missing.length?row.message:''));
+  }else if(!missing.length&&row.matched!==row.expected){
+   row.status='待核验';
+   row.message='采集与填报未完整覆盖批准时段。';
+  }
  }
  const status=rows.some(r=>r.status==='阻断')?'阻断':rows.some(r=>r.status==='待核验')?'待核验':'窗口一致';
  return {status,rows,message:'仅复核采集摘录与填报窗口，原件来源及完整性须独立核验。'};

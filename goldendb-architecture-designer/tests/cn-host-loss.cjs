@@ -214,6 +214,53 @@ assert.equal(evidence().tables[1].dataRows[0][9],'有匹配记录');
 assert.deepEqual([...measured[0]],['F-HOST','H1','H2','60 / 80','32 / 16','500 / 1000','50 / 100','2 / 5','2 / 5','3 / 6']);
 assert.deepEqual([...checkRows()[0]].slice(0,5),['F-HOST','H1',5,5,'有匹配记录']);
 assert.equal(evidence().tables[3].dataRows.filter(r=>r[4]==='缺少情景').length,3);
+// R46: a full-run extreme can match even when two hosts sampled different intervals.
+const alignedRows=()=>evidence().tables.find(t=>t.name==='CN同窗明细').dataRows;
+const alignedTrial=(edit=()=>{})=>{
+ const f=makeResources(),input=f.input.cases[0].resourceObservations;
+ input.maxSampleGapSeconds=400;
+ edit(input.metrics.filter(m=>m.targetType==='host'),input);
+ return run(f).cases[0];
+};
+const splitAt=(m,t)=>{m.samples[0].endSeconds=t;m.samples[1].startSeconds=t;};
+const variable=alignedTrial((ms,input)=>{
+ for(const m of ms)splitAt(m,240);
+ ms[0].samples[0].value=0;
+ ms[1].samples[1].value=40;
+ input.metrics.reverse();
+});
+cases=[variable];
+assert.equal(alignedRows().length,10);
+assert.deepEqual([...alignedRows()[0]],['F-HOST','H1','H2','fault-run','2026-10-02T00:00:00Z','2026-10-02T00:10:00Z',
+ 0,240,0,32,500,50,2,2,3,'0 / 10','T1、T2、T3、T4']);
+assert.deepEqual([...alignedRows()[1].slice(6,10)],[240,600,60,40]);
+const survivor=measuredPlan.serverSizing.serverPlan[1];
+survivor.spec.storage.mode='legacy';
+assert.equal(alignedRows()[0][15],'口径待核');
+survivor.spec.storage.mode='net';
+const shifted=alignedTrial(ms=>splitAt(ms.find(m=>m.targetId==='H3'&&m.metric==='networkRxGbps'),240));
+assert(shifted.resourceReport.declarationsMatched);
+for(const changed of [shifted,alignedTrial(ms=>ms.filter(m=>m.targetId==='H6').forEach(m=>splitAt(m,240)))]){
+ cases=[changed];checkMissing();
+ assert.equal(alignedRows().length,0);
+ assert.match(checkRows()[0][6],/240.*300/);
+ assert(evidence().tables[4].dataRows.every(r=>r[8]==='—'));
+}
+for(const mutate of [r=>delete r.hostWindowRun,r=>r.hostWindowRun.duration=599,
+ r=>delete r.rows[0].intervals,r=>r.rows[1].intervals[0][2]=0,r=>r.rows[1].intervals.pop(),
+ r=>r.rows[0].intervals[0][1]++,r=>r.rows[0].intervals[0][2]=NaN]){
+ const c=structuredClone(trial);mutate(c.resourceReport);cases=[c];checkMissing();assert.equal(alignedRows().length,0);
+}
+const withdrawn=structuredClone(variable).resourceReport;
+require('../cn-resource-observations.js').withdraw(withdrawn,'测试撤回');
+assert(!withdrawn.hostWindowRun&&withdrawn.rows.every(m=>!m.intervals));
+cases=[variable,{...shifted,id:'F-SHIFT'}];
+assert.equal(alignedRows().length,10);
+assert(alignedRows().every(row=>row[0]==='F-HOST'));
+assert.match(ctx.renderCnHostLossReview(measuredPlan),/CN同窗明细.*fault-run/);
+save('window-checks.json',JSON.stringify({windows:alignedRows(),checks:checkRows(),observations:evidence().tables[2].dataRows},null,2));
+cases=[trial];
+console.log('PASS T11 same-run seven metrics, variable windows, staggered hosts, missing evidence, net disk and withdrawal');
 for(const mutate of [c=>c.scenario='site-loss',c=>c.unavailableHostIds=['H1','H2'],c=>c.unavailableHostIds=['X'],
  c=>c.cnMatched=false,c=>c.resourceReport.declarationsMatched=false,c=>c.id='',c=>c.resourceReport.rows[0].matched=false,
  c=>c.resourceReport.rows.push(c.resourceReport.rows[0]),c=>c.resourceReport.rows[0].targetId='H1',
@@ -516,6 +563,45 @@ async function physicalWorkbook(){
  const parts=zip.read(partialBook,'workbook');
  assert.match(new TextDecoder().decode(parts.get('xl/worksheets/sheet1.xml')),/同窗覆盖待核/);
  save('cn-partial.xlsx',partialBook);save('cn-partial.html',page);
+ // Combine the checked five-survivor trial and synthetic four-tenant physical readings.
+ function sampled(id,edit=()=>{}){
+  const t=structuredClone(trial);t.id=id;
+  const resource=t.resourceReport,report=resource.bottleneckReport=structuredClone(normal.resourceReport.bottleneckReport);
+  const {id:runId,start,end}=resource.hostWindowRun;
+  report.run={id:runId,start,end};
+  const source=report.rows.slice(0,2);
+  report.rows=[];
+  for(let i=1;i<=4;i++)for(const row of source)report.rows.push({...structuredClone(row),
+   startMs:row.startMs*300,endMs:row.endMs*300,group:'G'+i,owner:{tenantId:'T'+i},
+   serviceInstanceId:'S'+i,replicaInstanceId:'R'+i,pathUseId:'P'+i});
+  edit(report,resource);
+  return t;
+ }
+ const offset=r=>{if(r.startMs===0)r.endMs++;else r.startMs++;};
+ const samples=[sampled('同窗'),sampled('第四租户错位',r=>r.rows.slice(-2).forEach(offset)),
+  sampled('整体错位',r=>r.rows.forEach(offset)),sampled('漏掉一个副本区间',r=>r.rows.pop()),
+  sampled('运行不同',r=>r.run.id='different'),sampled('幸存主机缺失',(_,a)=>a.rows=a.rows.filter(m=>m.targetId!=='H6')),
+  sampled('主机分段不一致',(_,a)=>{const rows=a.rows.find(m=>m.metric==='networkRxGbps').intervals;
+   rows[0][1]=rows[1][0]=240;})];
+ const before=JSON.stringify(samples);
+ const aligned=ctx.cnPhysicalWindows(samples[0]);
+ assert.equal(aligned.rows.length,8);
+ assert(aligned.rows.every(r=>r[8]===4&&r[9]===4&&r[14]==='已核对'));
+ assert(aligned.associations.every(a=>a.length===4&&a[0][6]===4));
+ assert.deepEqual(Array.from(aligned.rows.filter(r=>r[3]==='线缆方向'),r=>r[13]),['6','3']);
+ for(const [i,reason] of [/重叠/,/主机区间/,/关联缺段/,/运行/,/缺失/,/主机区间/].entries()){
+  const fault=samples[i+1], projection=ctx.cnPhysicalWindows(fault);
+  assert(projection.rows.every(r=>reason.test(r[14])),JSON.stringify(projection.rows[0]));
+  assert.equal(projection.pending,projection.rows.length);
+  assert(projection.associations.every(a=>a.every(r=>r[6]===''&&reason.test(r[7]))));
+  assert.match(ctx.renderCnPhysicalWindows(fault),/租户数待核/);
+ }
+ assert.equal(before,JSON.stringify(samples));
+ cases=samples;
+ const matrix=ctx.cnPhysicalTable(cases);
+ const sampleBook=new Uint8Array(await ctx.createExcelWorkbook(ctx.cnPhysicalSheets({})).arrayBuffer());
+ save('cn-host-grid.xlsx',sampleBook);
+ save('cn-host-grid.json',JSON.stringify({cases,rows:matrix.dataRows,links:matrix.associationRows},null,2));
  audit.withdraw(normal.resourceReport.bottleneckReport,'上游撤销');
  assert.equal(ctx.cnPhysicalTable([normal]),null);
  cases=previous;
@@ -538,7 +624,11 @@ async function workbook(){
  assert.match(readXml('xl/worksheets/sheet3.xml'),/500 \/ 1000/);
  assert.match(readXml('xl/worksheets/sheet4.xml'),/IOPS.*缺失/);
  assert.match(readXml('xl/worksheets/sheet5.xml'),/TX Gbps.*<v>0.5<\/v>.*下界满足/);
+ const windows=readXml('xl/worksheets/sheet6.xml');
+ assert.match(windows,/fault-run.*T1、T2、T3、T4/);
+ assert.equal(result.tables[5].dataRows.length,10);
+ assert(!windows.includes('F-SECOND'));
  save('cn-host-loss.xlsx',bytes);save('summary.json',JSON.stringify({fixed:sample,summary:result.summary,obs:result.obsNote,first:result.tables.map(t=>t.dataRows[0])},null,2));
- console.log('PASS T11 workbook archive, five projections, row counts, XML escaping and values');
+ console.log('PASS T11 workbook archive, six projections, row counts, XML escaping and values');
 }
 sharedLinkWorkbook().then(shortPeakWorkbook).then(alignedWorkbook).then(physicalWorkbook).then(workbook).catch(e=>{console.error(e);process.exitCode=1;});

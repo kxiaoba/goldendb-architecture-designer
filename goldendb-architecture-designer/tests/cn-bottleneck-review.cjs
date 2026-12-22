@@ -18,6 +18,10 @@ function review(change=()=>{},refresh=true) {
   return api.audit(scenario,context,m,p,j);
 }
 const good=review(), row=good.rows[0];
+const trace=review();
+assert.deepEqual(trace.run,c.bottleneckReview.run);
+api.withdraw(trace,'test');
+test('withdrawn physical evidence cannot supply a host alignment run',!trace.run&&!trace.rows.length);
 c.bottleneckReview.binding=api.binding(c,material);
 test('physical path is distinct from its use and tenant comes from both DNs',
   row.pathId==='path-1'&&row.pathUseId==='path-use'&&row.owner.tenantId==='T1');

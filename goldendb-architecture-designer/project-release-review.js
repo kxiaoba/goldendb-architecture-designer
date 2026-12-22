@@ -173,10 +173,28 @@ function fieldLoadText(report){
   '，已核对 '+r.checked+'/'+r.expected+' 个窗口。'+(r.message||'')+loadMetrics(r)),
   ...(report.capacityTrace?traceText(report.capacityTrace):[])];
 }
+function coverageTextForWindows(coverage){
+ if(!coverage)return '';
+ const parts=[];
+ for(const [key,label] of [['missingTrace','仅采集侧缺少'],['missingSummary','仅填报侧缺少'],
+     ['missingBoth','两侧均缺少'],['conflicts','数值不符']]){
+  const ids=coverage[key];
+  if(!ids?.length)continue;
+  const ranges=[];
+  for(let i=0;i<ids.length&&ranges.length<6;i++){
+   const first=ids[i];
+   while(i+1<ids.length&&ids[i+1]===ids[i]+1)i++;
+   ranges.push(first===ids[i]?String(first):first+'–'+ids[i]);
+   if(ranges.length===6&&i+1<ids.length)ranges.push('…');
+  }
+  parts.push(label+' '+ids.length+' 个窗口（序号 '+ranges.join('、')+'）');
+ }
+ return parts.length?parts.join('，')+'。':'';
+}
 function traceText(trace){
  return ['容量采集复核：'+trace.status+'。'+trace.message,...trace.rows.map(r=>
   '采集复核 · '+r.label+'：'+r.status+'，一致窗口 '+r.matched+'/'+r.expected+'。'+(r.message||'')+
-  (r.difference?'采集值 '+r.difference.calculated+'，填报值 '+r.difference.reported+'。':''))];
+  (r.difference?'采集值 '+r.difference.calculated+'，填报值 '+r.difference.reported+'。':'')+coverageTextForWindows(r.coverage))];
 }
 function checkTrace(frozen,verified,records){
  const source=verified.get(traceDocument),capacity=verified.get('capacity'),field=verified.get(fieldDocument);
@@ -338,7 +356,9 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
    if(checked.rpo!=null)line.rpo=[checked.rpo,target.rpoTargetSeconds];
    if(checked.rto!=null)line.rto=[checked.rto,target.rtoTargetSeconds];
    if(checked.probePrefix)line.probePrefix=checked.probePrefix;
+   if(checked.probeProgress)line.probeProgress=checked.probeProgress;
    if(checked.lossAgeLowerBoundSeconds!=null)line.lossAgeLowerBoundSeconds=checked.lossAgeLowerBoundSeconds;
+   if(checked.reconciliation)line.reconciliation=checked.reconciliation;
    if(checked.matchedPostingRequests!=null)line.matchedPostingRequests=checked.matchedPostingRequests;
    if(checked.matchedRegisterRequests!=null)line.matchedRegisterRequests=checked.matchedRegisterRequests;
    if(checked.runId)Object.assign(line,{runId:checked.runId,build:evidence.build,originalSha256:original.hash});
@@ -354,10 +374,23 @@ async function review(frozen,input,files=[],now=new Date().toISOString()){
  }
  return finish();
 }
+function reconciliationText(summary){
+ const parts=[],total=summary.declared??'待核';
+ for(const [key,label] of [['confirmed','确认清单'],['observed','恢复记录'],['application','应用摘录'],
+  ['participants','协调器摘录'],['postings','外部流水'],['common','共同请求']]){
+  if(summary[key]!=null)parts.push(label+' '+summary[key]+'/'+total);
+  if(summary.duplicates[key])parts.push(label+'重复 '+summary.duplicates[key]+' 行');
+ }
+ return parts.length?'按请求编号去重，'+parts.join('，'):'';
+}
 function measurementText(row){
  const parts=[];
  if(row.runId&&row.build)parts.push('运行 '+row.runId,'构建 '+row.build);
  if(row.rpo)parts.push('RPO '+row.rpo.join(' / ')+' 秒（实测 / 冻结目标）');
+ if(row.reconciliation){
+  const counts=reconciliationText(row.reconciliation);
+  if(counts)parts.push(counts);
+ }
  if(row.matchedPostingRequests!=null)parts.push('外部入账摘录相符 '+row.matchedPostingRequests+' 笔请求');
  if(row.matchedRegisterRequests!=null)parts.push('应用与协调器摘录相符 '+row.matchedRegisterRequests+' 笔');
  if(row.lossAgeLowerBoundSeconds!=null)parts.push('已确认损失年龄下限 '+row.lossAgeLowerBoundSeconds+' 秒');
@@ -365,6 +398,12 @@ function measurementText(row){
   const p=row.probePrefix;
   parts.push('第 '+p.window+' 个探针窗口'+p.reason,'从故障起连续覆盖 '+p.continuousSeconds+' 秒，目标 '+p.targetSeconds+' 秒',
    (p.firstQualifiedSeconds==null?'连续区间内未达标':'连续区间内首次达标 '+p.firstQualifiedSeconds+' 秒')+'，不出具完整 RTO');
+ }
+ if(row.probeProgress){
+  const {firstQualified:q,lastFailure:last,intervalSeconds,required}=row.probeProgress;
+  if(last)parts.push('连续计数在第 '+last.window+' 窗重置（'+last.reasons.join('、')+'）');
+  if(q)parts.push('首次连续达标为第 '+(q.from===q.to?q.from:q.from+'–'+q.to)+' 窗，每窗 '+intervalSeconds+' 秒');
+  else parts.push('未取得连续 '+required+' 个达标窗口');
  }
  if(row.rto)parts.push('RTO '+row.rto.join(' / ')+' 秒（实测 / 冻结目标）');
  return [row.label+'：'+row.status,...parts].join('；');

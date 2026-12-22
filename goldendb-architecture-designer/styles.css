@@ -2780,3 +2780,28 @@ a {
 .ppt-host-groups, .rack-grid { grid-template-columns: minmax(0, 1fr); }
 .deployment-host.reserve { opacity: 1; border-style: dashed; }
 .deployment-host.placement-error p { color: #ffbdb5; }
+
+/* Professional planner: same rows as the architecture worksheet. */
+.demand-mode .calibration-only,.demand-mode [hidden],.peak-need[hidden] { display:none!important }
+.demand-spec summary,.architecture-detail>summary { cursor:pointer;color:#c7e9d9;line-height:1.65 }
+.peak-need { margin:12px 0;padding:12px 14px;border-left:3px solid #9edeac;background:#132c24;color:#e5f8ec;line-height:1.65;font-size:14px }
+.architecture-map { min-width:0;padding:16px;background:#0c1d18;color:#e3f2ed }
+.architecture-map h3 { margin:0;font-size:16px;line-height:1.55 }
+.architecture-map p { margin:6px 0 13px;color:#acc7bc;font-size:12px;line-height:1.6 }
+.architecture-scroll { max-width:100%;overflow:auto }
+.architecture-map table { width:100%;min-width:calc(236px + var(--centers) * 154px);border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums }
+.architecture-map :is(td,th) { height:auto;padding:8px 9px;border:1px solid #2a473d;vertical-align:middle;text-align:left;font-size:13px;line-height:1.42;white-space:normal;overflow-wrap:anywhere;background:#112620;color:#e2f0eb }
+.architecture-map thead th { background:#203c32;color:#fff;padding-block:11px }
+.architecture-map thead th:first-child { width:72px }
+.architecture-map thead th:nth-child(2) { width:164px }
+.architecture-map tbody th.arch-band { text-align:center;background:var(--layer-bg);color:var(--layer-fg);font-weight:700 }
+.architecture-map .arch-layer-7 { --layer-bg:#243638;--layer-fg:#b6ede7 }
+.architecture-map .arch-layer-8 { --layer-bg:#34331d;--layer-fg:#ffe49c }
+.architecture-map .arch-layer-9 { --layer-bg:#1b3041;--layer-fg:#bcdcff }
+.architecture-map .arch-start>* { border-top:2px solid #57786b }
+.architecture-map .arch-primary { color:#b6f692;background:#193d29;font-weight:700 }
+.architecture-map .arch-none { color:#708f82 }
+.architecture-detail>summary { padding:12px 16px;border-top:1px solid #2a473d;font-size:14px }
+#topology:has(.architecture-map) { min-height:0 }
+.architecture-map tbody .arch-tenant { font-weight:600;background:#162e25 }
+.architecture-map tbody tr:hover td { background:#214334 }

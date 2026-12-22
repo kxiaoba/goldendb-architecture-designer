@@ -76,6 +76,54 @@ function materials(f){
  }
  return {index:i,files};
 }
+// Each scenario uses independent v3 originals. Always rebuild the file digest after edits.
+async function reconciliationPackage(f,workbooks){
+ const source=materials(f);
+ for(const {id} of source.index.measurements){
+  const tag=source.index.records.find(r=>r.id===id);
+  const file=source.files.find(x=>x.name===tag.fileName);
+  const e=review.read(file.bytes),runId=e.runId;
+  e.schema='goldendb-business-recovery-v3';
+  e.confirmationCount=2;
+  const second={requestId:'two',idempotencyKey:'two',gtid:'two'};
+  e.confirmed.push({...e.confirmed[0],...second,confirmedAt:e.confirmationStart});
+  e.observed.push({...e.observed[0],...second});
+  e.applicationRegister={sourceRef:'synthetic app',runId,startAt:e.confirmationStart,endAt:e.faultAt,count:2,
+   rows:e.confirmed.map(({requestId,idempotencyKey,confirmedAt})=>({requestId,idempotencyKey,confirmedAt,tenantId:'T1'}))};
+  e.participantRegister={sourceRef:'synthetic coordinator',runId,
+   rows:e.confirmed.map(({requestId,gtid,gtmGroup,dnGroups})=>({requestId,gtid,gtmGroup,dnGroups,tenantId:'T1'}))};
+  e.postingRegister={sourceRef:'synthetic postings',runId,rows:e.observed.map(({requestId,idempotencyKey,checkedAt})=>
+   ({requestId,idempotencyKey,checkedAt,postingIds:['entry-'+requestId],reversedPostingIds:[]}))};
+  switch(id){
+   case 'host-loss':e.observed.reverse();break;
+   case 'site-a-loss':e.confirmed.pop();break;
+   case 'site-b-loss':e.observed.push({...e.observed[0]});break;
+   case 'network-partition':e.confirmed.pop();e.participantRegister.rows[0].gtid='other';break;
+   case 'backup-restore':e.postingRegister.runId='wrong-run';break;
+   case 'rollback-before-write':e.observed.pop();e.postingRegister.rows.shift();break;
+   case 'rollback-after-write':e.postingRegister.rows[1].postingIds=[];break;
+  }
+  file.bytes=enc(e);tag.sha256=hash(file.bytes);
+ }
+ const built=await delivery.build({frozen:f,workbooks,...source,allowOriginals:true,at:now});
+ assert.equal(built.manifest.stage,'draft');
+ const bytes=await archive(built.parts);
+ const {report}=await delivery.inspect(bytes,{purpose:'history',now});
+ assert.equal(report.status,'阻断');assert(!report.canDeploy);
+ const byId=id=>report.measurements.find(r=>r.id===id);
+ assert(report.measurements.every(r=>r.rto[0]===30));
+ assert.equal(byId('host-loss').matchedPostingRequests,2);
+ assert(report.measurements.every(r=>r.id==='host-loss'?r.rpo[0]===0:r.rpo===undefined));
+ assert.equal(byId('site-a-loss').status,'待核验');assert(!byId('site-a-loss').rpo);
+ assert.equal(byId('site-b-loss').reconciliation.duplicates.observed,1);
+ for(const id of ['site-b-loss','network-partition','backup-restore','rollback-after-write']){
+  assert.equal(byId(id).status,'阻断');assert.equal(byId(id).matchedPostingRequests,undefined);
+ }
+ assert.equal(byId('backup-restore').reconciliation.postings,undefined);
+ assert.equal(byId('rollback-before-write').reconciliation.common,0);
+ assert.equal(byId('rollback-before-write').status,'待核验');
+ return {bytes,report};
+}
 const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approvedOrder:p.manifest.changeId,packageChangeId:p.manifest.changeId,
  freezeSha256:p.manifest.freezeSha256,manifestSha256:p.manifestSha256,...opts});
 (async()=>{
@@ -85,6 +133,7 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
  const bytes=await archive(p.parts), draft=await delivery.build({frozen:f,workbooks,at:now}),draftBytes=await archive(draft.parts);
  assert.equal(p.manifest.stage,'review');assert.equal(draft.manifest.stage,'draft');
  // Exercise all boundary cases in one test run using synthetic files.
+ const reconciliation=await reconciliationPackage(f,workbooks);
  const windowCase=materials(f);
  for(const [id,failures,length] of [['host-loss',3,6],['site-a-loss',3,3],['site-b-loss',4,4],
     ['network-partition',0,6],['backup-restore',4,5]]){
@@ -161,7 +210,7 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
   minGoodPerSecond:33,maxErrorsPermille:10,maxP99Ms:200});
  const loadFreeze=await review.freeze({...fixture(),criteria:{...contract(true),drillProfile:criteria.drillProfile,loadTargets:criteria.loadTargets}});
  const loadBooks=await wb(loadFreeze),samples={};
- for(const variant of ['complete','gap','blocked','conflict','missing']){
+ for(const variant of ['complete','gap','blocked','conflict','missing','unbound','split','partial-end','multiple']){
   const {index,files}=materials(loadFreeze);
   const field=review.loadTemplate(loadFreeze);
   field.capacitySha256=hash(enc('capacity'));
@@ -180,6 +229,11 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
   }))}));
   if(variant==='conflict')trace.workloads[1].windows[1].successMs=[[179,1000]];
   if(variant==='missing')trace.workloads[1].windows.shift();
+  const peak=trace.workloads[1];
+  if(variant==='unbound')peak.runId=null;
+  if(variant==='split'){peak.windows.pop();field.workloads[1].windows.shift();}
+  if(variant==='partial-end'){peak.batchStartAt=null;peak.batchEndAt=peak.windows[0].endAt;}
+  if(variant==='multiple'){peak.windows[0].errors=9;peak.windows[1].successMs=[[179,1000]];}
   const source=files.find(t=>t.name==='capacity-trace.data');
   source.bytes=enc(trace);
   index.records.find(t=>t.id==='capacity-trace').sha256=hash(source.bytes);
@@ -189,14 +243,19 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
   const pack=await delivery.build({frozen:loadFreeze,workbooks:loadBooks,index,files,allowOriginals:true,at:now});
   const data=await archive(pack.parts);
   const result=await delivery.inspect(data,{purpose:'history',now});
-  assert.equal(result.report.fieldLoad.status,({gap:'待核验',blocked:'阻断'})[variant]||'测量符合，待独立签审');
+  assert.equal(result.report.fieldLoad.status,({gap:'待核验',split:'待核验',blocked:'阻断'})[variant]||'测量符合，待独立签审');
   assert.equal(result.manifest.stage,variant==='complete'?'review':'draft');
   assert.equal(result.report.drillCoverage.measured,9);
   assert(!result.canDeploy);
   const expiredLoad=await delivery.inspect(data,{purpose:'history',now:later});
   assert.equal(expiredLoad.report.fieldLoad.status,'阻断');
-  assert.equal(result.report.capacityTrace.status,({complete:'窗口一致',gap:'待核验',blocked:'阻断',missing:'待核验',conflict:'阻断'})[variant]);
+  assert.equal(result.report.capacityTrace.status,({complete:'窗口一致',gap:'待核验',blocked:'阻断',missing:'待核验',conflict:'阻断',unbound:'待核验',split:'待核验','partial-end':'阻断',multiple:'阻断'})[variant]);
   assert.equal(expiredLoad.report.capacityTrace.status,'阻断');
+  const audit=result.report.capacityTrace.rows[1];
+  if(variant==='unbound'){assert.equal(audit.matched,0);assert.match(audit.message,/采集侧运行编号/);}
+  if(variant==='split'){assert.deepEqual(audit.coverage.missingTrace,[2]);assert.deepEqual(audit.coverage.missingSummary,[1]);}
+  if(variant==='partial-end')assert.match(audit.message,/跑批时间/);
+  if(variant==='multiple')assert.deepEqual(audit.coverage.conflicts,[1,2]);
   samples[variant]={data,report:{fieldLoad:result.report.fieldLoad,capacityTrace:result.report.capacityTrace}};
  }
  const expiredDrills=await delivery.inspect(complete.data,{purpose:'history',now:later});
@@ -302,6 +361,8 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
   fs.writeFileSync(path.join(d,'expanded.zip'),complete.data);
   fs.writeFileSync(path.join(d,'missing.zip'),partial.data);
   fs.writeFileSync(path.join(d,'coverage.json'),JSON.stringify({legacy,complete:complete.report.drillCoverage,partial:partial.report.drillCoverage},null,2)+'\n');
+  fs.writeFileSync(path.join(d,'reconciliation-cases.zip'),reconciliation.bytes);
+  fs.writeFileSync(path.join(d,'reconciliation-review.json'),JSON.stringify(reconciliation.report,null,2)+'\n');
   fs.writeFileSync(path.join(d,'window-cases.zip'),timingBytes);
   fs.writeFileSync(path.join(d,'window-review.json'),JSON.stringify(timingReview,null,2)+'\n');
   fs.writeFileSync(path.join(d,'conflicting-run.zip'),conflictBytes);

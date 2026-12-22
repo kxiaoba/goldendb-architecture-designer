@@ -35,7 +35,33 @@ test('逆向端口及其同名队列独立',()=>assert.equal(run((a,b)=>{b.fromP
 test('线缆隔离',()=>assert.equal(run((a,b)=>b.cableId='C2').assets,7));
 test('整盘独立',()=>assert.equal(run((a,b)=>b.diskAssetId='d2').assets,5));
 test('相邻区间不合并',()=>{const x=run((a,b)=>{b.startMs=1000;b.endMs=2000;});assert.equal(x.slots,2);assert.equal(x.rows.length,8);assert.equal(x.assets,4);});
-test('重叠区间不插值',()=>assert.equal(run((a,b)=>b.startMs=100).rows.length,8));
+test('四租户共享时相差一毫秒不能作为四个独立的已核对窗口',()=>{
+ const c=assigned(),rows=raw(c);
+ for(let i=2;i<4;i++)rows.push({...rows[0],serviceInstanceId:'S'+i,replicaInstanceId:'R'+i,pathUseId:'P'+i,owner:{tenantId:'T'+i}});
+ for(const r of [...rows]){
+  r.endMs=r.owner.tenantId==='T3'?1001:1000;
+  rows.push({...r,startMs:r.endMs,endMs:2000});
+ }
+ const x=ctx.cnPhysicalWindows(c);
+ assert.equal(x.rows.length,16);
+ assert.equal(x.pending,16);
+ assert(x.rows.every(r=>r[14].includes('重叠')));
+ assert(x.associations.every(a=>a.every(r=>r[6]===''&&r[7].includes('重叠'))));
+ assert.match(ctx.renderCnPhysicalWindows(c),/租户数待核/);
+ assert.equal(x.rows.find(r=>r[3]==='线缆方向')[11],40);
+});
+test('重叠只影响同一物理对象，反向端口与独立磁盘分开判断',()=>{
+ const x=run((a,b)=>{b.startMs=100;b.diskAssetId='other';});
+ assert.equal(x.pending,6);
+ assert(x.rows.filter(r=>r[3]==='本地整盘').every(r=>r[14]==='已核对'));
+ const separate=run((a,b)=>{b.startMs=100;b.fromPortId='B';b.toPortId='A';});
+ assert.equal(separate.pending,2);
+});
+test('重叠不覆盖同一时间的读数冲突',()=>{
+ const x=run((a,b,c)=>raw(c).push({...a,startMs:10},{...b,egress:{...b.egress,txDiscards:'9'}}));
+ const r=x.rows.find(r=>r[3]==='线缆方向'&&r[1]===0);
+ assert.match(r[14],/冲突/);assert.equal(r[11],'');assert.equal(x.conflicts,1);
+});
 test('不同情景不合并',()=>{const a=example(),b=example();b.id='H2';assert.equal(ctx.cnPhysicalTable([a,b]).dataRows.length,8);});
 test('不同量纲保留一盘两读数',()=>{const [r]=get('本地整盘',(a,b)=>{b.signals[1]={domain:'storage',unit:'MiB/s',value:15};});assert.equal(r[11],80);assert.equal(r[13],15);});
 test('冲突只撤下对应队列数值',()=>{const x=run((a,b)=>b.egress.queues[0].droppedPkts='99');assert.equal(x.conflicts,1);const r=x.rows.find(r=>r[7]==='be');assert(r[11]===''&&r[13]==='');assert.equal(x.rows.find(r=>r[7]==='priority')[11],'4');});

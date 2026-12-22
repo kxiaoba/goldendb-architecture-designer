@@ -488,6 +488,9 @@ async function indexForRecord(result,bytes){
   entries:[...refs].map(evidenceRef=>({evidenceRef,name:'',sha256:''}))};
 }
 async function compareOriginals(checked,bytes,indexBytes,files){
+ return auditOriginals(readRebuild(checked,bytes),bytes,indexBytes,files);
+}
+async function auditOriginals({record,comparison},bytes,indexBytes,files){
  required(fileBytes(indexBytes)&&indexBytes.length<=MAX_REBUILD,'证据清单应为非空且不超过 16 MiB 的 JSON。');
  const index=readLarge(indexBytes),source=new Uint8Array(indexBytes);
  required(Array.isArray(files)&&files.length<=MAX_ORIGINALS,'一次最多选择 256 份原件。');
@@ -499,7 +502,6 @@ async function compareOriginals(checked,bytes,indexBytes,files){
   required(Number.isSafeInteger(f.size)&&f.size>0&&total<=zip.MAX,'原件须非空，合计不得超过 64 MiB。');
   originals.set(f.name,f);
  }
- const {record,comparison}=readRebuild(checked,bytes);
  const template=await indexForRecord(comparison,bytes);
  required(exact(index,Object.keys(template))&&index.schema===template.schema&&
   canonical(index.binding)===canonical(template.binding)&&index.recordSha256===template.recordSha256,
@@ -537,6 +539,60 @@ async function compareOriginals(checked,bytes,indexBytes,files){
   indexSha256:await hash(source),recordStatus:comparison.status,recordCounts:comparison.counts,
   unreferencedRows:comparison.rows.filter(r=>!rebuild.validReference(r.evidenceRef)).length,
   affectedRowCount,counts,rows,status:matched?'所引原件摘要相符，待独立复核':'证据清单或原件存在差异，阻断',
+  evidenceVerified:false,approved:false,canDeploy:false};
+}
+// Compare actual file contents independently of the two declarations. Neither side accepts a report.
+async function compareRebuildOriginals(checked,previous,current){
+ function snapshot(side){
+  required([side?.record,side?.index].every(b=>fileBytes(b)&&b.length<=MAX_REBUILD),
+   '两次记录及清单均须非空且不超过 16 MiB。');
+  required(Array.isArray(side.files)&&side.files.length<=MAX_ORIGINALS,'每次最多选择 256 份原件。');
+  const bytes=new Uint8Array(side.record);
+  return [readRebuild(checked,bytes),bytes,new Uint8Array(side.index),side.files.slice()];
+ }
+ const a=snapshot(previous),b=snapshot(current);
+ rebuild.assertSameEnvironment(a[0].comparison,b[0].comparison);
+ async function audit(label,args){
+  try{return await auditOriginals(...args);}
+  catch(e){throw Error(label+'核对中止，'+e.message);}
+ }
+ const before=await audit('上次',a),after=await audit('本次',b);
+ const byRef=new Map(before.rows.filter(r=>r.evidenceRef).map(r=>[r.evidenceRef,r]));
+ // A reordered record can have the same objects at entirely different source rows.
+ function positions(side){
+  return new Map(side.relatedRows.map(r=>[JSON.stringify([r.kind,r.id]),r.recordRow]));
+ }
+ function link(side,other){
+  const lookup=positions(other);
+  for(const r of side.relatedRows)r.counterpartRow=lookup.get(JSON.stringify([r.kind,r.id]))??null;
+ }
+ const counts={'内容变化':0,'无法比较':0,'内容相同':0},rows=[];
+ let reviewCount=0,previousRows=0,currentRows=0;
+ function difference(x,y){return x===null||y===null?null:x!==y;}
+ for(const next of after.rows){
+  const prior=byRef.get(next.evidenceRef);
+  if(!prior)continue;
+  const changed=difference(prior.actualSha256,next.actualSha256);
+  const status=changed===null?'无法比较':changed?'内容变化':'内容相同';
+  const nameChanged=difference(prior.name,next.name);
+  const declarationChanged=difference(prior.expectedSha256,next.expectedSha256);
+  link(prior,next);link(next,prior);
+  const retained=prior.relatedRows.filter(r=>r.counterpartRow!==null).length;
+  const previousOnly=prior.relatedRows.length-retained,currentOnly=next.relatedRows.length-retained;
+  const needsReview=previousOnly>0||currentOnly>0||status!=='内容相同'||nameChanged||prior.status!=='摘要相符'||next.status!=='摘要相符';
+  counts[status]++;
+  if(needsReview){
+   reviewCount++;
+   previousRows+=prior.relatedRows.length;currentRows+=next.relatedRows.length;
+  }
+  rows.push({evidenceRef:next.evidenceRef,status,nameChanged,declarationChanged,needsReview,retained,previousOnly,currentOnly,previous:prior,current:next});
+ }
+ rows.sort((l,r)=>Number(r.needsReview)-Number(l.needsReview));
+ function summary({recordSha256,indexSha256,recordStatus,counts,unreferencedRows,status}){
+  return {recordSha256,indexSha256,recordStatus,counts,unreferencedRows,status};
+ }
+ return {schema:'goldendb-rebuild-original-changes-v1',binding:after.binding,environmentId:b[0].comparison.environmentId,
+  previous:summary(before),current:summary(after),counts,reviewCount,previousRows,currentRows,rows,
   evidenceVerified:false,approved:false,canDeploy:false};
 }
 function baselineTemplate(purpose){
@@ -578,6 +634,6 @@ async function compareWorkbook(checked,bytes){
  return {classification:entry?'exact-member':'unbound',role:entry?.role??null,sha256,
   freezeSha256:context.freezeSha256,manifestSha256:context.manifestSha256,authenticated:false,canDeploy:false};
 }
-const api={SCHEMA,BASELINE,types,workbookTables,assertCurrentDesign,MAX:zip.MAX,build,inspect,baselineTemplate,comparePlacement,compareWorkbook,canRecord,rebuildTemplate,compareRebuild,compareRebuildChanges,MAX_REBUILD,rebuildIndex,compareOriginals};root.GoldenDBProjectDelivery=api;
+const api={SCHEMA,BASELINE,types,workbookTables,assertCurrentDesign,MAX:zip.MAX,build,inspect,baselineTemplate,comparePlacement,compareWorkbook,canRecord,rebuildTemplate,compareRebuild,compareRebuildChanges,MAX_REBUILD,rebuildIndex,compareOriginals,compareRebuildOriginals};root.GoldenDBProjectDelivery=api;
 if(req)module.exports=api;
 })(globalThis);
