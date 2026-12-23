@@ -10,10 +10,34 @@ snapshots = []
 for name in ['brief', 'full']:
     book = load_workbook(base / (name + '.xlsx'))
     overview = book['组网架构图']
-    actual = [[v or '' for v in row] for row in list(overview.values)[1:]]
+    actual = [[v or '' for v in row] for row in list(overview.values)[2:]]
     assert actual == json.loads((base/'displayed.json').read_text())
     assert [r[0] for r in actual[1:] if r[0]] == ['管理层','计算层','存储层']
     assert all(c.alignment.wrap_text for row in list(overview.rows)[2:] for c in row if c.value)
+    assert overview.freeze_panes == 'B4'
+    assert not any(c.data_type in ('e','f') for row in overview for c in row)
+    assert len([v for v in actual[0][1:] if v]) == 2
+    assert overview.max_column == 13
+    found_map = []
+    for col in range(2,overview.max_column,2):
+        for row in range(4,overview.max_row+1):
+            label = overview.cell(row,col).value
+            if label and '机柜' in label:
+                rack = label
+            elif label and '\nIP：' in label:
+                host,ip = label.splitlines()
+                assert ip=='IP：待规划' and expected[host]['rack']==rack
+                assert expected[host]['az']==(col-2)//6
+            component = overview.cell(row,col+1)
+            if component.value:
+                assert component.value in expected[host]['values']
+                assert component.value.endswith(' · 主副本') == (component.fill.fgColor.value=='FFE2F0D9')
+                found_map.append((host,component.value))
+    assert sorted(found_map) == sorted((h,v) for h,t in expected.items() for v in t['values'])
+    snapshots.append((list(overview.values), sorted(map(str,overview.merged_cells.ranges)),
+                      [[c.style_id for c in row] for row in overview.rows],
+                      [r.height for r in overview.row_dimensions.values()],
+                      [c.width for c in overview.column_dimensions.values()]))
     sheet = book['组网规划']
     assert sheet.freeze_panes == 'B7'
     ranges = list(sheet.merged_cells.ranges)
@@ -57,6 +81,6 @@ for name in ['brief', 'full']:
     if name == 'full':
         assert sorted(instances) == sorted((r[0],r[6]) for r in list(book['组件实例'].values)[2:])
     book.close()
-assert snapshots[0] == snapshots[1]
+assert snapshots[:2] == snapshots[2:]
 print(json.dumps(dict(hosts=len(found),instances=len(instances),masters=masters,
                       matchingValuesStylesDimensionsAndMerges=True)))

@@ -189,7 +189,7 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
  const correctionSummary=changeStatus.textContent;
  if(inspectFilter)inspectFilter(g('rebuildChangePanel'),5);
  if(readDownload){
-  const result=await readDownload('rebuildChangeReport');
+  const result=await readDownload('rebuildChangeReport','initialChange');
   requireState(result.rows.length===5&&result.counts['异常未变']===274&&!result.approved&&!result.canDeploy,'更正报告错误');
  }
  const oldList=g('rebuildPriorIndex'),oldFiles=g('rebuildPriorFiles'),pairButton=g('rebuildCompareFiles');
@@ -217,6 +217,55 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
   requireState(result.rows.length===1&&result.rows[0].previous.relatedRows.length===14&&result.rows[0].current.relatedRows.length===14&&
    !result.approved&&!result.canDeploy&&!result.evidenceVerified,'同号报告错误');
  }
+ // Keep the evidence file unchanged while the component actually moved.
+ const pairChecks=[];
+ async function expectPair(label,expected){
+  await pairButton.onclick();
+  requireState(!pairSave.disabled&&pairStatus.textContent.includes(expected),label+' · '+pairStatus.textContent);
+  for(const el of pairLinks.querySelectorAll('details')){el.open=true;el.ontoggle?.();}
+  if(!readDownload)return;
+  const result=await readDownload('rebuildOriginalReport','pair-'+label);
+  const text=pairLinks.textContent;
+  requireState(pairStatus.textContent.includes(result.status)&&pairStatus.textContent.includes(result.current.recordStatus)
+   &&!result.approved&&!result.canDeploy&&!result.evidenceVerified,'原件报告与页面结论不同');
+  for(const r of result.rows){
+   requireState(text.includes(r.evidenceRef)&&text.includes(r.status)&&
+    [...r.reviewReasons,...r.batchWarnings].every(s=>text.includes(s)),'编号或复核原因不一致');
+   for(const change of r.objectChanges){
+    requireState(text.includes(change.kind+' · '+change.id+' · 上次第 '+change.previousRow+' 条 → 本次第 '+change.currentRow+' 条')
+     &&change.changedFields.every(x=>text.includes(x)),'实装变化定位不一致');
+   }
+  }
+  for(const r of [...result.unpaired.previous,...result.unpaired.current]){
+   requireState(text.includes(r.evidenceRef||r.name)&&text.includes(r.status),'单侧缺项或清单外文件丢失');
+  }
+  pairChecks.push({label,summary:pairStatus.textContent,common:result.rows.length,review:result.reviewCount,
+   mixed:result.batchWarningCount,blocked:result.materialsBlocked});
+  return result;
+ }
+ const fixedList=structuredClone(newList);
+ fixedList.entries[0].sha256=sha256;
+ await upload(inputIndex,JSON.stringify(fixedList),'same-index.json');
+ await upload(proof,'abc','ref.txt');
+ await expectPair('same-file','需复核 1 个');
+ requireState(pairLinks.textContent.includes('内容相同')&&pairLinks.textContent.includes('共同对象实装变化 3 条')
+  &&pairLinks.textContent.includes('实装变动字段 hostId'),'相同原件掩盖了实装变化');
+ await upload(inputIndex,JSON.stringify(newList),'current.json');
+ await expectPair('reused','疑似混用批次的编号 1 个');
+ requireState(pairLinks.textContent.includes('本次原件与上次清单相符')&&!pairLinks.textContent.includes('上次原件与本次清单相符'),'误报混用方向');
+ await upload(oldFiles,'abd','ref.txt');
+ await expectPair('swapped','疑似混用批次的编号 1 个');
+ requireState(pairLinks.textContent.includes('上次原件与本次清单相符')&&pairLinks.textContent.includes('本次原件与上次清单相符'),'未定位双向混用');
+ await upload(oldFiles,'abc','ref.txt');
+ await upload(proof,'abd','extra.txt');
+ await expectPair('extra','本次 1 项');
+ requireState(pairLinks.textContent.includes('清单外 · extra.txt')&&pairLinks.textContent.includes('本次缺原件')&&
+  pairLinks.textContent.includes('无法比较')&&!pairLinks.textContent.includes('疑似混用批次'),'缺件误判为更换或混用');
+ await upload(proof,'abd','ref.txt');
+ await upload(inputIndex,JSON.stringify({...newList,entries:[]}),'missing-index-item.json');
+ await expectPair('missing-entry','阻断');
+ requireState(pairLinks.textContent.includes('本次缺清单项')&&pairLinks.textContent.includes('清单外 · ref.txt'),'缺清单项与缺原件未分开');
+ await upload(inputIndex,JSON.stringify(newList),'current.json');
  await upload(oldList,JSON.stringify(newList),'wrong.json');
  await pairButton.onclick();
  requireState(pairSave.disabled&&pairStatus.textContent.includes('摘要不一致')&&!changeDownload.disabled,'错用上次清单未阻断');
@@ -266,6 +315,15 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
    &&e.rows[0].current.recordRow===changedRef.rows.indexOf(changedComponent)+1
    &&!JSON.stringify(report).includes('PRIVATE-OBSERVATION')&&!report.evidenceVerified&&!report.canDeploy,'引用报告与页面不一致');
  }
+ const singleList=await GoldenDBProjectDelivery.rebuildIndex(original,new TextEncoder().encode(JSON.stringify(changedRef)));
+ singleList.entries=[{...newList.entries[0]}];
+ await upload(oldList,JSON.stringify(newList),'before.json');
+ await upload(oldFiles,'abd','ref.txt');
+ await upload(inputIndex,JSON.stringify(singleList),'one-sided.json');
+ await upload(proof,'abd','ref.txt');
+ await expectPair('one-sided','本次 1 项');
+ requireState(pairLinks.textContent.includes('缺清单项 · TEST-REF-NEW')&&pairLinks.textContent.includes(moved.id)&&
+  !pairLinks.textContent.includes('PRIVATE-OBSERVATION'),'单侧引用缺证或隐私处理错误');
  const split=structuredClone(corrected);
  split.rows.filter(r=>r.evidenceRef).forEach((r,i)=>{r.evidenceRef=i===0?'':'SPLIT-'+i;});
  await upload(recordFile,JSON.stringify(split),'split.json');
@@ -281,6 +339,29 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
  requireState(refNext.disabled&&selector.nextElementSibling.textContent.includes('第 13–13 项'),'更换编号翻页错误');
  selector.value='取消引用';selector.onchange();
  requireState(selector.nextElementSibling.textContent.includes('编号留空')&&!selector.nextElementSibling.textContent.includes('SPLIT-'),'取消引用筛选错误');
+ const onlyList=await GoldenDBProjectDelivery.rebuildIndex(original,new TextEncoder().encode(JSON.stringify(split)));
+ onlyList.entries=[];
+ await upload(oldList,JSON.stringify(newList),'before.json');
+ await upload(oldFiles,'abd','ref.txt');
+ await upload(inputIndex,JSON.stringify(onlyList),'split-list.json');
+ Object.defineProperty(proof,'files',{configurable:true,value:[]});proof.onchange();
+ await pairButton.onclick();
+ requireState(pairStatus.textContent.includes('没有共同证据编号')&&pairStatus.textContent.includes('本次 13 项')&&
+  pairLinks.textContent.includes('上次单侧编号')&&!pairSave.disabled,'非共同编号材料被遗漏');
+ const currentList=Array.from(pairLinks.querySelectorAll('h4')).find(h=>h.textContent.startsWith('本次单侧编号'))?.nextElementSibling;
+ const singleNext=currentList?.querySelector(':scope > button:last-of-type');
+ requireState(singleNext?.textContent==='下一页'&&!singleNext.disabled&&currentList.textContent.includes('第 1–12 项'),'本次单侧列表缺少翻页入口');
+ const visibleRefs=()=>currentList.textContent.match(/SPLIT-\d+/g)||[];
+ const firstPage=visibleRefs();
+ singleNext.click();
+ const lastPage=visibleRefs(),allRefs=firstPage.concat(lastPage);
+ requireState(currentList.textContent.includes('第 13–13 项')&&singleNext.disabled&&firstPage.length===12&&lastPage.length===1&&
+  new Set(allRefs).size===13&&Array.from({length:13},(_,i)=>'SPLIT-'+(i+1)).every(ref=>allRefs.includes(ref)),'单侧异常分页不完整');
+ if(readDownload){
+  const value=await readDownload('rebuildOriginalReport','pair-no-common');
+  requireState(value.rows.length===0&&value.materialsBlocked&&value.unpaired.previous.length===1&&
+   value.unpaired.current.length===13&&value.unpaired.current.every((r,i)=>r.status==='缺清单项'&&r.evidenceRef===allRefs[i]),'无共同编号时报告漏项');
+ }
  await upload(recordFile,JSON.stringify(corrected),'restore.json');
  requireState(!changes.textContent&&!changeStatus.textContent&&changeDownload.disabled,'切换记录未清除引用对照');
  let finishPrior;
@@ -328,5 +409,5 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
  await verify();
  requireState(!panel.textContent&&status.textContent.includes('工单基线匹配'),status.textContent);
  requireState(recordFile.disabled&&recordReport.disabled&&!recordFile.value,'回退工单出现复建操作');
- return {correctionSummary,referenceOnly:1,retained:13,splitReferences:14,latePreviousIgnored:true,isolated,matched,mismatch,linkedRecords:14,dependentOnly:2,pagedReferences:true,lateDigestIgnored:true,lateReadIgnored:true,first,expanded,second,same,unchanged,changed,stale,overflow,revoked:true,rollbackIndependent:true};
+ return {pairChecks,correctionSummary,referenceOnly:1,retained:13,splitReferences:14,latePreviousIgnored:true,isolated,matched,mismatch,linkedRecords:14,dependentOnly:2,pagedReferences:true,lateDigestIgnored:true,lateReadIgnored:true,first,expanded,second,same,unchanged,changed,stale,overflow,revoked:true,rollbackIndependent:true};
 };

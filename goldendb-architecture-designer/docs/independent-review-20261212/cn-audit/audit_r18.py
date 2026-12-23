@@ -120,7 +120,7 @@ def verify_coverage(rows, measurements, inventory):
     check(len(matched) == len(measured), '匹配观测缺少对应核对记录')
 
 
-def verify_devices(rows, measurements, coverage):
+def verify_devices(rows, measurements, coverage, inventory):
     """Reconstruct each device family from its own aligned, contiguous intervals."""
     columns = {'网卡': {'TX Gbps': 8, 'RX Gbps': 9}, '整盘': {'IOPS': 5, '吞吐 MiB/s': 6}}
     hosts = {(r[0], r[1], r[2]): r for r in measurements}
@@ -133,7 +133,14 @@ def verify_devices(rows, measurements, coverage):
         check(kind in columns and isinstance(note, str) and note.strip(), where+' 类型或说明错误')
         if status != '下界满足':
             check(status in ('未评估','超过阈值','汇总不符','区间不符','计数异常','设备不符','缺少记录')
-                  and live == '—' and all(v == '—' for v in row[4:10]), where+' 待核记录含数值或状态异常')
+                  and count == avg == peak == '—', where+' 待核记录含数值或状态异常')
+            if live == '—':
+                check(start == end == metric == '—', where+' 待核记录缺少幸存主机')
+            else:
+                check(trial not in ('—','编号待核') and lost in inventory and live in inventory and live != lost,
+                      where+' 待核记录主机身份异常')
+                check(metric == '—' or metric in columns[kind], where+' 待核记录指标异常')
+                check(start == end == '—' or number(start) and number(end) and start < end, where+' 待核记录区间异常')
             if trial == lost == '—':
                 continue
             check(group in expected, where+' 待核情景不符')
@@ -196,9 +203,11 @@ def verify_windows(sheets, inventory):
     columns = {'TX Gbps': 5, 'RX Gbps': 6, 'IOPS': 2, '吞吐 MiB/s': 3}
     covered = {}
     for row in sheets[DEVICE]:
-        if row[10] != '下界满足':
-            continue
         key, slot = tuple(row[:3]), tuple(row[5:7])
+        if row[10] != '下界满足':
+            if key in groups and slot[0] != '—':
+                check(slot in groups[key], WINDOW+' 异常定位与主机分段不符')
+            continue
         values = groups.get(key, {}).get(slot)
         check(values is not None and close(values[columns[row[7]]],row[9]), WINDOW+' 设备分段或峰值不符')
         covered.setdefault((key,row[3]),set()).add(slot)
@@ -227,7 +236,7 @@ def verify(book,sites,tenants,inventory,policy=None,snapshot=None):
     if COVERAGE in sheets:
         verify_coverage(sheets[COVERAGE], sheets[OBS], inventory)
     if DEVICE in sheets:
-        verify_devices(sheets[DEVICE], sheets[OBS], sheets[COVERAGE])
+        verify_devices(sheets[DEVICE], sheets[OBS], sheets[COVERAGE], inventory)
     if WINDOW in sheets:
         verify_windows(sheets, inventory)
     def flag(h):

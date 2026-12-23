@@ -1,0 +1,781 @@
+{
+  "schema": "goldendb-rebuild-original-changes-v1",
+  "binding": {
+    "changeId": "T13-SYNTHETIC",
+    "build": "6.1.4-P2",
+    "stage": "draft",
+    "freezeSha256": "7e228884f1834a5ada4734b5e701400c653adcb96578e88e1b668ff4910aa9a1",
+    "manifestSha256": "0f7bcf0b757ac49a085d4b5b31f56bf67df166a2335494375dbb90eb3fe56373"
+  },
+  "environmentId": "SYNTHETIC-LAB-45",
+  "previous": {
+    "recordSha256": "975a1d32d902d03ad98f20d36c0d59f32c813fd42bf6bc16c525cf3da292d12e",
+    "indexSha256": "8f2e40ee2df85cb5287d038ea576becdaa055739b644e89291c3450adb15f48a",
+    "recordStatus": "有缺项或偏差，阻断",
+    "counts": {
+      "摘要相符": 0,
+      "摘要不符": 1,
+      "缺清单项": 0,
+      "缺原件": 0,
+      "清单外": 0
+    },
+    "unreferencedRows": 265,
+    "status": "证据清单或原件存在差异，阻断"
+  },
+  "current": {
+    "recordSha256": "25ff677d9782981d8d95fd8d2f4379f0fa5ff3231cae84beba09c1174ec0d7d6",
+    "indexSha256": "d5e3b386ca89b711207455f5c6746289f77b32fcedf7ede115864b2d63d17acd",
+    "recordStatus": "有缺项或偏差，阻断",
+    "counts": {
+      "摘要相符": 0,
+      "摘要不符": 1,
+      "缺清单项": 0,
+      "缺原件": 0,
+      "清单外": 0
+    },
+    "unreferencedRows": 265,
+    "status": "证据清单或原件存在差异，阻断"
+  },
+  "counts": {
+    "内容变化": 1,
+    "无法比较": 0,
+    "内容相同": 0
+  },
+  "reviewCount": 1,
+  "previousRows": 14,
+  "currentRows": 14,
+  "rows": [
+    {
+      "evidenceRef": "TEST-REF",
+      "status": "内容变化",
+      "nameChanged": false,
+      "declarationChanged": true,
+      "needsReview": true,
+      "reviewReasons": [
+        "同号原件内容变化",
+        "清单摘要变化",
+        "上次摘要不符",
+        "本次摘要不符",
+        "共同对象实装变化 3 条",
+        "疑似混用批次"
+      ],
+      "batchWarnings": [
+        "上次原件与本次清单相符",
+        "本次原件与上次清单相符"
+      ],
+      "objectChanges": [
+        {
+          "kind": "监控",
+          "id": "[\"Server-01\",\"TID5-CN1\"]",
+          "previousRow": 35,
+          "currentRow": 245,
+          "change": "异常有变",
+          "changedFields": []
+        },
+        {
+          "kind": "构建",
+          "id": "[\"Server-01\",\"TID5-CN1\"]",
+          "previousRow": 34,
+          "currentRow": 246,
+          "change": "异常有变",
+          "changedFields": []
+        },
+        {
+          "kind": "组件",
+          "id": "[\"Server-01\",\"TID5-CN1\"]",
+          "previousRow": 33,
+          "currentRow": 247,
+          "change": "异常有变",
+          "changedFields": [
+            "hostId"
+          ]
+        }
+      ],
+      "retained": 14,
+      "previousOnly": 0,
+      "currentOnly": 0,
+      "previous": {
+        "status": "摘要不符",
+        "evidenceRef": "TEST-REF",
+        "name": "ref.txt",
+        "expectedSha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "actualSha256": "a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9",
+        "relatedRows": [
+          {
+            "recordRow": 1,
+            "kind": "主机",
+            "id": "Server-01",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 279
+          },
+          {
+            "recordRow": 2,
+            "kind": "主机",
+            "id": "Server-02",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-02"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-02"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 278
+          },
+          {
+            "recordRow": 3,
+            "kind": "主机",
+            "id": "Server-03",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-03"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-03"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 277
+          },
+          {
+            "recordRow": 4,
+            "kind": "主机",
+            "id": "Server-04",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-04"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-04"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 276
+          },
+          {
+            "recordRow": 5,
+            "kind": "主机",
+            "id": "Server-05",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-05"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-05"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 275
+          },
+          {
+            "recordRow": 6,
+            "kind": "主机",
+            "id": "Server-06",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-06"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-06"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 274
+          },
+          {
+            "recordRow": 7,
+            "kind": "主机",
+            "id": "Server-07",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-07"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-07"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 273
+          },
+          {
+            "recordRow": 8,
+            "kind": "主机",
+            "id": "Server-08",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-08"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-08"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 272
+          },
+          {
+            "recordRow": 9,
+            "kind": "主机",
+            "id": "Server-09",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-09"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-09"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 271
+          },
+          {
+            "recordRow": 10,
+            "kind": "主机",
+            "id": "Server-10",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-10"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-10"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 270
+          },
+          {
+            "recordRow": 11,
+            "kind": "主机",
+            "id": "Server-11",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-11"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-11"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 269
+          },
+          {
+            "recordRow": 33,
+            "kind": "组件",
+            "id": "[\"Server-01\",\"TID5-CN1\"]",
+            "status": "偏差",
+            "fields": [
+              "hostId"
+            ],
+            "fieldStatus": "偏差",
+            "dependencyGaps": [
+              "主机 Server-01 的记录待补"
+            ],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "reported": {
+              "hostIds": [
+                "SYNTHETIC-WRONG"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "counterpartRow": 247
+          },
+          {
+            "recordRow": 34,
+            "kind": "构建",
+            "id": "[\"Server-01\",\"TID5-CN1\"]",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "相符",
+            "dependencyGaps": [
+              "组件 [\"Server-01\",\"TID5-CN1\"] 的记录偏差"
+            ],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "reported": {
+              "hostIds": [
+                "SYNTHETIC-WRONG"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "counterpartRow": 246
+          },
+          {
+            "recordRow": 35,
+            "kind": "监控",
+            "id": "[\"Server-01\",\"TID5-CN1\"]",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "相符",
+            "dependencyGaps": [
+              "组件 [\"Server-01\",\"TID5-CN1\"] 的记录偏差"
+            ],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "reported": {
+              "hostIds": [
+                "SYNTHETIC-WRONG"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "counterpartRow": 245
+          }
+        ]
+      },
+      "current": {
+        "status": "摘要不符",
+        "evidenceRef": "TEST-REF",
+        "name": "ref.txt",
+        "expectedSha256": "a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9",
+        "actualSha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "relatedRows": [
+          {
+            "recordRow": 245,
+            "kind": "监控",
+            "id": "[\"Server-01\",\"TID5-CN1\"]",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "相符",
+            "dependencyGaps": [
+              "组件 [\"Server-01\",\"TID5-CN1\"] 的记录待补"
+            ],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "reported": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "counterpartRow": 35
+          },
+          {
+            "recordRow": 246,
+            "kind": "构建",
+            "id": "[\"Server-01\",\"TID5-CN1\"]",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "相符",
+            "dependencyGaps": [
+              "组件 [\"Server-01\",\"TID5-CN1\"] 的记录待补"
+            ],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "reported": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "counterpartRow": 34
+          },
+          {
+            "recordRow": 247,
+            "kind": "组件",
+            "id": "[\"Server-01\",\"TID5-CN1\"]",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "相符",
+            "dependencyGaps": [
+              "主机 Server-01 的记录待补"
+            ],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "reported": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": [
+                "[\"Server-01\",\"TID5-CN1\"]"
+              ]
+            },
+            "counterpartRow": 33
+          },
+          {
+            "recordRow": 269,
+            "kind": "主机",
+            "id": "Server-11",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-11"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-11"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 11
+          },
+          {
+            "recordRow": 270,
+            "kind": "主机",
+            "id": "Server-10",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-10"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-10"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 10
+          },
+          {
+            "recordRow": 271,
+            "kind": "主机",
+            "id": "Server-09",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-09"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-09"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 9
+          },
+          {
+            "recordRow": 272,
+            "kind": "主机",
+            "id": "Server-08",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-08"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-08"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 8
+          },
+          {
+            "recordRow": 273,
+            "kind": "主机",
+            "id": "Server-07",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-07"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-07"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 7
+          },
+          {
+            "recordRow": 274,
+            "kind": "主机",
+            "id": "Server-06",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-06"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-06"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 6
+          },
+          {
+            "recordRow": 275,
+            "kind": "主机",
+            "id": "Server-05",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-05"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-05"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 5
+          },
+          {
+            "recordRow": 276,
+            "kind": "主机",
+            "id": "Server-04",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-04"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-04"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 4
+          },
+          {
+            "recordRow": 277,
+            "kind": "主机",
+            "id": "Server-03",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-03"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-03"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 3
+          },
+          {
+            "recordRow": 278,
+            "kind": "主机",
+            "id": "Server-02",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-02"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-02"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 2
+          },
+          {
+            "recordRow": 279,
+            "kind": "主机",
+            "id": "Server-01",
+            "status": "待补",
+            "fields": [],
+            "fieldStatus": "缺项",
+            "dependencyGaps": [],
+            "planned": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": []
+            },
+            "reported": {
+              "hostIds": [
+                "Server-01"
+              ],
+              "componentIds": []
+            },
+            "counterpartRow": 1
+          }
+        ]
+      }
+    }
+  ],
+  "unpaired": {
+    "previous": [],
+    "current": []
+  },
+  "status": "清单或原件存在缺项或差异，阻断",
+  "materialsBlocked": true,
+  "batchWarningCount": 1,
+  "evidenceVerified": false,
+  "approved": false,
+  "canDeploy": false
+}

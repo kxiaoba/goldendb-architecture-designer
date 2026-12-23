@@ -40,21 +40,48 @@ module.exports = async function checkDeploymentMatrix(save) {
     const pairs=mapped.map(el=>JSON.stringify([el.dataset.server,el.dataset.instance])).sort();
     compare(pairs,hosts.flatMap(h=>h.roles.map(r=>JSON.stringify([h.id,r]))).sort(),'map placements');
     compare([...table.querySelectorAll('.arch-band')].map(e=>e.textContent),['管理层','计算层','存储层'],'three layers');
-    const displayed=[...table.rows].map((row,i)=>{
+    const siteCells=Array.from(table.querySelectorAll('.arch-site'));
+    check(siteCells.length===data.azCount,'site count');
+    const slots=siteCells[0].colSpan/2;
+    const expanded=[],merges=[];
+    const displayed=Array.from(table.rows,(row,i)=>{
       const values=Array(map.widths.length).fill('');
-      let c=2;
+      let c=0;
+      expanded[i]??=[];
       for(const cell of row.cells){
-        const index=i===0?cell.cellIndex:cell.classList.contains('arch-band')?0:cell.classList.contains('arch-tenant')?1:c++;
-        values[index]=cell.textContent;
+        while(expanded[i][c])c++;
+        const {rowSpan:h,colSpan:w}=cell;
+        check(c+w<=map.widths.length&&i+h<=table.rows.length,'cell overflow');
+        for(let y=i;y<i+h;y++){
+          expanded[y]??=[];
+          for(let x=c;x<c+w;x++){
+            check(!expanded[y][x],'overlapping cells');
+            expanded[y][x]=cell;
+          }
+        }
+        if(h>1||w>1)merges.push(excelColumnName(c)+(i+3)+':'+excelColumnName(c+w-1)+(i+h+2));
+        values[c]=cell.textContent;
         if(cell.dataset.server){
-          const h=hosts.find(h=>h.id===cell.dataset.server);
-          check(h.azIndex===index-2&&cell.textContent.includes(h.id),'map site');
+          const host=hosts.find(h=>h.id===cell.dataset.server);
+          check(host.azIndex===Math.floor((c-1)/(2*slots)),'map site');
+          check(expanded[i][c-1].textContent===host.id+'\nIP：待规划','host and IP');
+          let y=i-1;
+          while(y>0&&!expanded[y][c].classList.contains('arch-rack'))y--;
+          check(expanded[y][c].textContent===(host.rack||'机柜待规划'),'rack');
+          const item=deploymentInstance(cell.dataset.instance,data.tenantPlans);
+          const layer=item.type==='management'?'管理层':item.type==='dn'?'存储层':'计算层';
+          check(expanded[i][0].textContent===layer,'role on wrong layer');
+          check(cell.textContent.endsWith(item.duty),'role duty');
           check(cell.classList.contains('arch-primary')===cell.dataset.instance.endsWith('-Master'),'map primary');
         }
+        c+=w;
       }
+      check(values.every((_,idx)=>!!expanded[i][idx]),'unfilled cell');
       return values;
     });
-    compare(displayed,map.rows.slice(1),'displayed cells');
+    compare(merges,map.merges.slice(2),'row and column spans');
+    compare(displayed,map.rows.slice(2),'displayed cells');
+    compare(table.closest('.architecture-map').querySelector('p').textContent,map.rows[1][0],'legend');
     if(sample==='multi')save('displayed.json',new TextEncoder().encode(JSON.stringify(displayed)));
     const expected=new Map(hosts.map(h=>[h.id,h]));
     check(expected.size===hosts.length&&hosts.length>0,'host identity');

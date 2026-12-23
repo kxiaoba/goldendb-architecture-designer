@@ -29,7 +29,7 @@ def verify(base):
             slot = (case['id'], row['startMs'], row['endMs'])
             wire = (row['cableId'], row['fromPortId'], row['toPortId'])
             link = (row['group'], row['serviceInstanceId'], row['replicaInstanceId'],
-                    row['pathUseId'], row['pathId'], row['owner']['tenantId'])
+                    row['pathUseId'], row.get('pathId',''), row['owner']['tenantId'])
             signals = {s['domain']: s['value'] for s in row['signals']}
             port = row['egress']
             observations = [
@@ -46,14 +46,18 @@ def verify(base):
     state = {'同窗': '已核对', '第四租户错位': '区间重叠', '整体错位': '主机区间',
              '漏掉一个副本区间': '关联缺段', '运行不同': '运行编号',
              '幸存主机缺失': '缺失', '主机分段不一致': '主机区间'}
+    if len(data['cases']) != 7:
+        state.update({'第四租户归属变化':'租户归属待核 · P4 第 2 段',
+                      '第四租户路径变化':'物理路径待核 · P4 第 2 段',
+                      '第四租户路径缺失':'物理路径待核 · P4 第 2 段'})
     assert set(state) == {c['id'] for c in data['cases']}
-    assert len(data['rows']) == len(expected) == 64
+    assert len(data['rows']) == len(expected) == (64 if len(state)==7 else 88)
     actual_links = defaultdict(set)
     for r in data['links']:
         actual_links[tuple(r[:8])].add(tuple(r[8:14]))
         assert r[14] == (4 if r[0] == '同窗' else ''), r
         assert state[r[0]] in r[15], r
-    assert actual_links == expected and len(data['links']) == sum(map(len, expected.values())) == 220
+    assert actual_links == expected and len(data['links']) == sum(map(len, expected.values())) == (220 if len(state)==7 else 316)
     seen = set()
     for r in data['rows']:
         key = tuple(r[:8])

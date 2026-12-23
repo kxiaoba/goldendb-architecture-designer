@@ -557,14 +557,18 @@ async function compareRebuildOriginals(checked,previous,current){
   catch(e){throw Error(label+'核对中止，'+e.message);}
  }
  const before=await audit('上次',a),after=await audit('本次',b);
+ // Keep the deployment verdict and byte comparison independent. A reference may
+ // survive a host move or a dependency change without a new file being supplied.
+ const objectKey=r=>JSON.stringify([r.kind,r.id]);
+ const changes=rebuild.changes(a[0].comparison,b[0].comparison);
+ const changedObjects=new Map(changes.rows.map(r=>[objectKey(r),r]));
  const byRef=new Map(before.rows.filter(r=>r.evidenceRef).map(r=>[r.evidenceRef,r]));
- // A reordered record can have the same objects at entirely different source rows.
- function positions(side){
-  return new Map(side.relatedRows.map(r=>[JSON.stringify([r.kind,r.id]),r.recordRow]));
- }
+ const common=new Set(after.rows.map(row=>row.evidenceRef).filter(ref=>byRef.has(ref)));
+ const outside=side=>side.rows.filter(row=>!common.has(row.evidenceRef));
+ const unpaired={previous:outside(before),current:outside(after)};
  function link(side,other){
-  const lookup=positions(other);
-  for(const r of side.relatedRows)r.counterpartRow=lookup.get(JSON.stringify([r.kind,r.id]))??null;
+  const lookup=new Map(other.relatedRows.map(r=>[objectKey(r),r.recordRow]));
+  for(const r of side.relatedRows)r.counterpartRow=lookup.get(objectKey(r))??null;
  }
  const counts={'内容变化':0,'无法比较':0,'内容相同':0},rows=[];
  let reviewCount=0,previousRows=0,currentRows=0;
@@ -579,20 +583,46 @@ async function compareRebuildOriginals(checked,previous,current){
   link(prior,next);link(next,prior);
   const retained=prior.relatedRows.filter(r=>r.counterpartRow!==null).length;
   const previousOnly=prior.relatedRows.length-retained,currentOnly=next.relatedRows.length-retained;
-  const needsReview=previousOnly>0||currentOnly>0||status!=='内容相同'||nameChanged||prior.status!=='摘要相符'||next.status!=='摘要相符';
+  const objectChanges=[];
+  for(const r of next.relatedRows){
+   if(r.counterpartRow===null)continue;
+   const change=changedObjects.get(objectKey(r));
+   if(change)objectChanges.push({kind:r.kind,id:r.id,previousRow:r.counterpartRow,currentRow:r.recordRow,
+    change:change.change,changedFields:change.changedFields});
+  }
+  // A mismatch with its own index is necessary. Identical or absent digests alone
+  // cannot show which batch an operator selected.
+  const batchWarnings=[],reviewReasons=[];
+  if(prior.status==='摘要不符'&&prior.actualSha256===next.expectedSha256)batchWarnings.push('上次原件与本次清单相符');
+  if(next.status==='摘要不符'&&next.actualSha256===prior.expectedSha256)batchWarnings.push('本次原件与上次清单相符');
+  if(changed)reviewReasons.push('同号原件内容变化');
+  if(nameChanged)reviewReasons.push('文件名变化');
+  if(declarationChanged)reviewReasons.push('清单摘要变化');
+  if(prior.status!=='摘要相符')reviewReasons.push('上次'+prior.status);
+  if(next.status!=='摘要相符')reviewReasons.push('本次'+next.status);
+  if(previousOnly||currentOnly)reviewReasons.push('引用对象有增减');
+  if(objectChanges.length)reviewReasons.push('共同对象实装变化 '+objectChanges.length+' 条');
+  if(batchWarnings.length)reviewReasons.push('疑似混用批次');
+  const needsReview=reviewReasons.length>0;
   counts[status]++;
   if(needsReview){
    reviewCount++;
    previousRows+=prior.relatedRows.length;currentRows+=next.relatedRows.length;
   }
-  rows.push({evidenceRef:next.evidenceRef,status,nameChanged,declarationChanged,needsReview,retained,previousOnly,currentOnly,previous:prior,current:next});
+  rows.push({evidenceRef:next.evidenceRef,status,nameChanged,declarationChanged,needsReview,reviewReasons,
+   batchWarnings,objectChanges,retained,previousOnly,currentOnly,previous:prior,current:next});
  }
- rows.sort((l,r)=>Number(r.needsReview)-Number(l.needsReview));
+ rows.sort((l,r)=>r.batchWarnings.length-l.batchWarnings.length||Number(r.needsReview)-Number(l.needsReview));
  function summary({recordSha256,indexSha256,recordStatus,counts,unreferencedRows,status}){
   return {recordSha256,indexSha256,recordStatus,counts,unreferencedRows,status};
  }
+ const materialGap=[before,after].some(side=>side.rows.some(row=>row.status!=='摘要相符'));
+ const materialsBlocked=materialGap||!rows.length;
+ const status=materialGap?'清单或原件存在缺项或差异，阻断':!rows.length?'无共同编号，无法比较':
+  reviewCount||unpaired.previous.length||unpaired.current.length?'原件或关联有变化，需复核':'同号原件未发现变化，待独立复核';
  return {schema:'goldendb-rebuild-original-changes-v1',binding:after.binding,environmentId:b[0].comparison.environmentId,
-  previous:summary(before),current:summary(after),counts,reviewCount,previousRows,currentRows,rows,
+  previous:summary(before),current:summary(after),counts,reviewCount,previousRows,currentRows,rows,unpaired,
+  status,materialsBlocked,batchWarningCount:rows.filter(row=>row.batchWarnings.length).length,
   evidenceVerified:false,approved:false,canDeploy:false};
 }
 function baselineTemplate(purpose){

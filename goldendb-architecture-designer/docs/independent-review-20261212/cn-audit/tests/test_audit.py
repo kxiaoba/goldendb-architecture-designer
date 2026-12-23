@@ -216,6 +216,20 @@ class Devices(TestCase):
                 f[DEVICE][col+'3']=val
                 with self.assertRaisesRegex(ValueError,why):validate(f,b)
 
+    def test_located_device_issues(self):
+        f,b=device_pair()
+        tab=f[DEVICE]
+        for col,value in {'C':'A-08','F':0,'G':300,'H':'IOPS','K':'汇总不符'}.items():
+            tab[col+str(tab.max_row)]=value
+        self.assertEqual(validate(f,b)['deviceRows'],tab.max_row-2)
+        for col,value in [('C','A-07'),('C','unknown'),('E',1),('F',300),('G','—'),('H','RX Gbps'),('I',0),('J',1)]:
+            with self.subTest(col=col):
+                cell=tab[col+str(tab.max_row)]
+                original=cell.value
+                cell.value=value
+                with self.assertRaisesRegex(ValueError,'待核记录'):validate(f,b)
+                cell.value=original
+
     def test_withdrawn(self):
         f,b=device_pair()
         f[DEVICE].cell(f[DEVICE].max_row,9,0)

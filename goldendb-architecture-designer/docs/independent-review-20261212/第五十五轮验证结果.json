@@ -1,0 +1,3399 @@
+{
+  "date": "2026-12-23",
+  "summary": "第五十五轮完成 T15 同号原件对照修正。即使原件相同也能定位组件换机及关联变化，单侧材料独立列出，疑似混批时提示核查。",
+  "verified": {
+    "core": "103/103",
+    "unpackedFocused": "24/24",
+    "runtimeFileHashes": "166/166",
+    "auditTests": "57/57",
+    "handoff": {
+      "states": 10,
+      "pairs": [
+        {
+          "scenario": "first",
+          "hosts": 12,
+          "sites": {
+            "中心A": 6,
+            "中心B": 6
+          }
+        },
+        {
+          "scenario": "remote",
+          "hosts": 15,
+          "sites": {
+            "中心A": 6,
+            "中心B": 6,
+            "中心C": 3
+          }
+        },
+        {
+          "scenario": "returned",
+          "hosts": 12,
+          "sites": {
+            "中心A": 6,
+            "中心B": 6
+          }
+        }
+      ]
+    },
+    "architectureSheetMatches": true,
+    "matrixCases": 11,
+    "workbook": {
+      "hosts": 46,
+      "instances": 91,
+      "masters": 6,
+      "matchingValuesStylesDimensionsAndMerges": true
+    },
+    "pngSource": "3 个导出场景核对 SVG 源，不含栅格化",
+    "peakDemandTenants": 3,
+    "browser": "jsdom 模拟，未实机验收",
+    "identicalBuilds": true,
+    "fieldTested": false,
+    "rebuildPairs": {
+      "scenarios": 7,
+      "linkedChanges": 3,
+      "singleSideRefs": 13
+    }
+  },
+  "offline": {
+    "sha256": "9f709b97c58a89b08b2f18aadaac08cb0a2a8cd0df7b606bfa582b6e67cb283f",
+    "runtimeFiles": 166,
+    "identicalBuilds": true,
+    "matchesSuppliedPackage": true,
+    "verifiedUnpackedFiles": 166,
+    "unpackedSuites": [
+      "design-workspace.cjs",
+      "design-workspace-flow.cjs",
+      "planning-review.cjs",
+      "rd-16b-wizard.cjs",
+      "rd-e2b1-mapping.cjs",
+      "rd-e2c1-apply.cjs",
+      "rd-b2-builds.cjs",
+      "rd-b3-physical-calibration.cjs",
+      "tenant-sizing-review.cjs",
+      "cn-host-loss.cjs",
+      "cn-physical-windows.cjs",
+      "cn-network-mapping.cjs",
+      "cn-shared-link-observations.cjs",
+      "cn-shared-queue-observations.cjs",
+      "cn-short-peak-observations.cjs",
+      "cn-bottleneck-review.cjs",
+      "cn-controlled-comparison.cjs",
+      "dn-reserve-review.cjs",
+      "frozen-alignment.cjs",
+      "rd-18-implementation-review.cjs",
+      "rd-20-pilot-recovery.cjs",
+      "rd-21-frozen-delivery.cjs",
+      "rd-27-workbook-compare.cjs",
+      "isolated-rebuild.cjs"
+    ],
+    "recheckMatches": true,
+    "reserveReplay": {
+      "scripts": 51,
+      "counts": [
+        [
+          34,
+          false,
+          null
+        ],
+        [
+          36,
+          true,
+          "阻断"
+        ],
+        [
+          38,
+          true,
+          "待补证，不能放行"
+        ]
+      ],
+      "browser": false,
+      "qualified": {
+        "gaps": 0,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "invalid": {
+        "gaps": 4,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "reset": true
+    },
+    "initialInputs": 4,
+    "handoffs": 80,
+    "siteChecks": 64,
+    "customSiteChecks": 96,
+    "cityChecks": 128,
+    "specialChecks": 64,
+    "summaryChecks": 32,
+    "manualSiteChecks": 30,
+    "reproducedRisks": 0,
+    "browserTestedByThisScript": false,
+    "canDeploy": false
+  },
+  "core": [
+    {
+      "file": "capacity-profiles.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 110,
+      "passedChecks": 110,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-bottleneck-review.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 48,
+      "passedChecks": 48,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-controlled-comparison.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 42,
+      "passedChecks": 42,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-execution-envelope.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 103,
+      "passedChecks": 103,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-failover-routing.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.5,
+      "checks": 242,
+      "passedChecks": 242,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-field-collection.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 36,
+      "passedChecks": 36,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-host-loss.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.56,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-joint-services.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23,
+      "checks": 115,
+      "passedChecks": 115,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-lifecycle-audit.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 91,
+      "passedChecks": 91,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-measured-candidates.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 42,
+      "passedChecks": 42,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-measurement-environment.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 72,
+      "passedChecks": 72,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-network-mapping.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 31,
+      "passedChecks": 31,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-network-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.56,
+      "checks": 62,
+      "passedChecks": 62,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-physical-windows.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 64,
+      "passedChecks": 64,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-recovery-audit.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 140,
+      "passedChecks": 140,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-recovery-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 98,
+      "passedChecks": 98,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-replica-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.45,
+      "checks": 57,
+      "passedChecks": 57,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-replication-backlog.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 33,
+      "passedChecks": 33,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-resource-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.35,
+      "checks": 71,
+      "passedChecks": 71,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-shared-link-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 40,
+      "passedChecks": 40,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-shared-queue-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 37,
+      "passedChecks": 37,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-short-peak-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 37,
+      "passedChecks": 37,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-storage-mapping.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 27,
+      "passedChecks": 27,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "cn-storage-observations.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 29,
+      "passedChecks": 29,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "component-network.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.19,
+      "checks": 1081,
+      "passedChecks": 1081,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "current-candidate-review.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 17,
+      "passedChecks": 17,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "design-workspace-flow.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "design-workspace.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "dn-capacity-matching.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 76,
+      "passedChecks": 76,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "dn-local-workload.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 81,
+      "passedChecks": 81,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "dn-reserve-review.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "dual-stack-capacity.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.12,
+      "checks": 591,
+      "passedChecks": 591,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "fixed-constraints.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "frozen-alignment.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 2.62,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "infrastructure-contract.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 323,
+      "passedChecks": 323,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "isolated-rebuild.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.6,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "joint-structural-planner.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 885,
+      "passedChecks": 885,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "leader-balance.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.35,
+      "checks": 355,
+      "passedChecks": 355,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-fabric.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 110,
+      "passedChecks": 110,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-forwarding.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 283,
+      "passedChecks": 283,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-identities.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": 49,
+      "passedChecks": 49,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-mtu.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 256,
+      "passedChecks": 256,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-physical.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 156,
+      "passedChecks": 156,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-routing.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 686,
+      "passedChecks": 686,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-selection.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 58,
+      "passedChecks": 58,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "network-shared-risk.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 71,
+      "passedChecks": 71,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "planned-host-bom.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 19,
+      "passedChecks": 19,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "planning-contract.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 46,
+      "passedChecks": 46,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "planning-guidance.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 173,
+      "passedChecks": 173,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "planning-result-view.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 12,
+      "passedChecks": 12,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "planning-review.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.29,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "production-contract.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.23,
+      "checks": 86,
+      "passedChecks": 86,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14c-industry-arithmetic.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14f-scenario-constraints.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.46,
+      "checks": 19,
+      "passedChecks": 19,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14g-expansion-evidence.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.44,
+      "checks": 12,
+      "passedChecks": 12,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14h-incremental-placement.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 15,
+      "passedChecks": 15,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14i-incremental-delivery.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 11,
+      "passedChecks": 11,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14j-expansion-change-evidence.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 13,
+      "passedChecks": 13,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14k-expansion-handoff.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 6,
+      "passedChecks": 6,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-14l-field-checklist.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 5,
+      "passedChecks": 5,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-15b1-lite-v7.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-16b-wizard.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-18-implementation-review.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-20-pilot-recovery.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.45,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-21-frozen-delivery.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.38,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-22-storage-specialty.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-23-htap-capacity.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 9,
+      "passedChecks": 9,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-24-htap-telemetry.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.34,
+      "checks": 10,
+      "passedChecks": 10,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-27-workbook-compare.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.49,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-b2-builds.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-b3-physical-calibration.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-b4-shard-candidate.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-b5-tenant-isolation.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-b6-deployment-matrix.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-c1-gtm-window.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-c2-gtm-capacity.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 46,
+      "passedChecks": 46,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-c3-gtm-fault-window.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 56,
+      "passedChecks": 56,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-c4-gtm-fault-capacity.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.39,
+      "checks": 61,
+      "passedChecks": 61,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-c5-joint-recovery.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.28,
+      "checks": 34,
+      "passedChecks": 34,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-c5-transaction-ledger.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.28,
+      "checks": 45,
+      "passedChecks": 45,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d1-fault-domains.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 38,
+      "passedChecks": 38,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d2-component-membership.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.18,
+      "checks": 54,
+      "passedChecks": 54,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d3-shared-fault-scopes.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.28,
+      "checks": 49,
+      "passedChecks": 49,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d4a-power-conditions.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.33,
+      "checks": 49,
+      "passedChecks": 49,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d4b-network-failure.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.39,
+      "checks": 42,
+      "passedChecks": 42,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d4c-routing-snapshots.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.65,
+      "checks": 38,
+      "passedChecks": 38,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d5a-control-resource-bom.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 39,
+      "passedChecks": 39,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d5b-control-storage-bom.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.29,
+      "checks": 38,
+      "passedChecks": 38,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d6a-drsp-boundary.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 39,
+      "passedChecks": 39,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d6b-replication-scope.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.28,
+      "checks": 62,
+      "passedChecks": 62,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d6c-evidence-linkage.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.5,
+      "checks": 74,
+      "passedChecks": 74,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d6d1-evidence-files.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 1.78,
+      "checks": 36,
+      "passedChecks": 36,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-d6d2a-content.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.66,
+      "checks": 49,
+      "passedChecks": 49,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-e2a-intake.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 38,
+      "passedChecks": 38,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-e2b1-mapping.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.13,
+      "checks": 41,
+      "passedChecks": 41,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-e2b2-trial.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 21,
+      "passedChecks": 21,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "rd-e2c1-apply.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 18,
+      "passedChecks": 18,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "remediation-r18b1-baseline.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 189,
+      "passedChecks": 189,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "remediation-r18b2a-locks.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.24,
+      "checks": 117,
+      "passedChecks": 117,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "service-listeners.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.07,
+      "checks": 373,
+      "passedChecks": 373,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "tenant-input-view.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.04,
+      "checks": 25,
+      "passedChecks": 25,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "tenant-sizing-review.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.08,
+      "checks": null,
+      "passedChecks": null,
+      "classification": null,
+      "resultError": null
+    },
+    {
+      "file": "version-capabilities.cjs",
+      "kind": "core",
+      "cwd": "project",
+      "scope": "required",
+      "exitCode": 0,
+      "status": "passed",
+      "durationSeconds": 0.19,
+      "checks": 75,
+      "passedChecks": 75,
+      "classification": null,
+      "resultError": null
+    }
+  ],
+  "sample": "第五十五轮同号原件复核样例.json",
+  "sampleSha256": "80a93bdc9886ad1e8870d2a6e92c3c8eb58b2449af927d43c9b1bb53fb35798a",
+  "sourceSha256": {
+    "README-delivery.md": "fcaf772e8cba796910aa2ca574e73849c22f3d2316a2423297ceae47564fcc65",
+    "app.js": "c695ca8b80454c725fc18e7ee23cb2972de4880a853ccacf91ea7f0fe77a8a33",
+    "business-intake-apply-ui.js": "213a55298951fd096257082b4b83302b3839927770773765c2caec5db67b91eb",
+    "business-intake-apply.js": "039783c5f044471655c4420eb20ddd3b6f21f7874559f2bdf14f78c057f7a2d3",
+    "business-intake-mapping-ui.js": "7fb52812622107729bc6258b02cb7297ad97f12c9600ce69ca1bbfb29740167c",
+    "business-intake-mapping.js": "324fe42dd5a920743bacb722d2c2d26a8bb8b3b50b2230bc41cf7fe4db4e0a89",
+    "business-intake-trial.js": "b03147fe20e2dac90a3970e08a2d91799d5f979e13466cd4642455e6287cdd72",
+    "business-recovery-evidence.js": "31f2a5f9f088b434af2b9971a67c9a30bf2115b55f18f798565341fe8d10e1f6",
+    "cn-bottleneck-review.js": "0c985dfd5e8062db33e08047fd8a496cda7f728c8ea8a06765444493a014e17a",
+    "cn-controlled-comparison.js": "681a8d188179d4809b712f2774b872686582d040c95f3d45ac850beb0a71d3ab",
+    "cn-network-mapping.js": "794a74f41591a78ed092ddef0dd69076c9137bba5fb875db7da5a71008957e91",
+    "cn-network-observations.js": "dc44f1a18ec3cc343e82e6d75a1fe97cbd6618933dc53d4a6be81a976ae68495",
+    "cn-replication-backlog.js": "8b265f6eaddb76df0cfe49b31de7763dec26137b8dc4f538414feb1ebc7a4481",
+    "cn-resource-observations.js": "1235eefb56d649189b63f0d4318ae6198702e7be964978df49911e15017fe637",
+    "cn-shared-link-observations.js": "9d550d9beade5ddb579f4388eca6d075a9812db2d5c1e6ad5f275be09e0f79ae",
+    "cn-shared-queue-observations.js": "aaed2ffabf81c506a060b5ea8a4cf82f7ad31a6d3b44d88b855152950bfc1314",
+    "cn-short-peak-observations.js": "c3cc670675c2387b99f43e4202f9eb5553b3c4accef2dfdedbf04137177a458d",
+    "cn-storage-observations.js": "e16228d5969256f6cd293a3a425a76bceb38b10b97afb16850dff3928ccba399",
+    "design-workspace.js": "5dbe4325349e3eb8ffdad3a87a9ab6929695f3c0e72f861317d6aaa6da2ac3b5",
+    "docs/implementation-review-guide.md": "5e8859a385fb2ab3bc7cfa9ef1d01610907bd57fee5e3fb2678813c6dcd26813",
+    "docs/independent-review-20261212/GoldenDB组网工具独立评估与开发计划.md": "f9d491f64b090a450860c35b94179387f82608f01c9786842c673cc1ffa0bfad",
+    "docs/independent-review-20261212/cn-audit/README.md": "9e137adcfe902d3e76f529c06cad66edc3335e98cd115ed64b144c82ebe90a61",
+    "docs/independent-review-20261212/cn-audit/audit_r18.py": "34bddc958eb1cc0db4ed8269a4b5abaea3e626977b547e37aa05cdf038ef3649",
+    "docs/independent-review-20261212/cn-audit/check-exports.py": "b8d999e6daec9b242905d4ba35a8ef678133115237ab94906fbb13344167e7f4",
+    "docs/independent-review-20261212/cn-audit/cn_host_review.py": "0b980fb536ca6d1b9426e6b3cdbdca1400cb93c00fe4ce423c8c3473cb236357",
+    "docs/independent-review-20261212/cn-audit/deployment-matrix.cjs": "687642d7a1956fcdab9fb00d13f4f41b5c11159018f389176833794d2b9130c5",
+    "docs/independent-review-20261212/cn-audit/drill-windows-browser.cjs": "f428bc6678279b6b8a316160cfcbf1c249cfff09441adb9a77bb45afa2b50432",
+    "docs/independent-review-20261212/cn-audit/four-tenants.cjs": "9be9e520a2766724b2db47da1890d2cfef14c845c414618bdfe0e5eb35c44c41",
+    "docs/independent-review-20261212/cn-audit/host-windows-browser.cjs": "6805f92432b280e87c57a050888d9cab32339a232edac974f041df777d918095",
+    "docs/independent-review-20261212/cn-audit/png-browser.cjs": "9ec85ab15464f46c2306a9c8dd99f6f9f051feda39af500002080a398ef2f0fa",
+    "docs/independent-review-20261212/cn-audit/prepare-history.py": "5a6d42e5d1ca9f5352769cc87dac4452594aa60265e43b341f89ec0282c97001",
+    "docs/independent-review-20261212/cn-audit/professional-demand.cjs": "05a4668d0efe184de0d7dddeebbfd8e7487045bb6a913b658fff10efb11e6c86",
+    "docs/independent-review-20261212/cn-audit/quick-topology.cjs": "8122697f56d51ca2e74b20be9777cc05ba451004e8e31a2f8751ffae7a6f85b5",
+    "docs/independent-review-20261212/cn-audit/rebuild-browser.cjs": "9d6a1e49bf4be6dfcbde9e39fecd2992e67a68a95dc0c29afc2d82c7adfad0d0",
+    "docs/independent-review-20261212/cn-audit/requirements.txt": "0167c11d805f6dacb645ca8623c18b9cb49d3a8f92a4c9fabea902db02e53f31",
+    "docs/independent-review-20261212/cn-audit/run-dom.cjs": "bc5b741fd9513d99ead7c293d61a581eb652232933bb8b2f7f12baeaeceae3cc",
+    "docs/independent-review-20261212/cn-audit/sizing.cjs": "ce8af5ca109c0c4d3ad5f4952acd1095c3edff9f3b76af802edc1fa1770c7995",
+    "docs/independent-review-20261212/cn-audit/tests/test_audit.py": "0aa80f818d93a4c9a7ebb6c8102f82f71606c04054d491bb3c282c43a29ab091",
+    "docs/independent-review-20261212/cn-audit/tests/test_review.py": "0a5468febed79e295dea584f430e48882b7488984c5ec8f52d305fa4923b8767",
+    "docs/independent-review-20261212/cn-audit/verify-deployment-matrix.py": "39ed1100f2a707c95011e5f943710237f01a89ccd91399c40d3eab705bbe6dc4",
+    "docs/independent-review-20261212/cn-audit/verify-host-grid.py": "7cee7cc27b1b242192b37c7691c6e00d2c981626971720483cac6ca23a69e0b2",
+    "docs/independent-review-20261212/cn-audit/verify-locator.py": "db8cc8f7b540027fb6ea8aff9296f8b3792ce3bcf72b66afb29b10a8bce1ade8",
+    "docs/independent-review-20261212/cn-audit/verify-quick-topology.py": "456bb37cb005bf8e4e6398ac977a1d58279bdb990a6fbcc4e0267c53a9b0a06d",
+    "docs/independent-review-20261212/cn-audit/verify-rebuild-pairs.py": "c95d99f46983a7ce7d563440667e6676d7dd17c3c017153a9fca745a91fc699f",
+    "docs/independent-review-20261212/cn-audit/verify-sizing.py": "8dc68b4f6c00ecad985d344394b50e048d25be3039ae00f1c52b08af8f5e5706",
+    "docs/independent-review-20261212/placement-scenario.cjs": "ff91ce475b5be243529cbd1c4c313ef0f0409d33e62fbb81c421d68ab0bbb81b",
+    "docs/independent-review-20261212/recheck.cjs": "f13054c24df1eb98561471b10b5a726599131a63be3296223dabc9c5d0c05465",
+    "docs/independent-review-20261212/verify-aligned.py": "d1c2849e7a86748c178b07b483df7c49e371b9208c7d4cce4534107f0ee659d2",
+    "docs/independent-review-20261212/verify-dual.py": "b9dd6b6cbe8b671a07d64d9bbdb9c35463418496e67804acd5ce3376d60a78df",
+    "docs/independent-review-20261212/verify-physical.py": "a78ad05c777a343ae5fa392bbd0c067758e5682c247e2845ee3e1e68268e52e5",
+    "docs/independent-review-20261212/verify-placement-pair.py": "80bd779aa5345f80259615b400a30130abbaa9406f1e65f405cfa173f60c2559",
+    "docs/independent-review-20261212/verify-summary-pair.py": "46d049854b0ee8484b815d61dc7f9c86a6ee45f2aacc26d6b36f57c2029e3b9a",
+    "docs/independent-review-20261212/verify-workspace-guard.cjs": "297442e9463584027920f253ad55675fc66644ff4bbbf34dd7fca01516f9cd45",
+    "docs/independent-review-20261212/测试记录与验收用例.md": "fd9e7da24eef4eab4aa18fa321cc174e008a183fb1b3c4a0be0468fcae6941b7",
+    "docs/independent-review-20261212/第三十一轮冻结交付样例.zip": "fec1dd953f89c66eac5cf87546f7ffc034d3ed329de103e02f571140c6d49f1c",
+    "docs/independent-review-20261212/第三十七轮探针窗口与逐笔核对样例.zip": "dd24f32a4f3b11f30f5c95cb60586721237cf224c436dc2a4f3ddcef528a20a6",
+    "docs/independent-review-20261212/第三十三轮隔离复建核对样例.zip": "f93e317805c478ea608043301a8655ed378f84a7e7ecd33dacfd1743339664ef",
+    "docs/independent-review-20261212/第三十九轮现场压测窗口核对样例.zip": "6ce65097f0bea15e89e7d689f44516ad72cdae83ec4b34cd5740dc7a9b8a73a1",
+    "docs/independent-review-20261212/第三十二轮冻结交付样例.zip": "4d29430aa772a659ccb3cd91905f8cbb961dc77f4d9280e080143ddfdb06b236",
+    "docs/independent-review-20261212/第三十五轮异常证据定位样例.zip": "a6457cc5c36e385028e329807ffcc30695f7600323510690e9490ffbb11e3355",
+    "docs/independent-review-20261212/第三十八轮演练场景覆盖核对样例.zip": "1284e9ce4c96e56fded7f1d9efd26d6fc59651957e32ab11fe99aaaff89951a0",
+    "docs/independent-review-20261212/第三十六轮演练原件核对样例.zip": "822e1373bd6e7c3c992d0f7e9d3058e598ee3b42a101c9d688b85d42aec7c92c",
+    "docs/independent-review-20261212/第三十四轮证据原件核对样例.zip": "4424d038bf104b517efb671fc4a2d2bd72fa253c2360f8867b732e2f9866aedc",
+    "docs/independent-review-20261212/第三十轮双中心缺口样例.zip": "7d968efaaf421edab6260a37172b1d38ec5949f3634f2536adb276fd8e3ee918",
+    "docs/independent-review-20261212/第二十一轮合成测试样例.zip": "9ce75b8b7db56a1012bf357fa97608d76ff048c82ac8b051204eee59da6f657d",
+    "docs/independent-review-20261212/第二十一轮设备核对样例.xlsx": "3414489209e2bf90db9d3ff169fe9fa3a8b92443acf93951650122172c0ff517",
+    "docs/independent-review-20261212/第二十七轮资源关联明细样例.xlsx": "e19aaab74ff5bf75b8f45fa3dbda68ee9503a44ed61d73865ed594f56bfa8667",
+    "docs/independent-review-20261212/第二十三轮同窗队列样例.xlsx": "ac56957755c43808df944d8ffc51a3dfb542d4ac17dca101148c22bd7550db31",
+    "docs/independent-review-20261212/第二十九轮四租户核算样例.xlsx": "1ee08d143a574f4c493f2f2df86f0087c206d5d713cf785c9c4391f6adf00d98",
+    "docs/independent-review-20261212/第二十二轮共享链路核对样例.xlsx": "7e0dcda64ac2eaf79eaedab65267a50acf6b79ce6a6572e30d91eb8e90bde23a",
+    "docs/independent-review-20261212/第二十五轮共享资源去重样例.xlsx": "2e9fed628b6960fa37c9e502fd1683f632a563d794fb11f4dcaf1b4a313532e0",
+    "docs/independent-review-20261212/第二十八轮资源关联明细样例.xlsx": "1b9466ece4b74352021e1ae6ff7d4da124c494cf6cfb5f22d4a61d152f5f7a2c",
+    "docs/independent-review-20261212/第二十六轮资源关联明细样例.xlsx": "769f9de801c4e4f78f6de1006bccb38ec792795655414849a658c5afa6a2a189",
+    "docs/independent-review-20261212/第二十四轮多资源同窗核对样例.xlsx": "98cee62b3a270ebce293f95e2c54c58d09cebf6748435c57324989a282961d76",
+    "docs/independent-review-20261212/第二十轮合成测试样例.zip": "bcafa5b477d30be0ad1b6d9ed4c6a577df823a2a127c6d866ca5b137ad643e03",
+    "docs/independent-review-20261212/第五十一轮同号原件对照样例.zip": "ff3ddd5c7ce088d2668a340109864d99f9f94cb7b7b37dac03952062402447b3",
+    "docs/independent-review-20261212/第五十三轮四租户故障定位样例.xlsx": "f843916fd37c285a0f7d76421de420bee2d8780b2f5f6362638027b49abe8a31",
+    "docs/independent-review-20261212/第五十三轮链路与租户归属样例.xlsx": "a834ea981c05421a57f9dc56ecc66659fcb436b6475e49a78dd8f5fb2dcd55e4",
+    "docs/independent-review-20261212/第五十二轮三租户组网草案.xlsx": "1f54a01295432b67a52edd765771a6fba367c852dd22872fdd0d52b0e503e791",
+    "docs/independent-review-20261212/第五十五轮同号原件复核样例.json": "80a93bdc9886ad1e8870d2a6e92c3c8eb58b2449af927d43c9b1bb53fb35798a",
+    "docs/independent-review-20261212/第五十四轮同城双机房三租户组网草案.xlsx": "0affea76c8c4c0bc166b16dac36837041f55f67497fdbdc7bd423f266e47ad40",
+    "docs/independent-review-20261212/第五十四轮待办-双机房联动与组网架构图.md": "f94ec1458b7610f70b5f32ded29cccf58bd647c98ceb3a6b08ba568098a76fb5",
+    "docs/independent-review-20261212/第五十轮逐笔对账复测样例.zip": "0f8dc12bad0d15dfff9b33c319793d87610bcd16253e61060d4a3ad3d065a59d",
+    "docs/independent-review-20261212/第十九轮合成测试样例.zip": "b39c8756d855d7bb10a6a4f3a654e82656adc14dd54c7cdb7250cf27d5a253e1",
+    "docs/independent-review-20261212/第十八轮合成测试样例.zip": "35375cfea66c5e55555eb919a136d389718b8001da2c1984308b0a6a50ebb561",
+    "docs/independent-review-20261212/第四十一轮三项核对样例.zip": "015559b98466dc5527b1d2249fa7b2272d677004489829167f5c2f97480d0504",
+    "docs/independent-review-20261212/第四十七轮压测与恢复窗口样例.zip": "14a351392b188a8d5f470b404d6a17ecb750cb903df3763df1b4fffb06494ab9",
+    "docs/independent-review-20261212/第四十三轮实装偏差复测样例.zip": "1b39b9bed315d2124c4b8c9f6541b4817cb74b9de69a805b8e5afe4d5fbe21af",
+    "docs/independent-review-20261212/第四十九轮四租户共享链路核对样例.zip": "3099fbe62e2c7c530f56724448eb1a28230a204607d3fb28f4781c04889a7816",
+    "docs/independent-review-20261212/第四十二轮组网部署对照样例.zip": "22d8107772e68e22e90f21613c72dc05c5883b91cf45d490bf315d1d5936ae87",
+    "docs/independent-review-20261212/第四十五轮实装更正对照样例.zip": "46d6f58b597b00c8d3d45900c8954f3db27cc9e3116328c955f6fd0edcf3e729",
+    "docs/independent-review-20261212/第四十八轮复建证据引用对照样例.zip": "f490752a6fc981b1d501e047b0cb4177b03388f9504bf93cd733bd7822ca00e6",
+    "docs/independent-review-20261212/第四十六轮四租户同窗复核样例.zip": "44bc1986cf55c0bcef653e2edb23a536c2f6c89a8f444d3c789913171c897173",
+    "docs/independent-review-20261212/第四十四轮实装依赖复测样例.zip": "5828cf89aeac850f17ce893186d47d3a56d79719ff197856ed994564b16e6870",
+    "docs/independent-review-20261212/第四十轮容量采集复核样例.zip": "b7fd751c0eb472f3ea8143a1255157397c2ad0c67569314745a67c5fdbfa8357",
+    "expert-workspace.js": "efcf67aad8eb0d1600baf485824e1f6da3128bbe5652449819519fa403ca4d90",
+    "index.html": "a01850ab7e65b9a2032d0fdbf36c0d6543736cc7e62e73b9013eda5cf36f86ec",
+    "planning-fields.js": "015fbeedfff851923956cc0607f77ac0b9184ed256dc500674046a22bcdd34ce",
+    "planning-result-view.js": "a0da2e5c2931a68be958f3f2742f135eaef87d33d88c2ce41442282a78afbb7f",
+    "planning-wizard-ui.js": "dfad426f246b39a6d07247261648ba8b633ef7596c2a379d8cda9cb4352a44e3",
+    "planning-wizard.js": "a49a801c6243858a92b558c2524cc657a4c8a6ade66c05e41d2a96e159d4d9dd",
+    "project-delivery-readonly-ui.js": "be78b48de65493e6d534980e130f27b4ae1269bb2a88e65cead44b0470d7e333",
+    "project-delivery.js": "9fc7aff5b40ab9fe35b40dd2b0cfe11dff52b07c7e1bc5c1705ed5d9b86e51ff",
+    "project-rebuild.js": "d2759c70a104fc8b5a84474f3944bcd6379498d18a292aa8fcfe272755be003f",
+    "project-release-review-ui.js": "7729d23099755f0ccd516a7a97000a56f15adc913ce75254476710ed3e763cc5",
+    "project-release-review.js": "83aba641052606a532d0ff453839269fc6148c221d8b50f4e800e2a2415028d4",
+    "quick-workspace.js": "e29faf245fe7b2e2dd1165a855f7af222ef468f7497cb3f501fcaa5264cb4232",
+    "strict-json-source.js": "5d6ab23c05ced5e55f88eee9bc27ff3ac9fb78dfcacd4ed5a0eb12c7fb3d4b05",
+    "styles.css": "82846aebc9aa2b0f4961568267a1bb6011cbf4646179883c2df8f092e9a434f9",
+    "tenant-input-view.js": "8b177e33ea1007c33a21c14fdd47b664a87c2fe6c78843764007a5d164bd2fd4",
+    "tests/cn-bottleneck-fixture.cjs": "d24231a48ed953c458bef8ecb4da5eefcf6dd722345516d8b31b34a5c80e32a5",
+    "tests/cn-bottleneck-review.cjs": "d7a04ec50687e3d924862d82e5bf83fe72e8588268995f2b1c2cb6723202b8db",
+    "tests/cn-controlled-comparison-fixture.cjs": "dd96893c76a0927e0b983666d450a975f988934052b64979d2e6a82c3074e944",
+    "tests/cn-controlled-comparison.cjs": "57f70eb9f8b1346ead3c825111db7358d97481a6575b7359e8c86fb16c1d3cb6",
+    "tests/cn-host-loss.cjs": "bdbc6897774e7a3286027d28a6ee468ff42cb95e96e6eca3e35d631ebb0eb4d5",
+    "tests/cn-network-fixture.cjs": "9648c87640fa8363b11a00eead72b479fac8046b4ac99cc488442c7d8ca9286c",
+    "tests/cn-network-mapping.cjs": "552360eca25f3db6f64fe79cf837a43cf34a5d3fbfbfdc52b1d611d17d738a08",
+    "tests/cn-network-observations.cjs": "403364184eb5a73ea731ec77ad262ac3bb0697c100436e0f56d1becd2f5fde56",
+    "tests/cn-physical-windows.cjs": "39aa8ee5197525a97a5e3ad3f392c94a97bb8eb5711a74e483b6f5b4593b21c3",
+    "tests/cn-recovery-ui.mjs": "c59e909f59136b25c043d43422e7045619e52c00d9b4635d519a24e7321e745a",
+    "tests/cn-replica-fixture.cjs": "b7e0bcb6d59c17f99ba011a07a7fc2590ba7ae3a5b0bf47f252d9b0e43f143d8",
+    "tests/cn-resource-fixture.cjs": "5c1564eefabb92c6e83f970a46e3fecb2272993b2dc673cba067eb58f261ac96",
+    "tests/cn-resource-observations.cjs": "66dab94872fe77c6cab90e2d33f942e378a7d89fd4d866a412f77d585376759a",
+    "tests/cn-shared-link-observations.cjs": "59ffa02c5ef3c54009dabfe1d7c8970870b4ac961268720c66e280344f4e88f2",
+    "tests/cn-shared-queue-observations.cjs": "885490360ebaaaf7576d6cde37425b17b758a0edd326bb722401a3c1f31e3d12",
+    "tests/cn-short-peak-observations.cjs": "ac27bfc8521fba0f0026c2892bb49d868b30d77ae048a4a0db942f304898e0cd",
+    "tests/cn-storage-fixture.cjs": "f81768ba0270e374996903794271848c7e6c8fdeb874a4603f0db3ddb1b98493",
+    "tests/cn-window-fixture.cjs": "002b5970b22ba7dd30aa4b63e81c9277fac8d74e94ff1ee50e7a91f13021f111",
+    "tests/deployment-matrix-ui.mjs": "a3f65a921092b9342879ff2926b273f182d5a16abbe6f73666562a3f5fbdfdc5",
+    "tests/design-workspace-flow.cjs": "e7b954c85bc4eb8c9dc4e1aa81e8c6c276ef585634d3d058dc26642e0a91b4f4",
+    "tests/design-workspace-ui.mjs": "ff4a6c13e87cfc194a1c6f7782316244b98d51595b371e648360ba8ddc2cf794",
+    "tests/design-workspace.cjs": "9519808df9f0acad057bb383cc23b6fe437dfd4ef1027540ccce4472b0d328a3",
+    "tests/frozen-alignment.cjs": "6a3ecf1ae47ca025dbb4394b13e7e946e802b7ff09fd82437b4dfe3c62aef895",
+    "tests/isolated-rebuild.cjs": "22c32c3a3601c143672afe1039c5cc6dfb8565dbee2b9134f75197aaafb8ce27",
+    "tests/planning-review.cjs": "32b9e72838fb78fc70585623257397a4d282003dd5859679053d639a45c0f960",
+    "tests/rd-12a-delivery-sites-ui.mjs": "61a0dac605525e2ebb2a2c0eaf99dd53448719c32f65c91e72ab290c20348034",
+    "tests/rd-16b-wizard-ui.mjs": "8e36351d0f5be69a77a9fbc9206dff6a6ee286ad53a7a6fe3d7c9f24a47621e6",
+    "tests/rd-16e-release-ui.mjs": "2d2ee85b0badd4a00ddb4027a7f3c627c4fe7b277109cc83c1850e7ed56c8eb0",
+    "tests/rd-18-implementation-review-ui.mjs": "c4f584be4c8223ed1450dab77d351826d5d91bacbd06a9d4f9ee85f54b31e398",
+    "tests/rd-20-pilot-recovery.cjs": "1b1b9952e2a8fff8c31908be1190e5d466ee571cfe781ed4eb91559f4b1d6f25",
+    "tests/rd-21-frozen-delivery.cjs": "7c75037dec895470be64ca77b9bff21897296d6ab496bcf27dfd87b866c3a708",
+    "tests/rd-27-workbook-compare-ui.mjs": "3209bd6fe47a7b01c3d55b2dbe3df791ad976f5b6a15b7ef2e91e09190e1a8b8",
+    "tests/rd-e1-delivery-ui.mjs": "fa7d6990f73264555a846d688b85983b34f3d3301beb61bc9e843e317758be9a",
+    "tests/rd-e2c1-apply-ui.mjs": "6e1f4245333239ca7414e56b59219ee928d847c8966edb92402be395a5f9753d",
+    "tests/regression-inventory.json": "da0aa0b8d2c3118ab8cefcad9bd48479b9044904fbcc18e7cd0f51a1bdf582e8",
+    "tests/run-regressions.py": "1ca000926da12b7e7cccdef8b1ba6c38354b5368ec1e710c4bb38932c1efe9bd",
+    "tests/tenant-sizing-review.cjs": "c5fc46f3f2e3cf33a19d71fda93af79c343a9cd022f732dc73e7f4700cfa863f",
+    "tools/release-files.txt": "dfde254cb828c8ddbce2801188cd1f016ec3dc3690e6d9fa8e8ae56919c9e83b",
+    "transaction-result-ledger.js": "01ea8e1d144a62fe09f7582c5e1d0449c6aa43bec699c4c76ce5edefc21078b5",
+    "version-capabilities.js": "9dd007b007117eb1d0342de3449d69fc44e1e6a581bb0c99e253493f831d555f",
+    "wizard.css": "68fc4fc2f9ea36bccebf3454a752b6ca9faf0a4506dd6c382f71bd438c97678b",
+    "wizard.html": "8436d33dc52e9b17448a7fe8f4e9d88a30288b0b3aca8a71d3b992c44707af8a"
+  },
+  "limits": [
+    "合成数据与 jsdom 页面模拟，未实机验收浏览器、Excel 或 WPS。",
+    "未做现场复建、业务压测与生产演练，不能据此批准上线。"
+  ],
+  "canDeploy": false,
+  "productionApproved": false,
+  "pairedExports": {
+    "isolated": {
+      "summary": {
+        "sites": [
+          {
+            "site": "中心A",
+            "hosts": 34,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          },
+          {
+            "site": "中心B",
+            "hosts": 34,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          }
+        ],
+        "mode": "同城双中心",
+        "stage": "阻断",
+        "hosts": 68,
+        "redlines": 9,
+        "tasks": 105
+      },
+      "audit": {
+        "lossRows": 96,
+        "budgetRows": 68,
+        "observationRows": 0,
+        "windowRows": 0,
+        "deviceRows": 0,
+        "coverageRows": 48,
+        "observedHosts": 0,
+        "sharedHosts": 0,
+        "shortageRows": 44,
+        "browserCompared": false,
+        "canDeploy": false
+      },
+      "trace": [
+        {
+          "phase": "自动",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "调减三",
+          "cn": [
+            6,
+            6,
+            5,
+            6
+          ],
+          "count": 46,
+          "shared": 0,
+          "metrics": 92,
+          "shortage": 56
+        },
+        {
+          "phase": "调增四",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 44
+        },
+        {
+          "phase": "恢复",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "重新调整",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 44
+        }
+      ],
+      "checks": 1612,
+      "rowsCompared": true,
+      "width": null,
+      "fullSha256": "3c09ec49d652c53ea11bef4b0e4e10684f2ae95da22031411bc5dc91a7232ba3",
+      "briefSha256": "94edcae429f6cf9222becaf4c5e6c129c906e563094dffe3fda66e5973d5b7ee"
+    },
+    "shared": {
+      "summary": {
+        "sites": [
+          {
+            "site": "中心A",
+            "hosts": 22,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          },
+          {
+            "site": "中心B",
+            "hosts": 22,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          }
+        ],
+        "mode": "同城双中心",
+        "stage": "阻断",
+        "hosts": 44,
+        "redlines": 9,
+        "tasks": 130
+      },
+      "audit": {
+        "lossRows": 96,
+        "budgetRows": 44,
+        "observationRows": 0,
+        "windowRows": 0,
+        "deviceRows": 0,
+        "coverageRows": 24,
+        "observedHosts": 0,
+        "sharedHosts": 24,
+        "shortageRows": 44,
+        "browserCompared": false,
+        "canDeploy": false
+      },
+      "trace": [
+        {
+          "phase": "自动",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "调减三",
+          "cn": [
+            6,
+            6,
+            5,
+            6
+          ],
+          "count": 24,
+          "shared": 22,
+          "metrics": 92,
+          "shortage": 56
+        },
+        {
+          "phase": "调增四",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 44
+        },
+        {
+          "phase": "恢复",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "重新调整",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 44
+        }
+      ],
+      "checks": 1258,
+      "rowsCompared": true,
+      "width": null,
+      "fullSha256": "c61a76fa1e090a3bbf6f9c6c1f76af731434346ca0840e2e1e5fe85a0ebc3279",
+      "briefSha256": "de4a41c050b962a32b4a8f081c5ff25b354e7b657441b701e9e4f2035b5d3b37"
+    }
+  },
+  "hostGrid": [
+    {
+      "id": "同窗",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "第四租户错位",
+      "rows": 16,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "整体错位",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "漏掉一个副本区间",
+      "rows": 8,
+      "associations": 28,
+      "filtered": 4
+    },
+    {
+      "id": "运行不同",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "幸存主机缺失",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "主机分段不一致",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "第四租户归属变化",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 4
+    },
+    {
+      "id": "第四租户路径变化",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "第四租户路径缺失",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    }
+  ],
+  "demand": {
+    "demand": [
+      [
+        "交易",
+        {
+          "cores": 16,
+          "tps": 100,
+          "qps": 1000
+        },
+        "每生产 AZ 2 个 CN × 8 核，目标 1600 TPS、16000 QPS。均衡分担时每核最低需求约 100 TPS、1000 QPS · 待压测"
+      ],
+      [
+        "清算",
+        {
+          "cores": 16,
+          "tps": 25,
+          "qps": 500
+        },
+        "每生产 AZ 2 个 CN × 8 核，目标 400 TPS、8000 QPS。均衡分担时每核最低需求约 25 TPS、500 QPS · 待压测"
+      ],
+      [
+        "报表",
+        {
+          "cores": 16,
+          "tps": 50,
+          "qps": 1000
+        },
+        "每生产 AZ 2 个 CN × 8 核，目标 800 TPS、16000 QPS。均衡分担时每核最低需求约 50 TPS、1000 QPS · 待压测"
+      ]
+    ],
+    "overview": [
+      [
+        "组网架构图 · 36 台主机 · 3 个租户 · 0 台空闲 · 待压测 · 不可采购草稿",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "左列为服务器与 IP，右列为租户、实例和角色。绿色标出 DN 主副本，G 表示分片组。跨层同编号为同一台主机。",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "层级",
+        "中心A · 生产机房（AZ1）  18 台",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "中心B · 同城高可用机房（AZ2）  18 台",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "管理层",
+        "机柜1-2",
+        "",
+        "—",
+        "",
+        "—",
+        "",
+        "机柜2-2",
+        "",
+        "—",
+        "",
+        "—",
+        ""
+      ],
+      [
+        "",
+        "Server-05\nIP：待规划",
+        "集群管理域-MGR · 管理节点",
+        "—",
+        "",
+        "—",
+        "",
+        "Server-23\nIP：待规划",
+        "集群管理域-MGR · 管理节点",
+        "—",
+        "",
+        "—",
+        ""
+      ],
+      [
+        "",
+        "Server-06\nIP：待规划",
+        "集群管理域-MGR · 管理节点",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "计算层",
+        "机柜1-1",
+        "",
+        "机柜1-2",
+        "",
+        "机柜1-3",
+        "",
+        "机柜2-1",
+        "",
+        "机柜2-2",
+        "",
+        "机柜2-3",
+        ""
+      ],
+      [
+        "",
+        "Server-01\nIP：待规划",
+        "交易-CN1 · 计算接入",
+        "Server-05\nIP：待规划",
+        "交易-GTM1 · 全局事务",
+        "Server-07\nIP：待规划",
+        "清算-CN1 · 计算接入",
+        "Server-19\nIP：待规划",
+        "交易-CN3 · 计算接入",
+        "Server-23\nIP：待规划",
+        "交易-GTM2 · 全局事务",
+        "Server-25\nIP：待规划",
+        "清算-CN3 · 计算接入"
+      ],
+      [
+        "",
+        "Server-02\nIP：待规划",
+        "交易-CN2 · 计算接入",
+        "Server-06\nIP：待规划",
+        "交易-GTM3 · 全局事务",
+        "Server-08\nIP：待规划",
+        "清算-CN2 · 计算接入",
+        "Server-20\nIP：待规划",
+        "交易-CN4 · 计算接入",
+        "Server-24\nIP：待规划",
+        "交易-GTM4 · 全局事务",
+        "Server-26\nIP：待规划",
+        "清算-CN4 · 计算接入"
+      ],
+      [
+        "",
+        "机柜1-4",
+        "",
+        "机柜1-5",
+        "",
+        "机柜1-6",
+        "",
+        "机柜2-4",
+        "",
+        "机柜2-5",
+        "",
+        "机柜2-6",
+        ""
+      ],
+      [
+        "",
+        "Server-11\nIP：待规划",
+        "清算-GTM1 · 全局事务",
+        "Server-13\nIP：待规划",
+        "报表-CN1 · 计算接入",
+        "Server-17\nIP：待规划",
+        "报表-GTM1 · 全局事务",
+        "Server-29\nIP：待规划",
+        "清算-GTM2 · 全局事务",
+        "Server-31\nIP：待规划",
+        "报表-CN3 · 计算接入",
+        "Server-35\nIP：待规划",
+        "报表-GTM2 · 全局事务"
+      ],
+      [
+        "",
+        "Server-12\nIP：待规划",
+        "清算-GTM3 · 全局事务",
+        "Server-14\nIP：待规划",
+        "报表-CN2 · 计算接入",
+        "Server-18\nIP：待规划",
+        "报表-GTM3 · 全局事务",
+        "Server-30\nIP：待规划",
+        "清算-GTM4 · 全局事务",
+        "Server-32\nIP：待规划",
+        "报表-CN4 · 计算接入",
+        "Server-36\nIP：待规划",
+        "报表-GTM4 · 全局事务"
+      ],
+      [
+        "存储层",
+        "机柜1-1",
+        "",
+        "机柜1-2",
+        "",
+        "机柜1-3",
+        "",
+        "机柜2-1",
+        "",
+        "机柜2-2",
+        "",
+        "机柜2-3",
+        ""
+      ],
+      [
+        "",
+        "Server-03\nIP：待规划",
+        "交易-DN-G1-M · 主副本",
+        "Server-04\nIP：待规划",
+        "交易-DN-G1-S2 · 备副本",
+        "Server-09\nIP：待规划",
+        "清算-DN-G1-M · 主副本",
+        "Server-21\nIP：待规划",
+        "交易-DN-G1-S1 · 备副本",
+        "Server-22\nIP：待规划",
+        "交易-DN-G1-S3 · 备副本",
+        "Server-27\nIP：待规划",
+        "清算-DN-G1-S1 · 备副本"
+      ],
+      [
+        "",
+        "",
+        "交易-DN-G2-S1 · 备副本",
+        "",
+        "交易-DN-G2-S3 · 备副本",
+        "",
+        "清算-DN-G2-S1 · 备副本",
+        "",
+        "交易-DN-G2-M · 主副本",
+        "",
+        "交易-DN-G2-S2 · 备副本",
+        "",
+        "清算-DN-G2-M · 主副本"
+      ],
+      [
+        "",
+        "机柜1-4",
+        "",
+        "机柜1-5",
+        "",
+        "机柜1-6",
+        "",
+        "机柜2-4",
+        "",
+        "机柜2-5",
+        "",
+        "机柜2-6",
+        ""
+      ],
+      [
+        "",
+        "Server-10\nIP：待规划",
+        "清算-DN-G1-S2 · 备副本",
+        "Server-15\nIP：待规划",
+        "报表-DN-G1-M · 主副本",
+        "Server-16\nIP：待规划",
+        "报表-DN-G1-S2 · 备副本",
+        "Server-28\nIP：待规划",
+        "清算-DN-G1-S3 · 备副本",
+        "Server-33\nIP：待规划",
+        "报表-DN-G1-S1 · 备副本",
+        "Server-34\nIP：待规划",
+        "报表-DN-G1-S3 · 备副本"
+      ],
+      [
+        "",
+        "",
+        "清算-DN-G2-S3 · 备副本",
+        "",
+        "报表-DN-G2-S1 · 备副本",
+        "",
+        "报表-DN-G2-S3 · 备副本",
+        "",
+        "清算-DN-G2-S2 · 备副本",
+        "",
+        "报表-DN-G2-M · 主副本",
+        "",
+        "报表-DN-G2-S2 · 备副本"
+      ]
+    ],
+    "merges": [
+      "A1:M1",
+      "A2:M2",
+      "B3:G3",
+      "H3:M3",
+      "A4:A6",
+      "B4:C4",
+      "D4:E4",
+      "F4:G4",
+      "H4:I4",
+      "J4:K4",
+      "L4:M4",
+      "D5:E6",
+      "F5:G6",
+      "J5:K6",
+      "L5:M6",
+      "H6:I6",
+      "A7:A12",
+      "B7:C7",
+      "D7:E7",
+      "F7:G7",
+      "H7:I7",
+      "J7:K7",
+      "L7:M7",
+      "B10:C10",
+      "D10:E10",
+      "F10:G10",
+      "H10:I10",
+      "J10:K10",
+      "L10:M10",
+      "A13:A18",
+      "B13:C13",
+      "D13:E13",
+      "F13:G13",
+      "H13:I13",
+      "J13:K13",
+      "L13:M13",
+      "B14:B15",
+      "D14:D15",
+      "F14:F15",
+      "H14:H15",
+      "J14:J15",
+      "L14:L15",
+      "B16:C16",
+      "D16:E16",
+      "F16:G16",
+      "H16:I16",
+      "J16:K16",
+      "L16:M16",
+      "B17:B18",
+      "D17:D18",
+      "F17:F18",
+      "H17:H18",
+      "J17:J18",
+      "L17:L18"
+    ],
+    "canDeploy": false
+  },
+  "sampleSummary": {
+    "sites": [
+      {
+        "site": "中心A",
+        "hosts": 18,
+        "cnGap": 0,
+        "dnGap": 0,
+        "groupGap": 0,
+        "unplannedGroups": 0
+      },
+      {
+        "site": "中心B",
+        "hosts": 18,
+        "cnGap": 0,
+        "dnGap": 0,
+        "groupGap": 0,
+        "unplannedGroups": 0
+      }
+    ],
+    "mode": "同城双中心",
+    "stage": "阻断",
+    "hosts": 36,
+    "redlines": 3,
+    "tasks": 128
+  },
+  "sizing": [
+    {
+      "file": "isolated-full.xlsx",
+      "hosts": 70,
+      "peak": 76.9,
+      "cn": 48,
+      "groups": 9,
+      "dn": 36
+    },
+    {
+      "file": "isolated-brief.xlsx",
+      "hosts": 70,
+      "peak": 76.9,
+      "cn": 48,
+      "groups": 9,
+      "dn": 36
+    },
+    {
+      "file": "shared-full.xlsx",
+      "hosts": 46,
+      "peak": 76.9,
+      "cn": 48,
+      "groups": 9,
+      "dn": 36
+    },
+    {
+      "file": "shared-brief.xlsx",
+      "hosts": 46,
+      "peak": 76.9,
+      "cn": 48,
+      "groups": 9,
+      "dn": 36
+    }
+  ],
+  "placement": {
+    "pairChecks": [
+      {
+        "label": "same-file",
+        "summary": "原件对照 · 原件或关联有变化，需复核。共同编号 1 个，内容变化 0 个，无法比较 0 个，内容相同 1 个。共同编号中需复核 1 个，关联上次 14 条、本次 14 条记录。单侧编号及清单外文件另列，上次 0 项、本次 0 项。上次实装「有缺项或偏差，阻断」，本次实装「有缺项或偏差，阻断」。缺少有效证据编号的记录分别为 265 条、265 条。原件内容相同不能证明实装未变或原件真实。",
+        "common": 1,
+        "review": 1,
+        "mixed": 0,
+        "blocked": false
+      },
+      {
+        "label": "reused",
+        "summary": "原件对照 · 清单或原件存在缺项或差异，阻断。疑似混用批次的编号 1 个，请核对两侧原件。共同编号 1 个，内容变化 0 个，无法比较 0 个，内容相同 1 个。共同编号中需复核 1 个，关联上次 14 条、本次 14 条记录。单侧编号及清单外文件另列，上次 0 项、本次 0 项。上次实装「有缺项或偏差，阻断」，本次实装「有缺项或偏差，阻断」。缺少有效证据编号的记录分别为 265 条、265 条。原件内容相同不能证明实装未变或原件真实。",
+        "common": 1,
+        "review": 1,
+        "mixed": 1,
+        "blocked": true
+      },
+      {
+        "label": "swapped",
+        "summary": "原件对照 · 清单或原件存在缺项或差异，阻断。疑似混用批次的编号 1 个，请核对两侧原件。共同编号 1 个，内容变化 1 个，无法比较 0 个，内容相同 0 个。共同编号中需复核 1 个，关联上次 14 条、本次 14 条记录。单侧编号及清单外文件另列，上次 0 项、本次 0 项。上次实装「有缺项或偏差，阻断」，本次实装「有缺项或偏差，阻断」。缺少有效证据编号的记录分别为 265 条、265 条。原件内容相同不能证明实装未变或原件真实。",
+        "common": 1,
+        "review": 1,
+        "mixed": 1,
+        "blocked": true
+      },
+      {
+        "label": "extra",
+        "summary": "原件对照 · 清单或原件存在缺项或差异，阻断。共同编号 1 个，内容变化 0 个，无法比较 1 个，内容相同 0 个。共同编号中需复核 1 个，关联上次 14 条、本次 14 条记录。单侧编号及清单外文件另列，上次 0 项、本次 1 项。上次实装「有缺项或偏差，阻断」，本次实装「有缺项或偏差，阻断」。缺少有效证据编号的记录分别为 265 条、265 条。原件内容相同不能证明实装未变或原件真实。",
+        "common": 1,
+        "review": 1,
+        "mixed": 0,
+        "blocked": true
+      },
+      {
+        "label": "missing-entry",
+        "summary": "原件对照 · 清单或原件存在缺项或差异，阻断。共同编号 1 个，内容变化 0 个，无法比较 1 个，内容相同 0 个。共同编号中需复核 1 个，关联上次 14 条、本次 14 条记录。单侧编号及清单外文件另列，上次 0 项、本次 1 项。上次实装「有缺项或偏差，阻断」，本次实装「有缺项或偏差，阻断」。缺少有效证据编号的记录分别为 265 条、265 条。原件内容相同不能证明实装未变或原件真实。",
+        "common": 1,
+        "review": 1,
+        "mixed": 0,
+        "blocked": true
+      },
+      {
+        "label": "one-sided",
+        "summary": "原件对照 · 清单或原件存在缺项或差异，阻断。共同编号 1 个，内容变化 0 个，无法比较 0 个，内容相同 1 个。共同编号中需复核 1 个，关联上次 14 条、本次 13 条记录。单侧编号及清单外文件另列，上次 0 项、本次 1 项。上次实装「有缺项或偏差，阻断」，本次实装「有缺项或偏差，阻断」。缺少有效证据编号的记录分别为 265 条、265 条。原件内容相同不能证明实装未变或原件真实。",
+        "common": 1,
+        "review": 1,
+        "mixed": 0,
+        "blocked": true
+      }
+    ],
+    "correctionSummary": "本次仍有 279 条异常。新增异常 0 条，异常有变 5 条，计划外未再填报 0 条，转为相符 0 条，异常未变 274 条，持续相符 0 条。本次结论：有缺项或偏差，阻断。转为相符仅表示本次填报通过比对，仍须核验原件。 有效证据引用未变。",
+    "referenceOnly": 1,
+    "retained": 13,
+    "splitReferences": 14,
+    "latePreviousIgnored": true,
+    "isolated": "有缺项或偏差，阻断。填报相符 0 条，待补 278 条，缺行 0 条，偏差 1 条，计划外 0 条。仅对照所选包，不改变工单状态。",
+    "matched": "所引原件摘要相符，待独立复核。摘要相符 1 项，摘要不符 0 项，缺清单项 0 项，缺原件 0 项，清单外 0 项。仅覆盖所引编号，未验证真实性。实装核对仍为「有缺项或偏差，阻断」。异常证据关联 0 条实装记录，另有 265 个核对项缺少有效证据编号（含缺行）。",
+    "mismatch": "证据清单或原件存在差异，阻断。摘要相符 0 项，摘要不符 1 项，缺清单项 0 项，缺原件 0 项，清单外 0 项。仅覆盖所引编号，未验证真实性。实装核对仍为「有缺项或偏差，阻断」。异常证据关联 14 条实装记录，另有 265 个核对项缺少有效证据编号（含缺行）。",
+    "linkedRecords": 14,
+    "dependentOnly": 2,
+    "pagedReferences": true,
+    "lateDigestIgnored": true,
+    "lateReadIgnored": true,
+    "first": "7e228884f1834a5ada4734b5e701400c653adcb96578e88e1b668ff4910aa9a1",
+    "expanded": "d9434f5e273302c2bd5f417ebce3317cdfd5262974348322d20f7d4870972046",
+    "second": "52aae1b4fb95d84296bed9f5851ef1f6276be45570066acea699aea639c1366b",
+    "same": "冻结摘要一致，包内与当前方案的 43 条实例落位记录一致。",
+    "unchanged": "冻结摘要不同。包内规划主机 32 台，当前 34 台。实例落位相同 43 条，仅在包内 0 条，仅在当前方案 0 条。实例落位未变。请另核对主机清单、规格和验收标准。",
+    "changed": "冻结摘要不同。包内规划主机 32 台，当前 24 台。实例落位相同 17 条，仅在包内 26 条，仅在当前方案 20 条。",
+    "stale": "当前方案已变化或待重新冻结，仅历史只读。未认证签名，不放行生产。",
+    "overflow": null,
+    "revoked": true,
+    "rollbackIndependent": true
+  },
+  "deploymentMatrix": [
+    {
+      "entry": "business",
+      "mode": "local1az",
+      "hosts": 15,
+      "roles": 24,
+      "masters": 3
+    },
+    {
+      "entry": "business",
+      "mode": "local2az",
+      "hosts": 22,
+      "roles": 31,
+      "masters": 3
+    },
+    {
+      "entry": "business",
+      "mode": "twoSiteThreeDc",
+      "hosts": 27,
+      "roles": 37,
+      "masters": 3
+    },
+    {
+      "entry": "business",
+      "mode": "threeSiteFiveDc",
+      "hosts": 34,
+      "roles": 43,
+      "masters": 3
+    },
+    {
+      "entry": "reverse",
+      "mode": "local1az",
+      "hosts": 20,
+      "roles": 33,
+      "masters": 6
+    },
+    {
+      "entry": "reverse",
+      "mode": "local2az",
+      "hosts": 20,
+      "roles": 31,
+      "masters": 6
+    },
+    {
+      "entry": "reverse",
+      "mode": "twoSiteThreeDc",
+      "hosts": 20,
+      "roles": 31,
+      "masters": 6
+    },
+    {
+      "entry": "reverse",
+      "mode": "threeSiteFiveDc",
+      "hosts": 20,
+      "roles": 29,
+      "masters": 2
+    },
+    {
+      "entry": "business",
+      "mode": "local2az",
+      "sample": "multi",
+      "hosts": 46,
+      "roles": 91,
+      "masters": 6
+    },
+    {
+      "entry": "business",
+      "mode": "local2az",
+      "sample": "aliases",
+      "hosts": 46,
+      "roles": 91,
+      "masters": 6
+    },
+    {
+      "entry": "business",
+      "mode": "local2az",
+      "sample": "long",
+      "hosts": 46,
+      "roles": 91,
+      "masters": 6
+    }
+  ],
+  "matrixWorkbook": {
+    "hosts": 46,
+    "instances": 91,
+    "masters": 6,
+    "matchingValuesStylesDimensionsAndMerges": true
+  },
+  "handoffScenarios": [
+    {
+      "name": "first",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": true
+    },
+    {
+      "name": "manual",
+      "mode": "twoSiteThreeDc",
+      "labels": [
+        "中心A · 生产中心（AZ1）  6 台",
+        "中心B · 同城中心（AZ2）  6 台",
+        "中心C · 异地灾备中心（AZ3）  3 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          1
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          1
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-13",
+          "中心C",
+          "机柜3-1",
+          1
+        ],
+        [
+          "Server-14",
+          "中心C",
+          "机柜3-1",
+          2
+        ],
+        [
+          "Server-15",
+          "中心C",
+          "机柜3-1",
+          2
+        ]
+      ],
+      "exportPair": false
+    },
+    {
+      "name": "realigned",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": false
+    },
+    {
+      "name": "remote",
+      "mode": "twoSiteThreeDc",
+      "labels": [
+        "中心A · 生产中心（AZ1）  6 台",
+        "中心B · 同城中心（AZ2）  6 台",
+        "中心C · 异地灾备中心（AZ3）  3 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          1
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          1
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-13",
+          "中心C",
+          "机柜3-1",
+          1
+        ],
+        [
+          "Server-14",
+          "中心C",
+          "机柜3-1",
+          2
+        ],
+        [
+          "Server-15",
+          "中心C",
+          "机柜3-1",
+          2
+        ]
+      ],
+      "exportPair": true
+    },
+    {
+      "name": "inventory",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": false
+    },
+    {
+      "name": "returned",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": true
+    },
+    {
+      "name": "conflict",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": false
+    },
+    {
+      "name": "after-reverse",
+      "mode": "twoSiteThreeDc",
+      "labels": [
+        "中心A · 生产中心（AZ1）  6 台",
+        "中心B · 同城中心（AZ2）  6 台",
+        "中心C · 异地灾备中心（AZ3）  3 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          1
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          1
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-13",
+          "中心C",
+          "机柜3-1",
+          1
+        ],
+        [
+          "Server-14",
+          "中心C",
+          "机柜3-1",
+          2
+        ],
+        [
+          "Server-15",
+          "中心C",
+          "机柜3-1",
+          2
+        ]
+      ],
+      "exportPair": false
+    },
+    {
+      "name": "custom",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": false
+    },
+    {
+      "name": "reset",
+      "mode": "local2az",
+      "labels": [
+        "中心A · 生产机房（AZ1）  6 台",
+        "中心B · 同城高可用机房（AZ2）  6 台"
+      ],
+      "expected": [
+        [
+          "Server-01",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-02",
+          "中心A",
+          "机柜1-1",
+          1
+        ],
+        [
+          "Server-03",
+          "中心A",
+          "机柜1-1",
+          2
+        ],
+        [
+          "Server-04",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-05",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-06",
+          "中心A",
+          "机柜1-2",
+          2
+        ],
+        [
+          "Server-07",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-08",
+          "中心B",
+          "机柜2-1",
+          1
+        ],
+        [
+          "Server-09",
+          "中心B",
+          "机柜2-1",
+          2
+        ],
+        [
+          "Server-10",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-11",
+          "中心B",
+          "机柜2-2",
+          2
+        ],
+        [
+          "Server-12",
+          "中心B",
+          "机柜2-2",
+          1
+        ]
+      ],
+      "exportPair": false
+    }
+  ]
+}

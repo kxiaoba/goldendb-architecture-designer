@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url');
 const base=path.resolve(process.argv[2]),out=path.resolve(process.argv[3]);
 fs.mkdirSync(out);
 const read=name=>fs.readFileSync(path.join(base,name),'utf8');
-const dom=new JSDOM(read('index.html'),{url:pathToFileURL(path.join(base,'index.html')).href+(process.argv[4]==='--demand'?'?view=expert':'?inputs=all'),runScripts:'outside-only',pretendToBeVisual:true});
+const dom=new JSDOM(read('index.html'),{url:pathToFileURL(path.join(base,'index.html')).href+(['--handoff','--demand'].includes(process.argv[4])?'?view=expert':'?inputs=all'),runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window, doc=w.document,ctx=dom.getInternalVMContext();
 const run=(src,filename)=>vm.runInContext(src,ctx,{filename});
 const errors=[];
@@ -86,10 +86,23 @@ async function checkHistory(dir){
 }
 
 (async()=>{
+ let port;
+ if(process.argv[4]==='--handoff'){
+  w.location.hash='#workspace-'+'a'.repeat(32);
+  Object.defineProperty(w,'parent',{value:{postMessage(){}}});
+  w.MessageChannel=class {constructor(){this.port1=port={postMessage(){}};this.port2={};}};
+ }
  run(doc.querySelector('head script').textContent,'index.html');
  for(const el of doc.getElementById('expertRuntime').content.querySelectorAll('script[src]')){
   const name=el.getAttribute('src');
   run(read(name),name);
+ }
+ if(process.argv[4]==='--handoff'){
+  const result=await require('./quick-topology.cjs')(w,port.onmessage,
+    url=>resolveObjectURL(url).arrayBuffer(),(name,bytes)=>fs.writeFileSync(path.join(out,name),new Uint8Array(bytes)));
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'handoff.json'),JSON.stringify(result,null,2));
+  return;
  }
  if(process.argv[4]==='--demand'){
   run(require('./professional-demand.cjs').toString(),'professional-demand.cjs');
@@ -129,6 +142,38 @@ async function checkHistory(dir){
   fs.writeFileSync(path.join(out,'sizing.json'),JSON.stringify(sizing,null,2));
   return;
  }
+ if(process.argv[4]==='--locator'){
+  const review=JSON.parse(fs.readFileSync(process.argv[5],'utf8'));
+  const root=doc.createElement('section');
+  doc.body.append(root);
+  root.innerHTML=w.renderCnHostLossReview(null,review);
+  w.bindCnLossPages(root,review);
+  const snapshot={};
+  for(const region of root.querySelectorAll('.cn-loss-scroll')){
+   const name=region.getAttribute('aria-label');
+   const nav=region.previousElementSibling;
+   const buttons=nav.matches('[data-cn-loss-page]')?nav.querySelectorAll('button'):[];
+   const readRows=selector=>Array.from(region.querySelectorAll(selector),tr=>Array.from(tr.cells,td=>td.textContent));
+   const rows=readRows('thead tr');
+   for(;;){
+    rows.push(...readRows('tbody tr'));
+    if(!buttons.length||buttons[1].disabled)break;
+    const before=nav.querySelector('span').textContent;
+    buttons[1].click();
+    assert.notEqual(before,nav.querySelector('span').textContent);
+   }
+   if(buttons.length){
+    buttons[0].click();
+    assert.deepEqual(readRows('tbody tr')[0],rows[1]);
+   }
+   snapshot[name]=rows;
+  }
+  assert.equal(Object.keys(snapshot).length,6);
+  assert(snapshot['CN设备核对'].length>81);
+  assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(out,'locator.json'),JSON.stringify(snapshot,null,2));
+  return;
+ }
  if(process.argv[4]==='--host-grid'){
   const {cases,rows,links}=JSON.parse(fs.readFileSync(process.argv[5],'utf8'));
   const root=doc.createElement('section');
@@ -136,7 +181,7 @@ async function checkHistory(dir){
   root.innerHTML=w.renderCnBottlenecks(cases);
   w.bindCnPhysicalFilters(root,cases);
   const panels=[...root.querySelectorAll('.cn-physical-windows')];
-  assert.equal(panels.length,7);
+  assert.equal(panels.length,cases.length);
   const summary=[];
   for(const [i,panel] of panels.entries()){
    const id=cases[i].id, expected=rows.filter(r=>r[0]===id);
@@ -436,14 +481,14 @@ async function checkHistory(dir){
    if(!this.download)return click.call(this);
    captured=resolveObjectURL(this.href);
   };
-  const readDownload=async id=>{
+  const readDownload=async (id,filename=id)=>{
    captured=null;
    const button=doc.getElementById(id);
    assert(!button.disabled);
    await button.onclick();
    assert(captured&&captured.type.startsWith('application/json'));
    const source=await captured.text();
-   fs.writeFileSync(path.join(out,id+'.json'),source);
+   fs.writeFileSync(path.join(out,filename+'.json'),source);
    return JSON.parse(source);
   };
   run(scenario.toString(),'placement-scenario.cjs');

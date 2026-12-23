@@ -125,8 +125,13 @@ async function exercise(width){
   assert.match(await q('diskMinimum').innerText(),/3 台/);await fits(page);
   await q('openProfessional').click();await field('expertBrief').waitFor();
   assert.match(await field('briefDemand').innerText(),/31 TB/);
-  assert.equal(await field('deploymentMode').inputValue(),'twoSiteThreeDc');
-  await field('alignMode').click();await field('planningBuild').fill('6.2.1-test');
+  assert.equal(await field('deploymentMode').inputValue(),'local2az');
+  assert(await field('alignMode').isHidden());
+  await field('planningProduct').selectOption('v6-distributed');
+  await step('tenant');
+  await pro.locator('#businessTenantEditor [data-key="transactionTps"]').first().fill('1600');
+  assert.equal(await pro.locator('.architecture-map .arch-site').count(),2);
+  await step('project');await field('planningBuild').fill('6.2.1-test');
   await field('viewHandoff').click();
   assert.match(await field('projectHandoffContext').innerText(),/00053/);
   await step('load');await field('businessProductionTenantCnLimit').waitFor();

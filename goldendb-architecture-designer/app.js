@@ -414,7 +414,8 @@ function getPlanningInputIssues(module = $("designModule").value) {
   }
   const onlySplit = module === "business" && businessTenantSpecs.every(t=>t.workloadMode==="split");
   panel.querySelectorAll('input[type="number"][id]').forEach((field) => {
-    if (field.readOnly || field.disabled) return;
+    // Handoff supplements are validated by the mapping preview, not the active plan.
+    if (field.readOnly || field.disabled || field.id.startsWith("handoffSupplement-")) return;
     if (onlySplit && field.id==="dnReferenceQps" && field.value.trim()==="") return;
     const label = field.closest("label")?.querySelector("span")?.textContent || field.id;
     const error = numericInputError(field.value, label, {
@@ -538,17 +539,17 @@ function planExportDisposition(data, report = getProductionReport(data)) {
     ? {draft:false,label:"实施方案"} : {draft:true,label:DRAFT_PLAN_LABEL};
 }
 
-function syncPlanActionAvailability() {
+function syncPlanActionAvailability({resetDownloads=false}={}) {
   // A new plan can be ready before the previous download feedback expires.
   for (const [button, { plan, timer }] of excelFeedbackTimers) {
-    if (plan === latestDesignData) continue;
+    if (!resetDownloads && plan === latestDesignData) continue;
     clearTimeout(timer);
     excelFeedbackTimers.delete(button);
     delete button.dataset.busy;
     button.removeAttribute("title");
   }
   for (const [link, plan] of preparedExcelPlans) {
-    if (plan !== latestDesignData) clearPreparedExcel(link);
+    if (resetDownloads || plan !== latestDesignData) clearPreparedExcel(link);
   }
   const draft=latestDesignData&&planExportDisposition(latestDesignData).draft;
   planActionIds.forEach((id) => {
@@ -7382,110 +7383,133 @@ function renderTenantDnPlacement(placements) {
 
 // One row model for the professional page, PNG and both XLSX variants.
 // Classify by role, not by host: a mixed host can legitimately serve several layers.
+// One grid for the page, PNG and editable Excel. A host may appear in several
+// layers, but each role is listed once and the inventory counts unique hosts.
 function architectureView(data,placement){
-  const sites=placement.sites,tenants=data.tenantPlans;
-  const names=new Map(tenants.map(t=>[getTenantKey(t),displayTenantKey(getTenantKey(t),tenants)]));
-  const scope=key=>{
-    const name=names.get(key)??key;
-    return name.length>48?key+"（长名称见租户资源）":name;
-  };
-  const shared=tenants.filter(t=>t.gtmLabel==="GTM-SYS 共享").map(t=>scope(getTenantKey(t)));
+  const {sites}=placement,tenants=data.tenantPlans,ids=new Set();
   const layers=[
-    {name:"管理层",style:excelStyles.managementLayer,groups:new Map()},
-    {name:"计算层",style:excelStyles.computeLayer,groups:new Map()},
-    {name:"存储层",style:excelStyles.dataLayer,groups:new Map()}
+    {name:"管理层",style:excelStyles.managementLayer},
+    {name:"计算层",style:excelStyles.computeLayer},
+    {name:"存储层",style:excelStyles.dataLayer}
   ];
-  function group(layer,key,label){
-    const map=layers[layer].groups;
-    if(!map.has(key))map.set(key,{label,slots:sites.map(()=>[])});
-    return map.get(key);
-  }
-  group(0,"mgr","集群 · 管理节点");
-  if(shared.length)group(1,"shared","共享 GTM · "+(shared.join("、").length<=48?shared.join("、"):shared.length+" 个租户（见租户资源）"));
-  for(const t of tenants){
-    const id=getTenantKey(t);
-    group(1,"cn"+id,scope(id)+" · CN 接入");
-    if(t.isDistributed&&t.gtmLabel!=="GTM-SYS 共享"&&data.gtmNodes)group(1,"gtm"+id,scope(id)+" · GTM 事务");
-    for(let g=1;g<=t.shardCount;g++)group(2,id+"/"+g,scope(id)+" · DN G"+g);
-  }
-  const ids=new Set();let vacant=0;
-  function place(row,site,host,role,text,primary=false){
-    row.slots[site].push({host:host.id,role,text:text+" · "+host.id,primary});
-  }
-  for(const site of sites)for(const host of site.hosts){
-    ids.add(host.id);
-    if(!host.roles.length)vacant++;
-    for(const role of host.roles){
-      const item=deploymentInstance(role,tenants),id=item.key,dn=parseDnPlacementRole(role);
-      if(dn){
-        const label=scope(id)+" · DN G"+dn.group;
-        place(group(2,id+"/"+dn.group,label),site.index,host,role,item.primary?"主 M":"备 "+dn.role,item.primary);
-      }else if(item.type==="cn"){
-        place(group(1,"cn"+id,scope(id)+" · CN 接入"),site.index,host,role,item.name.slice(item.scope.length+1));
-      }else if(item.type==="gtm"){
-        const row=id?group(1,"gtm"+id,scope(id)+" · GTM 事务"):group(1,"shared","共享 GTM");
-        place(row,site.index,host,role,id?role.slice(id.length+1):role);
-      }else place(group(0,"mgr","集群 · 管理节点"),site.index,host,role,role==="管理节点"?"MGR":role);
-    }
-  }
-  const rows=[];
-  for(const layer of layers){
-    const first=rows.length;
-    for(const {label,slots} of layer.groups.values()){
-      const count=Math.max(1,...slots.map(x=>x.length));
-      for(let i=0;i<count;i++){
-        const cells=slots.map(list=>list[i]);
-        rows.push({style:layer.style,layerSpan:0,groupSpan:i===0?count:0,cells,values:[layer.name,label,...cells.map(x=>x?.text??"—")]});
+  let vacant=0;
+  const inventories=sites.map(site=>{
+    const byLayer=layers.map(()=>new Map());
+    for(const host of site.hosts){
+      ids.add(host.id);
+      if(!host.roles.length)vacant++;
+      const rack=host.rack||"机柜待规划";
+      const groups=layers.map(()=>[]);
+      for(const role of host.roles){
+        const item=deploymentInstance(role,tenants);
+        const index=item.type==="management"?0:item.type==="dn"?2:1;
+        const name=item.scope.length>48?item.name.replace(item.scope,item.key+"（见租户资源）"):item.name;
+        groups[index].push({role,host:host.id,text:name+" · "+item.duty,primary:item.primary});
       }
+      groups.forEach((instances,i)=>{
+        if(!instances.length)return;
+        const racks=byLayer[i];
+        if(!racks.has(rack))racks.set(rack,[]);
+        instances.forEach((instance,j)=>racks.get(rack).push({instance,
+          server:j===0?{text:host.id+"\nIP："+(host.ip||"待规划"),span:instances.length}:null}));
+      });
     }
-    if(rows.length>first)rows[first].layerSpan=rows.length-first;
-  }
-  const incomplete=!placement.identityComplete||placement.unassignedHosts||sites.some(s=>Object.values(s.missing).some(Boolean));
-  return {title:"组网架构图 · "+ids.size+" 台主机 · "+tenants.length+" 个租户 · "+vacant+" 台空闲"+
-      (incomplete?" · 落位待核":"")+(data.demandOnly?" · 待压测":"")+" · "+planExportDisposition(data).label,
-    headers:["层级","租户 / 组件",...sites.map(s=>s.name+" · "+s.role)],rows};
-}
-function architectureSheet(view){
-  const widths=[13,34,...view.headers.slice(2).map(()=>31)];
-  const sheet=buildExcelTableSheet({name:"组网架构图",title:view.title,headers:view.headers,widths,
-    dataRows:view.rows.map(r=>r.values.slice()),rowStyle(values,i,styles){
-      const r=view.rows[i];styles[0]=r.style;styles[1]=excelStyles.info;
-      r.cells.forEach((cell,j)=>styles[j+2]=cell?.primary?excelStyles.pass:cell?excelStyles.body:excelStyles.reserve);
-      return styles;
-    }});
-  view.rows.forEach((r,i)=>{
-    const lines=Math.max(...r.values.map((v,k)=>Math.ceil([...v].reduce((n,c)=>n+(c.codePointAt(0)>255?2:1),0)/(widths[k]-5))));
-    sheet.rowHeights[i+3]=Math.min(409,12+18*lines);
+    return byLayer.map(map=>Array.from(map,([name,lines])=>({name,lines})));
   });
-  for(const [i,row] of view.rows.entries()){
-    for(const [col,span] of [row.layerSpan,row.groupSpan].entries()){
-      if(!span)sheet.rows[i+2][col]="";
-      if(span>1){
-        const letter=excelColumnName(col);
-        sheet.merges.push(letter+(i+3)+":"+letter+(i+2+span));
+  // Wrap large racks in batches without widening a city indefinitely.
+  const slots= Math.min(3,Math.max(1,...inventories.flatMap(site=>site.map(racks=>racks.length))));
+  const width=1+sites.length*slots*2;
+  const rows=[];
+  function line(){
+    const cells=Array(width).fill(null);
+    rows.push(cells);
+    return cells;
+  }
+  const header=line();
+  header[0]={text:"层级",kind:"corner",style:excelStyles.header};
+  sites.forEach((site,i)=>{
+    header[1+i*slots*2]={text:site.name+" · "+site.role+"（AZ"+(i+1)+"）  "+site.hosts.length+" 台",
+      kind:"site",cols:slots*2,style:excelStyles.header};
+  });
+  layers.forEach((layer,k)=>{
+    const first=rows.length;
+    const racks=inventories.map(site=>site[k]);
+    const max=Math.max(1,...racks.map(group=>group.length));
+    for(let offset=0;offset<max;offset+=slots){
+      const band=line();
+      const columns=racks.flatMap(group=>Array.from({length:slots},(_,j)=>group[offset+j]));
+      const height=Math.max(1,...columns.map(c=>c?.lines.length||0));
+      columns.forEach((rack,i)=>{
+        band[1+i*2]={text:rack?.name||"—",kind:"rack",cols:2,style:excelStyles.managementComponent};
+      });
+      for(let n=0;n<height;n++){
+        const row=line();
+        columns.forEach((rack,i)=>{
+          const entry=rack?.lines[n],col=1+i*2;
+          if(!entry){
+            if(n===(rack?.lines.length||0))row[col]={text:rack?"":"—",kind:"empty",cols:2,span:height-n,style:excelStyles.reserve};
+            return;
+          }
+          const {server,instance}=entry;
+          if(server)row[col]={...server,kind:"host",style:excelStyles.sharedServer};
+          row[col+1]={...instance,kind:instance.primary?"primary":"role",style:instance.primary?excelStyles.pass:excelStyles.body};
+        });
       }
     }
-  }
-  delete sheet.autoFilter;
-  sheet.rowHeights[1]=46;
-  return {...sheet,landscape:true,fitToPage:true};
+    rows[first][0]={text:layer.name,kind:"band",layer:["management","compute","storage"][k],span:rows.length-first,style:layer.style};
+  });
+  const incomplete=!placement.identityComplete||placement.unassignedHosts||sites.some(s=>Object.values(s.missing).some(Boolean));
+  const title="组网架构图 · "+ids.size+" 台主机 · "+tenants.length+" 个租户 · "+vacant+" 台空闲"+
+      (incomplete?" · 落位待核":"")+(data.demandOnly?" · 待压测":"")+" · "+planExportDisposition(data).label;
+  const shared=tenants.filter(t=>t.gtmLabel==="GTM-SYS 共享").map(t=>displayTenantKey(getTenantKey(t),tenants));
+  const names=shared.join("、");
+  const guide="左列为服务器与 IP，右列为租户、实例和角色。绿色标出 DN 主副本，G 表示分片组。跨层同编号为同一台主机。"+
+    (shared.length?" 共享 GTM 服务于"+(names.length>50?shared.length+" 个租户，见租户资源":names)+"。":"")+
+    (vacant?" 空闲主机见组网规划明细。":"");
+  return {title,guide,slots,rows,width};
 }
+
+function architectureSheet(view){
+  const widths=Array.from({length:view.width},(_,j)=>j===0?12:j%2?19:31);
+  const rows=[],styles=[],merges=[],rowHeights={};
+  const cells=[[{text:view.title,cols:view.width,style:excelStyles.header}],
+    [{text:view.guide,cols:view.width,style:excelStyles.info}],...view.rows];
+  cells.forEach((line,i)=>{
+    const values=Array(view.width).fill(""),formats=Array(view.width).fill(excelStyles.body);
+    let height=i<2?42:26;
+    line.forEach((cell,col)=>{
+      if(!cell)return;
+      const {text,span=1,cols=1,style}=cell;
+      values[col]=text;
+      formats.fill(style,col,col+cols);
+      if(span>1||cols>1)merges.push(excelColumnName(col)+(i+1)+":"+excelColumnName(col+cols-1)+(i+span));
+      const available=widths.slice(col,col+cols).reduce((a,b)=>a+b,0)-4;
+      const count=text.split("\n").reduce((n,part)=>n+Math.max(1,Math.ceil([...part].reduce((a,c)=>a+(c.codePointAt(0)>255?2:1),0)/available)),0);
+      height=Math.max(height,Math.ceil((8+18*count)/span));
+    });
+    rows.push(values);styles.push(formats);rowHeights[i+1]=Math.min(409,height);
+  });
+  return {name:"组网架构图",rows,styles,merges,widths,rowHeights,freezeRows:3,freezeColumns:1,landscape:true,fitToPage:true};
+}
+
 function renderArchitecture(view){
-  const line=values=>values.map(v=>"<th scope='col'>"+escapeAttr(v)+"</th>").join("");
-  return `<section class="architecture-map"><h3>${escapeAttr(view.title)}</h3>
-    <p>按层横向对照各中心。主机编号相同表示混部，台数只计一次。横线表示该位置没有实例。</p>
-    <div class="architecture-scroll"><table style="--centers:${view.headers.length-2}">
-      <thead><tr>${line(view.headers)}</tr></thead><tbody>${view.rows.map((r,i)=>{
-        const start=view.rows[i-1]?.style!==r.style;
-        return `<tr class="arch-layer-${r.style}${start?" arch-start":""}">${r.values.map((v,k)=>{
-          const cell=r.cells[k-2];
-          if(k<2){
-            const span=k===0?r.layerSpan:r.groupSpan;
-            return span?`<th class="${k===0?"arch-band":"arch-tenant"}" scope="rowgroup" rowspan="${span}">${escapeAttr(v)}</th>`:"";
-          }
-          return `<td class="${cell?.primary?"arch-primary":cell?"":"arch-none"}"${cell?' data-instance="'+escapeAttr(cell.role)+'" data-server="'+escapeAttr(cell.host)+'"':""}>${escapeAttr(v)}</td>`;
-        }).join("")}</tr>`;
-      }).join("")}</tbody></table></div></section>`;
+  function line(cells){
+    return '<tr>'+cells.map((cell,j)=>{
+      if(!cell)return "";
+      const {kind,text,cols=1,span=1}=cell;
+      const tag=["corner","site","rack","band"].includes(kind)?"th":"td";
+      const scope=tag==="td"?"":kind==="band"?' scope="rowgroup"':' scope="colgroup"';
+      const border=cell.layer?' arch-'+cell.layer:j>0&&(j-1)%(view.slots*2)===0?" arch-divider":"";
+      const instance=cell.role?' data-instance="'+escapeAttr(cell.role)+'" data-server="'+escapeAttr(cell.host)+'"':"";
+      return '<'+tag+' class="arch-'+kind+border+'"'+scope+' colspan="'+cols+'" rowspan="'+span+'"'+instance+'>'+escapeAttr(text)+'</'+tag+'>';
+    }).join("")+'</tr>';
+  }
+  const min=62+((view.width-1)/2)*240;
+  return '<section class="architecture-map"><h3>'+escapeAttr(view.title)+'</h3><p>'+escapeAttr(view.guide)+'</p>'+
+    '<div class="architecture-scroll" tabindex="0" role="region" aria-label="按机房和机柜对照部署">'+
+    '<table data-min-width="'+min+'" style="min-width:'+min+'px"><colgroup><col style="width:60px">'+
+    '<col style="width:94px"><col>'.repeat((view.width-1)/2)+'</colgroup><thead>'+line(view.rows[0])+
+    '</thead><tbody>'+view.rows.slice(1).map(line).join("")+'</tbody></table></div></section>';
 }
 function renderPptNetworkPlan(data, placement = getDeliverySitePlacement(data)) {
   const colocation = getShardColocationState(data);
@@ -8144,6 +8168,10 @@ function getActualBatchWindowAudits(data, inventory=null) {
 // Only show matched, single-host observations for the current design. Do not
 // combine independent runs, opposing directions, or peak values from different hosts.
 function cnDeviceIssueStatus({code,message}) {
+  if (code==="device-identity") return "设备不符";
+  if (code==="device-interval") return "区间不符";
+  if (code==="device-total") return "汇总不符";
+  if (code==="device-missing") return "缺少记录";
   if (["net-observation-threshold","storage-over-limit"].includes(code)) return "超过阈值";
   if (["net-observation-host-ledger","storage-host-lower-bound"].includes(code)) return "汇总不符";
   if (["net-observation-alignment","net-observation-horizon","net-observation-aggregate","net-observation-run",
@@ -8156,10 +8184,64 @@ function cnDeviceIssueStatus({code,message}) {
   return "未评估";
 }
 
-function getCnDeviceRows(failover,inventory,evidence) {
-  const rows=[], seen=new Set();
+// The host review has already checked the run, survivors and seven synchronized metrics.
+// Only publish a device family if every (host, interval, metric) matches exactly once.
+function cnDeviceGridIssues(kind,windows,grid) {
+  const columns=kind==="网卡"?[["TX Gbps",13],["RX Gbps",14]]:[["IOPS",10],["吞吐 MiB/s",11]];
+  const key=(host,start,end,metric)=>JSON.stringify([host,start,end,metric]);
+  const pending=new Map(), counts=new Map(), seen=new Set(), issues=[];
+  const survivors=new Set(grid.map(row=>row[2]));
+  for (const row of grid) for (const [metric,index] of columns) {
+    const hostId=row[2], start=row[6], end=row[7];
+    pending.set(key(hostId,start,end,metric),{hostId,start,end,metric,peak:row[index]});
+  }
+  const coverage="device-identity", alignment="device-interval";
+  for (const w of windows) {
+    const {hostId,start,end,metric,count,peak,average}=w??{};
+    if (typeof hostId!=="string" || typeof metric!=="string" || !Number.isFinite(start) || !Number.isFinite(end)) {
+      issues.push({code:coverage,message:"设备主机、区间或指标缺失。"});
+      continue;
+    }
+    const id=key(hostId,start,end,metric);
+    const expected=pending.get(id);
+    if (seen.has(id)) {
+      issues.push({hostId,start,end,metric,code:alignment,message:"同一主机、区间和指标重复。"});
+      continue;
+    }
+    seen.add(id);
+    if (!expected) {
+      const foreign=!columns.some(([name])=>name===metric) || !survivors.has(hostId);
+      issues.push(foreign?{code:coverage,message:"含计划外主机、失效主机或未知指标，请复核设备身份。"}:
+        {hostId,metric,code:alignment,message:"设备区间与主机分段不符，请按主机边界重新核对。"});
+      continue;
+    }
+    pending.delete(id);
+    if (!Number.isSafeInteger(count) || count<1 || (counts.has(hostId)&&counts.get(hostId)!==count))
+      issues.push({...expected,code:coverage,message:"设备数量无效或前后不一致，请核对设备身份。"});
+    else if (peak!==expected.peak || !Number.isFinite(average) || average<0 || average>peak)
+      issues.push({...expected,code:"device-total",message:"设备均值无效、超过主机峰值或峰值与同窗明细不符。"});
+    counts.set(hostId,count);
+  }
+  for (const slot of pending.values()) issues.push({...slot,code:"device-missing",message:"缺少该主机本时段的设备汇总。"});
+  return issues;
+}
+
+function getCnDeviceRows(failover,inventory,evidence,diskByHost=new Map(),affectedByHost=new Map()) {
+  const rows=[], seen=new Set(), grids=new Map();
+  for (const row of evidence.windows??[]) {
+    if (!grids.has(row[0])) grids.set(row[0],[]);
+    grids.get(row[0]).push(row);
+  }
+  const hosts=new Set(inventory.hosts.filter(x=>x.validId).map(x=>x.host.id));
   function explain(id,failed,kind,issue) {
-    const row=[id,failed,"—",kind,"—","—","—","—","—","—",cnDeviceIssueStatus(issue),issue.message];
+    const located=id!=="编号待核" && failed!=="—" && hosts.has(issue.hostId) && issue.hostId!==failed;
+    const host=located?issue.hostId:"—";
+    const timed=located && Number.isFinite(issue.start) && Number.isFinite(issue.end) && issue.start>=0 && issue.start<issue.end;
+    const context=[];
+    if (located) context.push("幸存机规划净盘（用量 / 可用量，TB）"+(diskByHost.get(host)??"未评估"));
+    if (affectedByHost.get(failed)) context.push("失效机影响租户 "+affectedByHost.get(failed));
+    const row=[id,failed,host,kind,"—",timed?issue.start:"—",timed?issue.end:"—",located&&issue.metric||"—",
+      "—","—",cnDeviceIssueStatus(issue),[issue.message,...context].join(" · ")];
     const key=JSON.stringify(row);
     if (!seen.has(key)) rows.push(row);
     seen.add(key);
@@ -8174,26 +8256,28 @@ function getCnDeviceRows(failover,inventory,evidence) {
     const lost=trial.unavailableHostIds;
     if (trial.scenario!=="host-loss" || !Array.isArray(lost) || lost.length!==1 || !placed.has(lost[0])) continue;
     const failed=lost[0], id=trial.id, parent=trial.resourceReport;
-    const matched=accepted.get(id)===failed;
-    const label=matched || evidence.checks.some(r=>r[0]===id&&r[1]===failed) ? id : "编号待核";
+    const grid=accepted.get(id)===failed?grids.get(id):null;
+    const label=grid || evidence.checks.some(r=>r[0]===id&&r[1]===failed) ? id : "编号待核";
     for (const [kind,child] of [["网卡",parent?.networkReport],["整盘",parent?.storageReport]]) {
-      const windows=child?.hostWindows??[];
-      const covered=new Set(windows.map(w=>w.hostId));
-      if (matched && child?.declarationsMatched===true && covered.size && !covered.has(failed)
-          && inventory.hosts.every(x=>x.host.id===failed || covered.has(x.host.id))) {
+      if (child?.issues?.length) {
+        for (const issue of child.issues) explain(label,failed,kind,issue);
+      } else if (grid?.length && child?.declarationsMatched===true) {
+        const windows=Array.isArray(child.hostWindows)?child.hostWindows:[];
+        const issues=cnDeviceGridIssues(kind,windows,grid);
+        if (issues.length) {
+          for (const issue of issues) explain(label,failed,kind,issue);
+          continue;
+        }
         for (const w of windows) rows.push([id,failed,w.hostId,kind,w.count,w.start,w.end,w.metric,w.average,w.peak,
           "下界满足","仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"]);
-      } else if (child?.issues?.length) {
-        for (const issue of child.issues) explain(label,failed,kind,issue);
       } else {
-        explain(label,failed,kind,{message:matched?"请补齐全部幸存主机的同次设备记录。":"请先核对「CN观测核对」中的主机记录。"});
+        explain(label,failed,kind,{message:grid?"请补齐全部幸存主机的同次设备记录。":"请先核对「CN观测核对」中的主机记录。"});
       }
     }
   }
   return rows;
 }
 
-// Compare exact sample boundaries across every survivor. Never interpolate a peak or a percentile.
 function cnAlignedHostWindows(run, byHost, metrics, hosts) {
   const reject=(reason,host="—")=>({reason,host});
   if (!run?.id || !Number.isFinite(run.duration) || run.duration<=0 ||
@@ -8390,9 +8474,9 @@ function getCnHostLossReview(data) {
     {name:"CN观测核对",title:"每个情景独立核对全部幸存主机。缺项按主机列出，不合并不同情景的记录。整组未通过时匹配数记为 0，原始观测值不计入。设备另见「CN设备核对」。",
       headers:["情景","失效主机","应核幸存主机数","匹配主机数","核对结果","待核幸存主机","核对说明"],
       widths:[26,20,20,16,20,22,62],dataRows:evidence.checks},
-    {name:"CN设备核对",title:"同一情景、主机和区间内，设备均值之和应不高于主机峰值。缺项不按零计算。没有单机失效情景时无明细，原始记录与实际接管仍待验证。",
+    {name:"CN设备核对",title:"同一情景、主机和区间内，设备均值之和应不高于主机峰值。缺项不按零计算。同类设备有异常时只列问题，起止秒用于定位。净盘为规划值，租户按失效机统计，实际接管待验证。",
       headers:["情景","失效主机","幸存主机","设备类型","设备数","起始秒","结束秒","指标","设备均值之和","主机区间峰值","核对结果","核对说明"],
-      widths:[26,20,20,14,12,14,14,18,22,22,17,60],dataRows:getCnDeviceRows(failover,inventory,evidence)},
+      widths:[26,20,20,14,12,14,14,18,22,22,17,60],dataRows:getCnDeviceRows(failover,inventory,evidence,diskByHost,affectedByHost)},
     {name:"CN同窗明细",title:"单机失效后，每台幸存主机每段只列一次。起止秒相对运行开始，内存取最低值，其余取区间峰值。净盘仅列规划用量 / 可用量，现场余量待核。按失效主机和租户 ID 在「CN逐机失效」查看剩余承载。无匹配记录时见「CN观测核对」。",
       headers:["情景","失效主机","幸存主机","运行 ID","运行开始 UTC","运行结束 UTC","起始秒","结束秒","CPU %","可用内存 GiB","IOPS","吞吐 MiB/s","IO P99 ms","TX Gbps","RX Gbps","规划净盘 TB","受影响租户 ID"],
       widths:[24,19,19,24,30,30,14,14,14,19,16,17,16,15,15,22,38],
@@ -9797,10 +9881,11 @@ async function renderElementToPng(target) {
   await document.fonts?.ready;
   const padding = 12;
   const siteCount = Math.max(1, latestDesignData?.azCount || 1);
-  // Fit three host cards per rack on larger plans, independent of the screen width.
+  // Export all rack columns, independent of the on-screen scroll position.
   const largestSite = Math.max(0, ...Array.from(target.querySelectorAll(".ppt-site-column, .physical-site"),
     site => site.querySelectorAll(".deployment-host").length));
-  const preferredWidth = target.querySelector(".architecture-map")?Math.max(1060,330+siteCount*260):Math.max(1040, 40 + siteCount * (largestSite > 9 ? 960 : 660));
+  const architecture=target.querySelector(".architecture-map table");
+  const preferredWidth = architecture?Math.max(1060,Number(architecture.dataset.minWidth)+100):Math.max(1040, 40 + siteCount * (largestSite > 9 ? 960 : 660));
   const staging = document.createElement("div");
   staging.style.cssText = "position:fixed;left:-100000px;top:0;z-index:-1;pointer-events:none;background:#08110f;";
   const layoutClone = target.cloneNode(true);
@@ -9922,7 +10007,7 @@ function inlineExportStyles(source, clone) {
     "grid-row", "grid-template-columns", "grid-template-rows", "height", "inset", "justify-content", "justify-items",
     "justify-self", "left", "letter-spacing", "line-height", "margin", "max-height", "max-width", "min-height",
     "min-width", "object-fit", "opacity", "overflow", "overflow-wrap", "padding", "position", "right", "row-gap",
-    "text-align", "text-decoration", "text-overflow", "text-rendering", "text-transform", "top", "transform",
+    "table-layout", "border-collapse", "border-spacing", "text-align", "text-decoration", "text-overflow", "text-rendering", "text-transform", "top", "transform",
     "transform-origin", "vertical-align", "visibility", "white-space", "width", "word-break", "z-index"
   ];
   const sourceNodes = [source, ...source.querySelectorAll("*")];
@@ -10790,6 +10875,12 @@ function cnPhysicalWindowIssue(series,grid) {
       return '主机区间待核 · 第 '+(i+1)+' 段应为 '+start+'–'+end+' 秒';
     if (item.links.size!==first.size || [...item.links.keys()].some(k=>!first.has(k)))
       return '关联缺段待核 · 各段副本或路径引用不一致';
+    for (const [key,link] of item.links) {
+      const origin=first.get(key);
+      const where=' · '+link.use+' 第 '+(i+1)+' 段';
+      if (!link.path || origin.path!==link.path) return '物理路径待核'+where;
+      if (!link.tenant || origin.tenant!==link.tenant) return '租户归属待核'+where;
+    }
   }
   return '';
 }

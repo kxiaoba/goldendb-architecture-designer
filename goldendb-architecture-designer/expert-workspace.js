@@ -51,17 +51,31 @@ function jump(target){
   if(target.tagName==='DETAILS')target.open=true;
   target.scrollIntoView({block:'start'});
 }
-function modeAllowed(result){
-  const {network,data}=result;
-  return network.status==='candidate'&&network.candidates.includes(data.topology)&&
-    ['local2az','twoSiteThreeDc'].includes(data.topology);
+// Only use an explicit standard choice or an unambiguous two-room inventory.
+// A scope gap, a special layout or a mere recommendation cannot approve a handoff.
+function quickMode({network,data}){
+  const chosen=data.topology;
+  if(network.status==='candidate'&&network.candidates.includes(chosen)&&
+     ['local2az','twoSiteThreeDc'].includes(chosen))return chosen;
+  const metro=data.siteInventory==='metro'||(data.siteInventory==='custom'&&
+    data.localSiteCount===2&&data.remoteSiteCount===0);
+  if(metro&&['unknown','local2az'].includes(chosen)&&data.failureScope!=='city'&&
+     (['candidate','unknown'].includes(network.status)||data.failureScope==='unknown'))return 'local2az';
+  return null;
+}
+function syncTopology(){
+  if(!handed||!file||$('designModule').value!=='business')return;
+  const mode=quickMode(wizard.assess(file.inputs)),select=$('deploymentMode');
+  if(!mode||select.value===mode)return;
+  select.value=mode;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
 }
 function updateBrief(){
   if(!file)return;
   const d=file.inputs;
   const result=wizard.assess(d),mode=$('deploymentMode').value;
   const businessMode=$('designModule').value==='business';
-  const mismatch=mode!==d.topology;
+  const target=quickMode(result), mismatch=target&&mode!==target;
   const fmt=(n,unit)=>n==null?'待补':n+' '+unit;
   $('expertBrief').hidden=false;
   const purpose=({new:'新建',expansion:'扩容',replacement:'替换'})[d.purpose]||'用途待核';
@@ -73,17 +87,20 @@ function updateBrief(){
     (d.capacityBasis==='current'&&result.observed.volume!==null?
       ' · '+(result.volumeComplete?'目标期单份 ':'已知项下界 ')+new Intl.NumberFormat('zh-CN',{maximumSignificantDigits:12}).format(result.observed.volume)+' TB':'')+
     (d.externalBackup===null?'':' · 独立备份 '+d.externalBackup+' TB（另计）');
-  $('alignMode').hidden=!handed||!businessMode||!mismatch||!modeAllowed(result);
-  $('alignMode').textContent='改用'+wizard.topologies[d.topology];
+  $('alignMode').hidden=!handed||!businessMode||!mismatch;
+  $('alignMode').textContent='改用'+wizard.topologies[target||d.topology];
   $('viewHandoff').disabled=!businessMode;
   const note=!businessMode?'资源反推不自动映射业务。请切回业务场景。':
     !handed?'当前对照已切换或清除，重新进入会恢复快速交接。':
-    ['conflict','gap','review'].includes(result.network.status)?result.network.title+'。'+result.network.reason:
+    mismatch?'专业页当前组网与交接不同。可切回快速设计的组网后再试算。':
+    target&&d.topology==='unknown'?'按现有同城两个机房展示草案。请返回快速设计确认故障范围与评估组网，租户负载尚未应用。':
+    ['conflict','gap','review'].includes(result.network.status)?result.network.title+'。'+result.network.reason+(target?'':' 未同步组网，专业页保留原参数。'):
+    result.network.specialReview&&mode!==d.topology?'专业页当前组网与交接不同。专项方案须单独核对。':
     d.topology==='unknown'?'快速版尚未确认候选。请返回选择评估组网。':
-    mismatch?'专业版当前组网与交接不同。确认对齐后再做租户试算。':
+    !target&&!result.network.specialReview?'尚未同步组网，请先核对故障范围与可用机房。':
     result.batchReview?'跑批复核 · '+result.batchReview.title+'。在「核对租户与交接」查看明细。跑批须单独评审，不能直接应用。':
     workspace.bound(file,applied,getBusinessMappingContext())?'需求已应用。当前为规划试算，仍须完成校验。':
-    '资料已带入，业务值尚未确认应用。现有结果对应专业页原参数，请核对租户差异。';
+    (target?'组网已同步。':'')+'租户负载仍按专业页参数试算，请核对差异后确认应用。';
   const review=handed&&result.network.specialReview;
   $('briefDecision').textContent=(review?review+' ':'')+note+(d.purpose==='expansion'?' 扩容须单独确认现网基线。':'');
 }
@@ -126,12 +143,16 @@ async function onMessage({data:message}){
     const next=message.file;
     const restored=wizard.readProjectHandoff(JSON.stringify(next));
     if(!handed||!workspace.same(next,file)){
+      // A new revision can leave the previous plan unchanged, e.g. a site conflict.
+      // Retire download links before replacing the handoff, even in that case.
+      root.syncPlanActionAvailability?.({resetDownloads:true});
       handed=false;applied=null;
       const ok=await root.GoldenDBBusinessMappingView.receiveProject(next);
       if(ticket!==epoch)return;
       if(!ok)throw Error('无法读取本次资料，原专业参数未改。');
       file=next;
       handed=true;
+      syncTopology();
     }
     updateBrief();
     port.postMessage({type:'ack',epoch,text:restored.document?'已带入 · 请核对差异':'已带入背景 · 负载待补'});
@@ -153,9 +174,8 @@ $('goReview').onclick=()=>jump($('implementationReview'));
 $('goDrawing').onclick=()=>jump($('placementHeading'));
 $('designModule').addEventListener('change',()=>show('all'));
 $('alignMode').onclick=()=>{
-  if(!file||!handed||!modeAllowed(wizard.assess(file.inputs))||$('designModule').value!=='business')return;
-  $('deploymentMode').value=file.inputs.topology;
-  $('deploymentMode').dispatchEvent(new Event('change',{bubbles:true}));
+  if(!file||!handed||!quickMode(wizard.assess(file.inputs))||$('designModule').value!=='business')return;
+  syncTopology();
   show('project');
   updateBrief();
 };
@@ -199,7 +219,8 @@ port.onmessage=onMessage;
 root.parent.postMessage({type:'goldendb-desk-ready',token},location.protocol==='file:'?'*':location.origin,[pair.port2]);
 function changed(e){
   if(['businessMappingFile','clearBusinessMapping'].includes(e.target.id)){handed=false;applied=null;}
-  if(e.target.id==='resetBtn'){applied=null;show('project');}
+  if(e.target.id==='resetBtn'){applied=null;syncTopology();show('project');}
+  if(e.target.id==='designModule'&&e.type==='change')syncTopology();
   if(applied||e.target.id==='designModule'||e.target.id==='deploymentMode'||e.target.id==='resetBtn'||
     e.target.id==='businessMappingFile'||e.target.id==='clearBusinessMapping')updateBrief();
   port.postMessage({type:'edited',epoch});

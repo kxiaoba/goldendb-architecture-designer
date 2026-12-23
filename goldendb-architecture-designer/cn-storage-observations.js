@@ -192,7 +192,8 @@ function audit(caseData, context, material, parentReport) {
     storageBottleneckValidated: false, authenticated: false, canDeploy: false, canRecover: false,
     detail: '仅核对本次声明的本地整盘采集、区间均值及宿主机同桶峰值下界。'
   };
-  const note = (severity, code, message) => report.issues.push({
+  const note = (severity, code, message, location) => report.issues.push({
+    ...location,
     severity, code, path: 'case ' + (token(caseData?.id) ? caseData.id : '?') + ' / storageObservations', message
   });
   const fields = (value, allowed, code) => {
@@ -313,7 +314,8 @@ function audit(caseData, context, material, parentReport) {
       const expectedTime = index ? windows.iops[index - 1].endSeconds : 0;
       const counters = readCounters(sample);
       if (sample.tSeconds !== expectedTime) {
-        note('error', 'storage-sample', '主机 ' + device.hostId + ' 整盘 ' + device.assetId + ' 第 ' + (index+1) + ' 个计数边界与主机区间不一致');
+        note('error', 'storage-sample', '主机 ' + device.hostId + ' 整盘 ' + device.assetId + ' 第 ' + (index+1) + ' 个计数边界与主机区间不一致',
+          {hostId:device.hostId, start:windows.iops[index-1]?.startSeconds, end:expectedTime});
         continue;
       }
       if (sample.majorMinor !== device.majorMinor || counters.some(value => value === null)) {
@@ -336,7 +338,8 @@ function audit(caseData, context, material, parentReport) {
       const previous = points[index - 1];
       const current = points[index];
       if (current.epoch !== previous.epoch || current.counters.some((value, key) => value < previous.counters[key])) {
-        note('unknown', 'storage-reset', '计数回退或采集代次变更。请核对设备重挂、重启或计数重置后重新采集');
+        note('unknown', 'storage-reset', '计数回退或采集代次变更。请核对设备重挂、重启或计数重置后重新采集',
+          {hostId:device.hostId, start:previous.time, end:current.time});
         break;
       }
       const [reads, writes, readSectors, writeSectors] = current.counters.map((value, key) => value - previous.counters[key]);
@@ -351,7 +354,9 @@ function audit(caseData, context, material, parentReport) {
       if (limitsValid && (exceeds(rates.iops, item.limitIops) || exceeds(rates.mibps, item.limitMiBps))) {
         const exceeded = [exceeds(rates.iops, item.limitIops) ? 'IOPS' : '', exceeds(rates.mibps, item.limitMiBps) ? 'MiB/s' : ''];
         note('unknown', 'storage-over-limit', '主机 ' + device.hostId + ' 整盘 ' + device.assetId + ' 区间 ' +
-          previous.time + '–' + current.time + ' 秒 ' + exceeded.filter(Boolean).join('、') + ' 均值超过逐盘阈值');
+          previous.time + '–' + current.time + ' 秒 ' + exceeded.filter(Boolean).join('、') + ' 均值超过逐盘阈值',
+          {hostId:device.hostId, start:previous.time, end:current.time,
+            metric:exceeded.every(Boolean)?null:exceeded[0]?'IOPS':'吞吐 MiB/s'});
       }
       deltas.push(delta);
       intervals.push({
@@ -375,7 +380,7 @@ function audit(caseData, context, material, parentReport) {
     });
   }
   for (const device of devices.values()) {
-    if (!used.has(device.assetId)) note('error', 'storage-device-coverage', '主机 ' + device.hostId + ' 缺少整盘 ' + device.assetId + ' 的记录');
+    if (!used.has(device.assetId)) note('error', 'storage-device-coverage', '主机 ' + device.hostId + ' 缺少整盘 ' + device.assetId + ' 的记录', {hostId:device.hostId});
   }
   if (report.issues.length === 0) {
     for (const [hostId, deltas] of hostDeltas) {
@@ -386,7 +391,8 @@ function audit(caseData, context, material, parentReport) {
         for (const [metric, rate, peak] of [['IOPS',rates.iops,interval.value],['吞吐 MiB/s',rates.mibps,windows.mibps[index].value]]) {
           if (exceeds(rate, peak)) {
             note('error', 'storage-host-lower-bound', '宿主机 ' + hostId + ' 区间 ' + interval.startSeconds + '–' +
-              interval.endSeconds + ' 秒 ' + metric + ' 峰值低于目录内整盘均值之和');
+              interval.endSeconds + ' 秒 ' + metric + ' 峰值低于目录内整盘均值之和',
+              {hostId, start:interval.startSeconds, end:interval.endSeconds, metric});
           } else {
             report.hostWindows.push({hostId, count:deviceCounts.get(hostId), start:interval.startSeconds,
               end:interval.endSeconds, metric, average:recovery.number(rate), peak});

@@ -119,9 +119,9 @@ async function main(){
  q.events.message(ready);await tick();
  assert.equal(calls.at(-1)?.type,'ack');assert.match(q.n.deskConnection.textContent,/已带入/);
  assert.match(n.projectHandoffContext.textContent,/00053/);assert.match(n.briefDemand.textContent,/31 TB/);
- assert.equal(n.deploymentMode.value,'twoSiteThreeDc');assert.equal(tenant.name,'源业务');
+ assert.equal(n.deploymentMode.value,'local2az');assert.equal(tenant.name,'源业务');
  assert.equal(e.win.GoldenDBBusinessMappingView.report(),null);isStep('project');
- assert(!n.alignMode.hidden);n.alignMode.onclick();assert.equal(n.deploymentMode.value,'local2az');
+ assert(n.alignMode.hidden);assert.match(n.briefDecision.textContent,/组网已同步/);
  n.planningBuild.value='6.2.1-test';panel.emit('input',n.planningBuild);
  assert(!q.n.expertChanges.hidden);
  n.viewHandoff.onclick();isStep('tenant');assert(n.businessMappingPanel.open);assert(visible(section));
@@ -136,7 +136,7 @@ async function main(){
  n.designModule.value='reverse';n.designModule.emit('change');isStep('all');
  assert(buttons.every(b=>b.disabled===(b.dataset.step!=='all')));
  n.designModule.value='business';n.designModule.emit('change');step('tenant');
- console.log('PASS isolated handshake, validated handoff, explicit alignment, all five steps and three delivery links');
+ console.log('PASS isolated handshake, validated handoff, automatic topology sync, all five steps and three delivery links');
  await back();assert(q.n.proNav.focused&&!q.n.openProfessional.focused);assert.match(q.n.proOverview.textContent,/6\.2\.1-test/);assert.doesNotMatch(q.n.proOverview.textContent,/全方案/);
  desk.open();await tick();isStep('tenant');
  // Only this callback is simulated. The intake parser and both views are real.

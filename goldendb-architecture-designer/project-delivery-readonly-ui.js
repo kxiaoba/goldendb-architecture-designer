@@ -191,13 +191,24 @@ function resetPair(clearPrior=false){
  compareFiles.disabled=!previousBytes||!recordBytes||!priorIndex.files.length||!indexFile.files.length;
  originalReport.disabled=true;originalLinks.replaceChildren();originalStatus.textContent='';
 }
+function changedObject(row){
+ const line=document.createElement('p');
+ line.textContent=row.kind+' · '+row.id+' · 上次第 '+row.previousRow+' 条 → 本次第 '+row.currentRow+' 条 · '+
+  row.change+(row.changedFields.length?' · 实装变动字段 '+row.changedFields.join('、'):'');
+ return line;
+}
 function originalCard(row){
  const panel=document.createElement('details'),title=document.createElement('summary');
- title.textContent=[row.evidenceRef,row.status,row.nameChanged?'文件名变化':'',row.declarationChanged?'清单摘要变化':'',
-  row.previous.status+' → '+row.current.status,'共同关联 '+row.retained+' 条，仅上次 '+row.previousOnly+' 条，仅本次 '+row.currentOnly+' 条'].filter(Boolean).join(' · ');
+ title.textContent=[row.evidenceRef,row.status,...row.reviewReasons,
+  row.previous.status+' → '+row.current.status,'共同关联 '+row.retained+' 条，仅上次 '+row.previousOnly+' 条，仅本次 '+row.currentOnly+' 条'].join(' · ');
  panel.append(title);
  panel.ontoggle=()=>{
   if(!panel.open||panel.childElementCount>1)return;
+  if(row.batchWarnings.length){
+   const warning=document.createElement('p');
+   warning.textContent=row.batchWarnings.join('。')+'。请按原始工单核对文件批次，勿据此推断采集时间或来源。';
+   panel.append(warning);
+  }
   for(const [label,side] of [['上次',row.previous],['本次',row.current]]){
    const head=document.createElement('strong');
    head.textContent=label+' · '+(side.name||'无清单项')+' · '+side.status;
@@ -208,8 +219,31 @@ function originalCard(row){
    }
    panel.append(paged(side.relatedRows,10,linkedRecord));
   }
+  if(row.objectChanges.length){
+   const heading=document.createElement('strong');
+   heading.textContent='共同对象的实装变化';
+   panel.append(heading,paged(row.objectChanges,10,changedObject));
+  }
  };
  return panel;
+}
+function showOriginalComparison(result){
+ const {rows,counts,reviewCount,previousRows,currentRows,unpaired}=result;
+ const summary=rows.length?'共同编号 '+rows.length+' 个，'+Object.entries(counts).map(([k,v])=>k+' '+v+' 个').join('，')+
+  '。共同编号中需复核 '+reviewCount+' 个，关联上次 '+previousRows+' 条、本次 '+currentRows+' 条记录。':'两次记录没有共同证据编号，无法比较原件。';
+ const notice=result.batchWarningCount?'疑似混用批次的编号 '+result.batchWarningCount+' 个，请核对两侧原件。':'';
+ originalStatus.textContent='原件对照 · '+result.status+'。'+notice+summary+
+  '单侧编号及清单外文件另列，上次 '+unpaired.previous.length+' 项、本次 '+unpaired.current.length+' 项。'+
+  '上次实装「'+result.previous.recordStatus+'」，本次实装「'+result.current.recordStatus+'」。'+
+  '缺少有效证据编号的记录分别为 '+result.previous.unreferencedRows+' 条、'+result.current.unreferencedRows+' 条。'+
+  '原件内容相同不能证明实装未变或原件真实。';
+ if(rows.length)originalLinks.append(paged(rows,12,originalCard));
+ for(const [label,items] of [['上次',unpaired.previous],['本次',unpaired.current]]){
+  if(!items.length)continue;
+  const heading=document.createElement('h4');
+  heading.textContent=label+'单侧编号与清单外文件（'+items.length+' 项）';
+  originalLinks.append(heading,paged(items,12,evidenceIssue));
+ }
 }
 if(compareFiles){
  priorIndex.onchange=priorFiles.onchange=()=>resetPair();
@@ -225,11 +259,7 @@ if(compareFiles){
    if(ticket!==pairGeneration)return;
    const result=await api.compareRebuildOriginals(context,before,after);
    if(ticket!==pairGeneration)return;
-   const {rows,counts,reviewCount,previousRows,currentRows}=result;
-   originalStatus.textContent=(rows.length?'共同编号 '+rows.length+' 个，'+Object.entries(counts).map(([k,v])=>k+' '+v+' 个').join('，')+
-    '。需复核 '+reviewCount+' 个，关联上次 '+previousRows+' 条、本次 '+currentRows+' 条记录。':'两次记录没有共同证据编号，无法比较原件。')+
-    '仅比较共同编号的实算摘要。新增和撤销引用请看更正对照。缺件不代表撤销，内容相同不证明真实性。';
-   if(rows.length)originalLinks.append(paged(rows,12,originalCard));
+   showOriginalComparison(result);
    pairReport=result;originalReport.disabled=false;
   }catch(e){if(ticket===pairGeneration)originalStatus.textContent='同号原件对照中止，'+e.message;}
   finally{if(ticket===pairGeneration)compareFiles.disabled=false;}

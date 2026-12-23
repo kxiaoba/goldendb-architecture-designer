@@ -323,6 +323,43 @@ assert.deepEqual(Array.from(firstBucket,r=>[r[7],r[4],r[8],r[9]]),[
  ['TX Gbps',1,0.5,2],['RX Gbps',1,0.25,3],['IOPS',2,80,500],['吞吐 MiB/s',2,20,50]]);
 assert(devices().every(r=>r[10]==='下界满足'&&r[6]>r[5]&&r[8]<=r[9]));
 assert.equal(evidence().canDeploy,false);
+// R53: a complete list of hosts alone cannot establish coverage of a device series.
+function changedDevice(id,edit,kind='网卡'){
+ const t=structuredClone(validDevices); t.id=id;
+ edit(t.resourceReport[kind==='网卡'?'networkReport':'storageReport'].hostWindows);
+ return t;
+}
+const gap=changedDevice('漏采接收',a=>a.splice(a.findIndex(x=>x.hostId==='H2'&&x.start===300&&x.metric==='RX Gbps'),1));
+cases=[gap];
+const gapRows=devices().filter(r=>r[3]==='网卡');
+assert.equal(gapRows.length,1);
+assert.deepEqual([...gapRows[0].slice(1,11)],['H1','H2','网卡','—',300,600,'RX Gbps','—','—','缺少记录']);
+assert.match(gapRows[0][11],/0 \/ 10.*T1、T2、T3、T4/);
+survivor.spec.storage.mode='legacy';
+assert.match(devices().find(r=>r[3]==='网卡')[11],/口径待核/);
+survivor.spec.storage.mode='net';
+survivor.resourceAudit.diskDemandUnknown=true;
+assert.match(devices().find(r=>r[3]==='网卡')[11],/规划净盘.*未评估/);
+delete survivor.resourceAudit.diskDemandUnknown;
+for(const [edit,why] of [
+ [a=>a.push({...a[1]}),'区间不符'], [a=>a[0].end++,'区间不符'],
+ [a=>a[0].hostId='H1','设备不符'], [a=>a.push({...a[1],hostId:'H7'}),'设备不符'],
+ [a=>a[0].count++,'设备不符'],[a=>a[0].peak++,'汇总不符'],[a=>a[0].metric='其他','设备不符'],
+ [a=>a[1].average=-1,'汇总不符'],[a=>a[1].average=NaN,'汇总不符'],[a=>a[1].average=10000,'汇总不符']
+]){
+ for(const kind of ['网卡','整盘']){
+  cases=[changedDevice('异常',edit,kind)];
+  const before=structuredClone(cases),actual=devices();
+  assert(actual.some(r=>r[3]===kind&&r[10]===why),why);
+  assert(actual.filter(r=>r[3]===kind).every(r=>r[4]==='—'&&r[8]==='—'&&r[9]==='—'));
+  assert.equal(actual.filter(r=>r[10]==='下界满足'&&r[3]!==kind).length,20);
+  assert.deepEqual(cases,before);
+ }
+}
+cases=[changedDevice('乱序零值',a=>{a.reverse();a[0].average=0;})];
+assert.equal(devices().filter(r=>r[10]==='下界满足').length,40);
+assert(devices().some(r=>r[8]===0));
+console.log('PASS R53 complete device grid, per-kind withdrawal, net disk and affected tenants');
 for(const [edit,kind,why] of [
  [(n)=>n.pop(),'网卡','缺少记录'],
  [(_,s)=>s.pop(),'整盘','缺少记录'],
@@ -338,7 +375,12 @@ for(const [edit,kind,why] of [
  const child=cases[0].resourceReport[kind==='网卡'?'networkReport':'storageReport'];
  assert.equal(child.hostWindows.length,0);
  const rows=devices().filter(r=>r[3]===kind);
- assert(rows.some(r=>r[10]===why),JSON.stringify(rows.slice(0,2)));
+ const issue=rows.find(r=>r[10]===why);
+ assert(issue,JSON.stringify(rows.slice(0,2)));
+ assert.match(issue[2],/^H[2-6]$/);
+ assert.match(issue[11],/规划净盘.*T1、T2、T3、T4/);
+ if(why!=='缺少记录')assert(Number.isFinite(issue[5])&&issue[6]>issue[5],JSON.stringify(issue));
+ if(['超过阈值','汇总不符'].includes(why))assert.notEqual(issue[7],'—');
  assert(rows.every(r=>r[8]==='—'&&r[9]==='—'));
 }
 cases=[];assert.equal(devices().length,0);
@@ -583,6 +625,16 @@ async function physicalWorkbook(){
   sampled('运行不同',r=>r.run.id='different'),sampled('幸存主机缺失',(_,a)=>a.rows=a.rows.filter(m=>m.targetId!=='H6')),
   sampled('主机分段不一致',(_,a)=>{const rows=a.rows.find(m=>m.metric==='networkRxGbps').intervals;
    rows[0][1]=rows[1][0]=240;})];
+ const changedLinks=[];
+ for(const [id,edit,why] of [['第四租户归属变化',r=>r.owner.tenantId='T1',/租户归属/],
+  ['第四租户路径变化',r=>r.pathId='changed',/物理路径/],['第四租户路径缺失',r=>delete r.pathId,/物理路径/]]){
+  const fault=sampled(id,r=>edit(r.rows.at(-1)));
+  changedLinks.push(fault);
+  const result=ctx.cnPhysicalWindows(fault);
+  assert.equal(result.pending,8);
+  assert(result.rows.every(r=>why.test(r[14])&&r[14].includes('P4')));
+  assert(result.associations.every(a=>a.every(r=>r[6]===''&&why.test(r[7]))));
+ }
  const before=JSON.stringify(samples);
  const aligned=ctx.cnPhysicalWindows(samples[0]);
  assert.equal(aligned.rows.length,8);
@@ -597,7 +649,7 @@ async function physicalWorkbook(){
   assert.match(ctx.renderCnPhysicalWindows(fault),/租户数待核/);
  }
  assert.equal(before,JSON.stringify(samples));
- cases=samples;
+ cases=[...samples,...changedLinks];
  const matrix=ctx.cnPhysicalTable(cases);
  const sampleBook=new Uint8Array(await ctx.createExcelWorkbook(ctx.cnPhysicalSheets({})).arrayBuffer());
  save('cn-host-grid.xlsx',sampleBook);
@@ -608,6 +660,17 @@ async function physicalWorkbook(){
  console.log('PASS T11 two DN groups, deduplicated resources, missing queue, divergent readings and withdrawal');
 }
 
+async function locatorWorkbook(){
+ const original=cases;
+ cases=[validDevices,gap,changedDevice('整盘峰值不符',rows=>rows[0].peak++,'整盘'),
+  {...deviceTrial(n=>n[0].rxLimitGbps=0.24),id:'网卡超阈值'},
+  {...deviceTrial((_,s)=>s[0].samples[1].tSeconds++),id:'整盘边界错位'}];
+ const review=evidence();
+ const tables=review.tables.map(t=>ctx.buildExcelTableSheet(t));
+ save('cn-locator.xlsx',new Uint8Array(await ctx.createExcelWorkbook(tables).arrayBuffer()));
+ save('cn-locator.json',JSON.stringify(review));
+ cases=original;
+}
 async function workbook(){
  const result=evidence();
  const tables=result.tables.map(t=>ctx.buildExcelTableSheet(t));
@@ -631,4 +694,4 @@ async function workbook(){
  save('cn-host-loss.xlsx',bytes);save('summary.json',JSON.stringify({fixed:sample,summary:result.summary,obs:result.obsNote,first:result.tables.map(t=>t.dataRows[0])},null,2));
  console.log('PASS T11 workbook archive, six projections, row counts, XML escaping and values');
 }
-sharedLinkWorkbook().then(shortPeakWorkbook).then(alignedWorkbook).then(physicalWorkbook).then(workbook).catch(e=>{console.error(e);process.exitCode=1;});
+sharedLinkWorkbook().then(shortPeakWorkbook).then(alignedWorkbook).then(physicalWorkbook).then(locatorWorkbook).then(workbook).catch(e=>{console.error(e);process.exitCode=1;});
