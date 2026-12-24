@@ -279,17 +279,22 @@ function audit(caseData, context, material, parentReport) {
     return report;
   }
 
-  const used = new Set();
+  const used = new Map();
   const hostDeltas = new Map(), deviceCounts = new Map();
-  for (const item of input.observations) {
+  for (const [index,item] of input.observations.entries()) {
     const before = report.issues.length;
     if (!fields(item, ['assetId', 'policyEvidenceIds', 'limitIops', 'limitMiBps', 'samples'], 'storage-observation')) continue;
     const device = token(item.assetId) ? devices.get(item.assetId.toLowerCase()) : null;
-    if (!device || device.assetId !== item.assetId || used.has(device.assetId)) {
-      note('error', 'storage-device-coverage', '采样设备不在目录中、身份写法不符或重复');
+    if (!device || device.assetId !== item.assetId) {
+      note('error', 'storage-device-coverage', '第 '+(index+1)+' 条采样设备不在目录中或身份写法不符');
       continue;
     }
-    used.add(device.assetId);
+    if (used.has(device.assetId)) {
+      note('error', 'storage-device-coverage', '主机 '+device.hostId+' 整盘 '+device.assetId+' 第 '+
+        used.get(device.assetId)+'、'+(index+1)+' 条记录重复', {hostId:device.hostId});
+      continue;
+    }
+    used.set(device.assetId,index+1);
     deviceCounts.set(device.hostId, (deviceCounts.get(device.hostId) || 0) + 1);
     const row = {
       ...device, matched: false, intervals: [], intervalCount: 0, maxAverageIops: null, maxAverageMiBps: null,

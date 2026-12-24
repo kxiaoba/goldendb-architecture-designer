@@ -163,7 +163,11 @@ async function checkHistory(dir){
     assert.notEqual(before,nav.querySelector('span').textContent);
    }
    if(buttons.length){
-    buttons[0].click();
+    while(!buttons[0].disabled){
+     const before=nav.querySelector('span').textContent;
+     buttons[0].click();
+     assert.notEqual(nav.querySelector('span').textContent,before);
+    }
     assert.deepEqual(readRows('tbody tr')[0],rows[1]);
    }
    snapshot[name]=rows;
@@ -185,6 +189,7 @@ async function checkHistory(dir){
   const summary=[];
   for(const [i,panel] of panels.entries()){
    const id=cases[i].id, expected=rows.filter(r=>r[0]===id);
+   const countLabel=['同窗','四租户共用一路径'].includes(id)?'4 个租户':'租户数待核';
    const next=panel.querySelectorAll('.cn-physical-tools button')[1];
    let n=0,associations=0;
    panel.parentElement.open=panel.open=true;
@@ -195,11 +200,11 @@ async function checkHistory(dir){
       assert(line.textContent.includes(value),value);
      for(const k of [10,12])if(r[k+1]!=='')assert(line.textContent.includes(r[k]+' '+r[k+1]));
      const ref=links.filter(a=>a.slice(0,8).every((v,k)=>r[k]===v));
-     assert(owners.querySelector('summary').textContent.includes(i?'租户数待核':'4 个租户'));
+     assert(owners.querySelector('summary').textContent.includes(countLabel));
      const items=owners.querySelectorAll('li');
      assert.equal(items.length,ref.length);
      for(const [j,a] of ref.entries()){
-      assert.equal(a[14],i?'':4);
+      assert.equal(a[14],countLabel==='租户数待核'?'':4);
       assert(items[j].textContent.includes('租户 '+a[13]+' ·'));
       assert(items[j].textContent.endsWith(a[15]));
      }
@@ -216,7 +221,7 @@ async function checkHistory(dir){
    select.dispatchEvent(new w.Event('change',{bubbles:true}));
    const targets=[...panel.querySelectorAll('.cn-resource-owners')];
    assert(targets.length&&targets.every(box=>box.textContent.includes('租户 T4 ·')&&
-    box.textContent.includes(i?'租户数待核':'4 个租户')));
+    box.textContent.includes(countLabel)));
    summary.push({id,rows:n,associations,filtered:targets.length});
   }
   const table=w.cnPhysicalTable(cases);
@@ -391,7 +396,7 @@ async function checkHistory(dir){
   const g=id=>doc.getElementById(id);
   const upload=g('deliveryReviewFile'),details=g('deliveryReviewDetails'),check=g('checkFrozenDelivery');
   const log=[];
-  for(const name of ['synthetic-project.zip','conflicting-run.zip','window-cases.zip','reconciliation-cases.zip','expanded.zip','missing.zip','load-complete.zip','load-gap.zip','load-blocked.zip','load-missing.zip','load-conflict.zip','load-unbound.zip','load-split.zip','load-partial-end.zip','load-multiple.zip','load-complete.zip','synthetic-project.zip']){
+  for(const name of ['synthetic-project.zip','conflicting-run.zip','window-cases.zip','reconciliation-cases.zip','isolation-cases.zip','expanded.zip','missing.zip','load-complete.zip','load-gap.zip','load-blocked.zip','load-missing.zip','load-conflict.zip','load-unbound.zip','load-split.zip','load-partial-end.zip','load-multiple.zip','load-complete.zip','synthetic-project.zip']){
    const file=new File([fs.readFileSync(path.join(process.argv[5],name))],name);
    Object.defineProperty(upload,'files',{configurable:true,value:[file]});upload.onchange();
    assert.equal(details.textContent,'');assert(!check.disabled);
@@ -409,6 +414,16 @@ async function checkHistory(dir){
     assert.match(details.textContent,/第 2 个探针窗口与前一窗口重叠/);
     assert.match(details.textContent,/业务效果重复/);
     assert.match(details.textContent,/备份恢复：阻断.*首次达标 150 秒/);
+   }else if(name==='isolation-cases.zip'){
+    const saved=JSON.parse(fs.readFileSync(path.join(process.argv[5],'isolation-review.json'),'utf8'));
+    for(const row of saved.measurements)assert(lines.includes(w.GoldenDBProjectReleaseReview.measurementText(row)),row.label);
+    assert.match(first,/待核验.*外部流水缺运行编号，未计入/);
+    assert.doesNotMatch(first,/外部入账摘录相符|共同请求|RPO/);
+    assert.match(second,/阻断.*应用摘录运行编号不符.*协调器摘录运行编号不符.*外部流水运行编号不符/);
+    const third=lines.find(t=>t.startsWith('同城生产中心失效：'));
+    assert.match(third,/阻断.*恢复记录重复 1 行（首例为第 2、3 行）/);
+    assert.doesNotMatch(third,/RTO|RPO/);
+    assert.match(details.textContent,/恢复记录缺 1 笔（首例见确认清单第 2 行）.*外部流水缺 1 笔（首例见确认清单第 1 行）/);
    }else if(name==='reconciliation-cases.zip'){
     const result=JSON.parse(fs.readFileSync(path.join(process.argv[5],'reconciliation-review.json'),'utf8'));
     for(const row of result.measurements){
@@ -416,7 +431,10 @@ async function checkHistory(dir){
      assert(actual&&actual.includes(row.status)&&actual.includes('RTO 30 / 120'),row.label);
      assert(actual.includes('确认清单 '+row.reconciliation.confirmed+'/2'));
      if(row.id!=='host-loss')assert.doesNotMatch(actual,/外部入账摘录相符|RPO/);
-     if(row.id==='backup-restore')assert.doesNotMatch(actual,/外部流水|共同请求/);
+     if(row.id==='backup-restore'){
+      assert.match(actual,/外部流水运行编号不符，未计入/);
+      assert.doesNotMatch(actual,/外部流水 [0-9]|共同请求/);
+     }
     }
     assert.match(first,/共同请求 2\/2.*外部入账摘录相符 2 笔/);
     assert.match(second,/待核验.*确认清单 1\/2/);
@@ -430,7 +448,7 @@ async function checkHistory(dir){
     assert.match(first,/运行 run-host-loss.*构建 6.2.1-fixture.*RTO 30 .*120/);
     assert.doesNotMatch(details.textContent,/运行编号无效或不一致|连续覆盖|业务效果重复/);
    }
-   if(name!=='reconciliation-cases.zip')assert.doesNotMatch(first,/外部流水|协调器摘录|恢复记录重复/);
+   if(!['reconciliation-cases.zip','isolation-cases.zip'].includes(name))assert.doesNotMatch(first,/外部流水|协调器摘录|恢复记录重复/);
    const coverage=lines.find(t=>t.startsWith('T16 恢复演练'));
    const load=lines.filter(t=>/^(现场压测|正常业务|峰值与跑批重叠)：/.test(t));
    if(name.startsWith('load-')){
@@ -492,7 +510,8 @@ async function checkHistory(dir){
    return JSON.parse(source);
   };
   run(scenario.toString(),'placement-scenario.cjs');
-  const result=await w.checkPlacementPanel(readDownload,(zip,record,corrected)=>{
+  const result=await w.checkPlacementPanel(readDownload,(zip,record,corrected,mixed)=>{
+   fs.writeFileSync(path.join(out,'mixed-instance.json'),mixed);
    fs.writeFileSync(path.join(out,'corrected-instance.json'),corrected);
    fs.writeFileSync(path.join(out,'synthetic-project.zip'),zip);
    fs.writeFileSync(path.join(out,'moved-instance.json'),record);

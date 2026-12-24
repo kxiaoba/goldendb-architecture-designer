@@ -71,7 +71,7 @@ const src=methods.map(n=>section(app,'function '+n+'(','\n}')+'}\n').join('')+
  section(app,'function controlledComparisonRows(','function replicationBacklogRows(')+
  section(app,'function shortPeakScenarioRows(','function sharedQueueObservationRows(');
 let cases=[];
-const ctx={getFailoverReview:()=>({cases}),TextEncoder,Blob,Uint8Array,DataView,excelStyles:{default:0,title:1,header:2,body:3}};
+const ctx={GoldenDBCnRecoveryAudit:require('../cn-recovery-audit.js'),getFailoverReview:()=>({cases}),TextEncoder,Blob,Uint8Array,DataView,excelStyles:{default:0,title:1,header:2,body:3}};
 vm.runInNewContext(src,ctx);
 function host(id,azIndex,roles){
  return {id,azIndex,roles,componentKeys:['cn'],tenantPool:'shared',spec:{storage:{mode:'net'}},
@@ -356,9 +356,71 @@ for(const [edit,why] of [
   assert.deepEqual(cases,before);
  }
 }
-cases=[changedDevice('乱序零值',a=>{a.reverse();a[0].average=0;})];
+// R57: change the backing counters as well. A zero painted over nonzero counters is a conflict.
+const zeroTrial=deviceTrial(n=>{for(const sample of n[0].samples)sample.txBytes='0';});
+zeroTrial.id='乱序零值';
+zeroTrial.resourceReport.networkReport.hostWindows.reverse();
+zeroTrial.resourceReport.networkReport.rows.reverse();
+zeroTrial.resourceReport.storageReport.rows.forEach(r=>r.intervals.reverse());
+cases=[zeroTrial];
 assert.equal(devices().filter(r=>r[10]==='下界满足').length,40);
 assert(devices().some(r=>r[8]===0));
+function deviceMismatch(id,kind,edit){
+ const t=structuredClone(validDevices);t.id=id;
+ const source=t.resourceReport[kind==='网卡'?'networkReport':'storageReport'];
+ edit(source,source.rows[0],source.hostWindows.filter(w=>w.hostId==='H2'));
+ return t;
+}
+const inflated=(source,first,windows)=>windows.forEach(w=>w.count*=4);
+const doubled=(source,first,windows)=>windows[0].average*=2;
+const repeated=(source,first)=>source.rows.push(structuredClone(first));
+const lostSample=(source,first)=>first.intervals.pop();
+for(const kind of ['网卡','整盘']){
+ const net=kind==='网卡';
+ for(const [edit,why] of [
+  [inflated,'设备不符'],[doubled,'汇总不符'],[repeated,'设备不符'],[lostSample,'缺少记录'],
+  [(s,d)=>d.intervals[1]=structuredClone(d.intervals[0]),'区间不符'],
+  [(s,d)=>d.intervals[0].endSeconds++,'区间不符'],
+  [(s,d)=>d.intervals[0][net?'txExact':'iopsExact'].d='0','汇总不符'],
+  [(s,d)=>d.intervals[0][net?'rxAverageGbps':'averageMiBps']++,'汇总不符'],
+  [(s,d)=>d.matched=false,'设备不符'],
+  [(s,d)=>s.rows[1][net?'portId':'assetId']=net?d.portId:d.assetId.toUpperCase(),'设备不符'],
+  [(s,d)=>s.rows[1][net?'interfaceId':'majorMinor']=net?d.interfaceId:d.majorMinor,'设备不符'],
+  [(s,d)=>s.rows[1][net?'hostId':'kernelName']=net?d.hostId:d.kernelName,'设备不符'],
+  [(s,d)=>s.rows=[],'缺少记录'],[(s,d)=>d.hostId='H1','设备不符'],
+  [(s,d,w)=>w[0].average=0,'汇总不符']
+ ]){
+  const fault=deviceMismatch('多租户共享核对',kind,edit),before=JSON.stringify(fault);
+  cases=[fault];const rows=devices(), affected=rows.filter(r=>r[3]===kind);
+  assert(affected.some(r=>r[10]===why),kind+' '+edit.toString()+' '+JSON.stringify(affected[0]));
+  assert(affected.every(r=>r[4]==='—'&&r[8]==='—'&&r[9]==='—'&&r[11].includes('T1、T2、T3、T4')));
+  assert.equal(rows.filter(r=>r[3]!==kind&&r[10]==='下界满足').length,20);
+  assert.equal(JSON.stringify(fault),before);
+ }
+}
+cases=[validDevices];
+assert(devices().every(r=>r[11].includes('失效机影响租户 T1、T2、T3、T4')));
+assert.match(devices().find(r=>r[7]==='IOPS')[11],/synthetic-disk-H2-0.*synthetic-disk-H2-1/);
+assert.match(devices().find(r=>r[7]==='TX Gbps')[11],/PORT-1/);
+const originalDuplicates=[
+ {...deviceTrial(n=>n.push(structuredClone(n[0]))),id:'网卡原件重复'},
+ {...deviceTrial((_,s)=>s.push(structuredClone(s[0]))),id:'整盘原件重复'}
+];
+for(const [i,trial] of originalDuplicates.entries()){
+ cases=[trial];
+ const issues=devices().filter(r=>r[3]===(i?'整盘':'网卡'));
+ assert.equal(issues.length,1);assert.equal(issues[0][2],'H2');
+ assert.equal(issues[0][10],'设备不符');
+ assert.match(issues[0][11],i?/synthetic-disk-H2-0 第 1、11 条记录重复/:/IF-1 第 1、6 条记录重复/);
+}
+cases=[deviceTrial(n=>n[1]=structuredClone(n[0]))];
+assert(devices().some(r=>r[2]==='H2'&&r[10]==='设备不符'));
+assert(devices().some(r=>r[2]==='H3'&&r[10]==='缺少记录'));
+const {checkedIntervalSum}=ctx.GoldenDBCnRecoveryAudit;
+assert.equal(checkedIntervalSum([[{n:'1',d:'10'},0.1],[{n:'1',d:'5'},0.2]],0.3),0.3);
+assert.equal(checkedIntervalSum([[{n:'1000000000000000001',d:'1000000000000000000'},1]],1),null);
+cases=[validDevices];
+console.log('PASS R57 physical device identity, exact totals, missing samples, aliases and four-tenant attribution');
 console.log('PASS R53 complete device grid, per-kind withdrawal, net disk and affected tenants');
 for(const [edit,kind,why] of [
  [(n)=>n.pop(),'网卡','缺少记录'],
@@ -649,7 +711,28 @@ async function physicalWorkbook(){
   assert.match(ctx.renderCnPhysicalWindows(fault),/租户数待核/);
  }
  assert.equal(before,JSON.stringify(samples));
- cases=[...samples,...changedLinks];
+ // Several tenants may reference one physical path. Replays must not multiply resources or associations.
+ const shared=sampled('四租户共用一路径',r=>{
+  r.rows.forEach(x=>x.pathUseId='common');
+  r.rows.push(...structuredClone(r.rows).reverse());
+ });
+ const sharedView=ctx.cnPhysicalWindows(shared);
+ assert.equal(sharedView.rows.length,8);
+ assert(sharedView.rows.every(r=>r[8]===4&&r[9]===1&&r[14]==='已核对'));
+ assert(sharedView.associations.every(a=>a.length===4&&a.every(r=>r[6]===4)));
+ const different=structuredClone(shared);
+ different.id='同一引用指向两条路径';
+ for(const r of different.resourceReport.bottleneckReport.rows)if(r.group==='G4')r.pathId='elsewhere';
+ const clash=ctx.cnPhysicalWindows(different);
+ assert(clash.rows.every(r=>r[9]===1&&r[14].includes('物理路径待核')));
+ assert(clash.associations.every(a=>a.every(r=>r[6]==='')));
+ const inconsistent=sampled('同一副本跨路径归属冲突',r=>{
+  r.rows.push(...structuredClone(r.rows.slice(-2)).map(row=>({...row,pathUseId:'other',owner:{tenantId:'T1'}})));
+ });
+ const ambiguous=ctx.cnPhysicalWindows(inconsistent);
+ assert(ambiguous.rows.every(r=>r[8]===4&&r[9]===5&&r[14].includes('租户归属待核')));
+ assert(ambiguous.associations.every(a=>a.length===5&&a.every(r=>r[6]==='')));
+ cases=[...samples,...changedLinks,shared,different,inconsistent];
  const matrix=ctx.cnPhysicalTable(cases);
  const sampleBook=new Uint8Array(await ctx.createExcelWorkbook(ctx.cnPhysicalSheets({})).arrayBuffer());
  save('cn-host-grid.xlsx',sampleBook);
@@ -664,7 +747,9 @@ async function locatorWorkbook(){
  const original=cases;
  cases=[validDevices,gap,changedDevice('整盘峰值不符',rows=>rows[0].peak++,'整盘'),
   {...deviceTrial(n=>n[0].rxLimitGbps=0.24),id:'网卡超阈值'},
-  {...deviceTrial((_,s)=>s[0].samples[1].tSeconds++),id:'整盘边界错位'}];
+  {...deviceTrial((_,s)=>s[0].samples[1].tSeconds++),id:'整盘边界错位'},
+  deviceMismatch('网卡按租户重复计数','网卡',inflated),deviceMismatch('整盘读数翻倍','整盘',doubled),
+  deviceMismatch('整盘重复引用','整盘',repeated),deviceMismatch('网卡缺段','网卡',lostSample),...originalDuplicates];
  const review=evidence();
  const tables=review.tables.map(t=>ctx.buildExcelTableSheet(t));
  save('cn-locator.xlsx',new Uint8Array(await ctx.createExcelWorkbook(tables).arrayBuffer()));

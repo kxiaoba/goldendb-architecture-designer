@@ -50,14 +50,18 @@ def verify(base):
         state.update({'第四租户归属变化':'租户归属待核 · P4 第 2 段',
                       '第四租户路径变化':'物理路径待核 · P4 第 2 段',
                       '第四租户路径缺失':'物理路径待核 · P4 第 2 段'})
+    if len(data['cases']) == 13:
+        state.update({'四租户共用一路径':'已核对', '同一引用指向两条路径':'物理路径待核',
+                      '同一副本跨路径归属冲突':'租户归属待核'})
+    totals = {7: (64,220), 10: (88,316), 13: (112,420)}
     assert set(state) == {c['id'] for c in data['cases']}
-    assert len(data['rows']) == len(expected) == (64 if len(state)==7 else 88)
+    assert len(data['rows']) == len(expected) == totals[len(state)][0]
     actual_links = defaultdict(set)
     for r in data['links']:
         actual_links[tuple(r[:8])].add(tuple(r[8:14]))
-        assert r[14] == (4 if r[0] == '同窗' else ''), r
+        assert r[14] == (4 if state[r[0]] == '已核对' else ''), r
         assert state[r[0]] in r[15], r
-    assert actual_links == expected and len(data['links']) == sum(map(len, expected.values())) == (220 if len(state)==7 else 316)
+    assert actual_links == expected and len(data['links']) == sum(map(len, expected.values())) == totals[len(state)][1]
     seen = set()
     for r in data['rows']:
         key = tuple(r[:8])

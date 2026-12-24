@@ -379,7 +379,13 @@ function reconciliationText(summary){
  for(const [key,label] of [['confirmed','确认清单'],['observed','恢复记录'],['application','应用摘录'],
   ['participants','协调器摘录'],['postings','外部流水'],['common','共同请求']]){
   if(summary[key]!=null)parts.push(label+' '+summary[key]+'/'+total);
-  if(summary.duplicates[key])parts.push(label+'重复 '+summary.duplicates[key]+' 行');
+  if(summary.excluded?.[key])parts.push(label+(summary.excluded[key]==='missing-run'?'缺运行编号':'运行编号不符')+'，未计入');
+  if(summary.duplicates[key]){
+   const pair=summary.firstDuplicate?.[key];
+   parts.push(label+'重复 '+summary.duplicates[key]+' 行'+(pair?'（首例为第 '+pair.join('、')+' 行）':''));
+  }
+  const gap=summary.missing?.[key];
+  if(gap)parts.push(label+'缺 '+gap.count+' 笔（首例见确认清单第 '+gap.firstConfirmedRow+' 行）');
  }
  return parts.length?'按请求编号去重，'+parts.join('，'):'';
 }

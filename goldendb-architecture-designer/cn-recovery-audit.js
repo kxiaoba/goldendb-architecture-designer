@@ -5,6 +5,18 @@ const gcd=(a,b)=>{while(b){const t=a%b;a=b;b=t;}return a<0n?-a:a;},norm=(n,d)=>{
 function exact(v){if(!num(v))return null;const [m,e='0']=String(v).split('e'),parts=m.split('.'),digits=parts.join(''),scale=(parts[1]?.length||0)-Number(e);return scale>=0?norm(BigInt(digits),10n**BigInt(scale)):norm(BigInt(digits)*10n**BigInt(-scale),1n);}
 function number(r){if(!r||r.d<=0n)return null;if(r.n===0n)return 0;const negative=r.n<0n,n=negative?-r.n:r.n,shift=32-(n.toString().length-r.d.toString().length),digits=shift>=0?n*10n**BigInt(shift)/r.d:n/(r.d*10n**BigInt(-shift)),v=Number((negative?'-':'')+String(digits)+'e'+(-shift));return Number.isFinite(v)&&v!==0?v:null;}
 function readExact(x){try{if(!obj(x)||!['n','d'].every(k=>typeof x[k]==='string'&&/^\d{1,2048}$/.test(x[k]))||BigInt(x.d)===0n)return null;return norm(BigInt(x.n),BigInt(x.d));}catch{return null;}}
+// Add the original fractions, not the rounded display values from separate devices.
+function checkedIntervalSum(entries,peak){
+ const limit=exact(peak);
+ if(!limit||!entries.length)return null;
+ let sum={n:0n,d:1n};
+ for(const [raw,shown] of entries){
+  const ratio=readExact(raw);
+  if(!ratio||!num(shown)||number(ratio)!==shown)return null;
+  sum=add(sum,ratio);
+ }
+ return cmp(sum,limit)<=0n?number(sum):null;
+}
 function atLeast(rate,target){const r=exact(rate),t=readExact(target);return r&&t?cmp(r,t)>=0n:null;}
 function scaleRate(rate,millionths){const r=exact(rate);if(!r||typeof millionths!=='bigint'||millionths<0n)return {value:null,exact:null};const x=norm(r.n*millionths,r.d*1000000n);return {value:number(x),exact:{n:String(x.n),d:String(x.d)}};}
 function fluid(backlog,arrival,service,deadline){
@@ -114,5 +126,5 @@ function auditCase(c,context,material,caseRows,dnMatches=[]){
  if(issues.some(x=>x.severity==='error')){for(const x of recoveryRows){x.modelPassed=false;x.serviceRate=null;x.spareRate=null;x.drainSeconds=null;x.status='未评估（材料阻断）';withdrawObservation(x.observation,'材料阻断');}for(const x of services){x.localSafeRate=null;x.status='未评估（材料阻断）';withdrawObservation(x.observation,'材料阻断');}}
  return {issues,recoveryRows,services,backlogModelStatus:online.length&&recoveryRows.length===online.length&&recoveryRows.every(x=>x.modelPassed)?'流体必要条件满足，追赶实测未验证':online.length?'未评估/必要条件不足':'不适用',dependencyServiceStatus:services.length===groups.length&&services.length&&services.every(x=>x.status==='声明服务角色已列示，未认证')?'声明角色已列示，联合容量未验证':'未评估',canRecover:false};
 }
-const api={exact,number,scaleRate,atLeast,fluid,observe,observationTemplate,withdrawObservation,templateCases,auditCase};root.GoldenDBCnRecoveryAudit=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={exact,number,checkedIntervalSum,scaleRate,atLeast,fluid,observe,observationTemplate,withdrawObservation,templateCases,auditCase};root.GoldenDBCnRecoveryAudit=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(globalThis);

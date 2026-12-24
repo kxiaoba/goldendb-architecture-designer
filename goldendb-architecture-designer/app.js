@@ -8184,12 +8184,73 @@ function cnDeviceIssueStatus({code,message}) {
   return "未评估";
 }
 
+// Reconcile a device family against its matched physical rows within this trial.
+// Device aliases are host-local, while ports, interface IDs and disk assets are global.
+function cnDeviceDetails(kind,child,grid) {
+  const net=kind==="网卡", hosts=new Map(), seen=new Set(), issues=[];
+  const bad=(hostId,code,message,slot={})=>issues.push({hostId,code,message,...slot});
+  const key=(a,b)=>JSON.stringify([a,b]);
+  for (const row of grid) {
+    const host=row[2], start=row[6], end=row[7];
+    if (!hosts.has(host)) hosts.set(host,{ids:[],slots:new Map()});
+    hosts.get(host).slots.set(key(start,end),{start,end,readings:[]});
+  }
+  const source=child.rows;
+  if (!Array.isArray(source) || !source.length) {
+    bad(null,"device-missing","缺少逐设备明细，不能仅凭主机汇总计算。");
+    return {issues};
+  }
+  for (const d of source) {
+    const hostId=d?.hostId, host=hosts.get(hostId);
+    const names=net?["portId","interfaceId","nic","portName"]:["assetId","kernelName","majorMinor"];
+    if (!host || d.matched!==true || (!net&&d.kind!=="local-whole-disk") ||
+        names.some(k=>typeof d[k]!=="string"||!d[k].trim())) {
+      bad(host?hostId:null,"device-identity","逐设备记录与幸存主机不符、标识缺失或尚未核实。");
+      continue;
+    }
+    const id=net?d.portId:d.assetId;
+    const keys=names.map(k=>JSON.stringify([k,["portId","interfaceId","assetId"].includes(k)?null:hostId,
+      k==="assetId"?d[k].toLowerCase():d[k]]));
+    if (keys.some(k=>seen.has(k))) {
+      bad(hostId,"device-identity",kind+" "+id+" 的物理标识或同机别名重复。");
+      continue;
+    }
+    keys.forEach(k=>seen.add(k));
+    host.ids.push(id);
+    const covered=new Set();
+    for (const interval of Array.isArray(d.intervals)?d.intervals:[]) {
+      const slot=host.slots.get(key(interval?.startSeconds,interval?.endSeconds));
+      if (!slot || covered.has(slot)) {
+        bad(hostId,"device-interval",kind+" "+id+" 区间重复或与主机分段不符。",
+          slot?{start:slot.start,end:slot.end}:{});
+        continue;
+      }
+      covered.add(slot);
+      slot.readings.push(interval);
+    }
+    for (const slot of host.slots.values()) if (!covered.has(slot)) {
+      bad(hostId,"device-missing",kind+" "+id+" 缺少该时段明细。",{start:slot.start,end:slot.end});
+      break;
+    }
+  }
+  if (issues.length) return {issues};
+  const [expected,observed]=net?[child.expectedInterfaces,child.observedInterfaces]:[child.expectedDevices,child.observedDevices];
+  if (expected!==source.length || observed!==source.length)
+    bad(null,"device-identity","目录、观测和逐设备明细的数量不一致。");
+  for (const [hostId,host] of hosts) {
+    if (!host.ids.length) bad(hostId,"device-missing","该幸存主机缺少逐设备明细。");
+    host.label=host.ids.slice(0,3).join("、")+(host.ids.length>3?" 等 "+host.ids.length+" 个":"");
+  }
+  return {issues,hosts,key};
+}
+
 // The host review has already checked the run, survivors and seven synchronized metrics.
 // Only publish a device family if every (host, interval, metric) matches exactly once.
-function cnDeviceGridIssues(kind,windows,grid) {
-  const columns=kind==="网卡"?[["TX Gbps",13],["RX Gbps",14]]:[["IOPS",10],["吞吐 MiB/s",11]];
+function cnDeviceGridIssues(kind,windows,grid,detail) {
+  const columns=kind==="网卡"?[["TX Gbps",13,"txExact","txAverageGbps"],["RX Gbps",14,"rxExact","rxAverageGbps"]]:
+    [["IOPS",10,"iopsExact","averageIops"],["吞吐 MiB/s",11,"mibpsExact","averageMiBps"]];
   const key=(host,start,end,metric)=>JSON.stringify([host,start,end,metric]);
-  const pending=new Map(), counts=new Map(), seen=new Set(), issues=[];
+  const pending=new Map(), seen=new Set(), issues=[];
   const survivors=new Set(grid.map(row=>row[2]));
   for (const row of grid) for (const [metric,index] of columns) {
     const hostId=row[2], start=row[6], end=row[7];
@@ -8216,11 +8277,14 @@ function cnDeviceGridIssues(kind,windows,grid) {
       continue;
     }
     pending.delete(id);
-    if (!Number.isSafeInteger(count) || count<1 || (counts.has(hostId)&&counts.get(hostId)!==count))
-      issues.push({...expected,code:coverage,message:"设备数量无效或前后不一致，请核对设备身份。"});
-    else if (peak!==expected.peak || !Number.isFinite(average) || average<0 || average>peak)
-      issues.push({...expected,code:"device-total",message:"设备均值无效、超过主机峰值或峰值与同窗明细不符。"});
-    counts.set(hostId,count);
+    const host=detail.hosts.get(hostId);
+    const slot=host.slots.get(detail.key(start,end));
+    const [,,exactField,valueField]=columns.find(([name])=>name===metric);
+    const sum=GoldenDBCnRecoveryAudit.checkedIntervalSum(slot.readings.map(r=>[r[exactField],r[valueField]]),expected.peak);
+    if (count!==host.ids.length)
+      issues.push({...expected,code:coverage,message:"汇总设备数与逐设备明细不符，应为 "+host.ids.length+"。请核对 "+host.label+"。"});
+    else if (peak!==expected.peak || sum===null || average!==sum || average>peak)
+      issues.push({...expected,code:"device-total",message:"设备明细与汇总均值或主机峰值不符，请核对 "+host.label+"。"});
   }
   for (const slot of pending.values()) issues.push({...slot,code:"device-missing",message:"缺少该主机本时段的设备汇总。"});
   return issues;
@@ -8263,13 +8327,14 @@ function getCnDeviceRows(failover,inventory,evidence,diskByHost=new Map(),affect
         for (const issue of child.issues) explain(label,failed,kind,issue);
       } else if (grid?.length && child?.declarationsMatched===true) {
         const windows=Array.isArray(child.hostWindows)?child.hostWindows:[];
-        const issues=cnDeviceGridIssues(kind,windows,grid);
+        const detail=cnDeviceDetails(kind,child,grid);
+        const issues=detail.issues.length?detail.issues:cnDeviceGridIssues(kind,windows,grid,detail);
         if (issues.length) {
           for (const issue of issues) explain(label,failed,kind,issue);
           continue;
         }
         for (const w of windows) rows.push([id,failed,w.hostId,kind,w.count,w.start,w.end,w.metric,w.average,w.peak,
-          "下界满足","仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"]);
+          "下界满足",kind+" "+detail.hosts.get(w.hostId).label+" · 失效机影响租户 "+(affectedByHost.get(failed)||"待核")+" · 瞬时峰值待验证。"]);
       } else {
         explain(label,failed,kind,{message:grid?"请补齐全部幸存主机的同次设备记录。":"请先核对「CN观测核对」中的主机记录。"});
       }
@@ -8474,7 +8539,7 @@ function getCnHostLossReview(data) {
     {name:"CN观测核对",title:"每个情景独立核对全部幸存主机。缺项按主机列出，不合并不同情景的记录。整组未通过时匹配数记为 0，原始观测值不计入。设备另见「CN设备核对」。",
       headers:["情景","失效主机","应核幸存主机数","匹配主机数","核对结果","待核幸存主机","核对说明"],
       widths:[26,20,20,16,20,22,62],dataRows:evidence.checks},
-    {name:"CN设备核对",title:"同一情景、主机和区间内，设备均值之和应不高于主机峰值。缺项不按零计算。同类设备有异常时只列问题，起止秒用于定位。净盘为规划值，租户按失效机统计，实际接管待验证。",
+    {name:"CN设备核对",title:"按情景、幸存主机、区间和指标核对，每台设备只计一次，均值之和不高于主机峰值。缺项不按零计算。同类设备有异常时只列问题，起止秒用于定位。净盘为规划值，租户按失效机统计，实际接管待验证。",
       headers:["情景","失效主机","幸存主机","设备类型","设备数","起始秒","结束秒","指标","设备均值之和","主机区间峰值","核对结果","核对说明"],
       widths:[26,20,20,14,12,14,14,18,22,22,17,60],dataRows:getCnDeviceRows(failover,inventory,evidence,diskByHost,affectedByHost)},
     {name:"CN同窗明细",title:"单机失效后，每台幸存主机每段只列一次。起止秒相对运行开始，内存取最低值，其余取区间峰值。净盘仅列规划用量 / 可用量，现场余量待核。按失效主机和租户 ID 在「CN逐机失效」查看剩余承载。无匹配记录时见「CN观测核对」。",
@@ -10805,9 +10870,25 @@ function cnPhysicalWindows(scenario) {
     inventory.get(scope).add(key([...names].sort()));
     if (ids.size>50000) return invalid('超过物理资源明细上限，未提供部分汇总。');
   }
+  // A path-use ID resolves to one physical path in this trial, even when different
+  // tenants reference it through separate links. A replica cannot have two owners.
   const grid=cnPhysicalHostGrid(scenario);
+  const paths=new Map(), owners=new Map();
+  const remember=(map,id,value)=>{
+    if (!map.has(id)) map.set(id,value);
+    else if (map.get(id)!==value) map.set(id,null);
+  };
+  if (grid) for (const r of report.rows) {
+    remember(paths,r.pathUseId,r.pathId);
+    if (goodId(r.owner?.tenantId)&&!r.owner.reason) remember(owners,key([r.group,r.replicaInstanceId]),r.owner.tenantId);
+  }
   for (const series of assets.values()) {
-    const reason=cnPhysicalWindowIssue(series,grid);
+    let reason=cnPhysicalWindowIssue(series,grid);
+    if (grid&&!reason) for (const link of series[0].links.values()) {
+      if (!paths.get(link.use)) reason='物理路径待核 · '+link.use+' 指向不同路径';
+      else if (!owners.get(key([link.group,link.replica]))) reason='租户归属待核 · '+link.replica+' 对应多个租户';
+      if (reason) break;
+    }
     if (reason) for (const item of series) item.windowIssue=reason;
   }
   let pending=0, conflicts=0;

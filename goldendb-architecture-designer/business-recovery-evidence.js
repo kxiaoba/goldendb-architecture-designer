@@ -77,46 +77,76 @@ function probeMeasurement(input,target,start,end){
  if(overdue())return {progress,seconds,blocked:'应用恢复超过冻结 RTO 目标。'};
  return seconds===null?{progress,pending:'未覆盖恢复达标窗口。'}:{progress,seconds};
 }
-// Count distinct IDs, not rows. An intersection measures coverage, not agreement.
-function requestCoverage(input){
- const declared=int(input.confirmationCount,1,5000)?input.confirmationCount:null;
- const summary={declared,duplicates:{}},identities=new Map();
- let identityConflict=false;
- const sources=[['confirmed',input.confirmed],['observed',input.observed]];
- let complete=true;
- for(const [key,name] of [['applicationRegister','application'],['participantRegister','participants'],['postingRegister','postings']]){
-  const source=input[key];
+// Coverage and reconciliation must use exactly the same run. Preserve gaps in
+// the required registers so a missing or foreign source can never earn credit.
+function scopeRegisters(input,frozen,target){
+ const scoped={...input},excluded={},issues=[],sources=[['confirmed',input.confirmed],['observed',input.observed]];
+ const blank=template(frozen,target.id,input.schema!==SCHEMA,input.schema===POSTING_SCHEMA);
+ for(const [key,name,label] of [['applicationRegister','application','应用确认'],['participantRegister','participants','协调器'],['postingRegister','postings','外部流水']]){
   if(!Object.hasOwn(input,key))continue;
-  if(source?.runId===input.runId)sources.push([name,source.rows]);
-  else complete=false;
+  const source=input[key];
+  if(source?.runId===input.runId){sources.push([name,source.rows]);continue;}
+  const missing=source?.runId==null;
+  excluded[name]=missing?'missing-run':'different-run';
+  if(!missing)issues.push({blocked:label+'摘录与演练运行编号不一致。'});
+  else issues.push({pending:label+'摘录缺运行编号。'});
+  if(!exact(source,Object.keys(blank[key]))||!Array.isArray(source.rows))issues.push({blocked:label+'摘录格式错误。'});
+  scoped[key]=blank[key];
  }
- let common=null;
+ return {scoped,excluded,issues,sources};
+}
+// Row numbers are one-based. Keep only the first example, never copy business keys to the report.
+function requestCoverage(input,sources,excluded){
+ const declared=int(input.confirmationCount,1,5000)?input.confirmationCount:null;
+ const summary={declared,duplicates:{}},identities=new Map(),owners={idempotencyKey:new Map(),gtid:new Map()};
+ let identityConflict=false,complete=!Object.keys(excluded).length,common=null,confirmed=null;
+ if(!complete)summary.excluded=excluded;
  for(const [name,rows] of sources){
   if(!Array.isArray(rows)||rows.length>5000){complete=false;continue;}
-  const ids=new Set();
-  let duplicates=0;
-  for(const row of rows){
+  const ids=new Map();
+  for(const [i,row] of rows.entries()){
    if(!text(row?.requestId,160))continue;
-   if(ids.has(row.requestId))duplicates++;
-   ids.add(row.requestId);
-   // Even if a confirmation is missing, the submitted registers may contradict one another.
-   if(!identities.has(row.requestId))identities.set(row.requestId,{});
-   const known=identities.get(row.requestId);
+   const id=row.requestId;
+   if(ids.has(id)){
+    summary.duplicates[name]=(summary.duplicates[name]||0)+1;
+    summary.firstDuplicate??={};
+    summary.firstDuplicate[name]??=[ids.get(id),i+1];
+   }else ids.set(id,i+1);
+   // A missing confirmation must not hide conflicting identities in other sources.
+   if(!identities.has(id))identities.set(id,{});
+   const known=identities.get(id);
    for(const key of ['idempotencyKey','gtid','gtmGroup','tenantId']){
     if(!text(row[key],160))continue;
     if(known[key]!=null&&known[key]!==row[key])identityConflict=true;
     known[key]=row[key];
+    const index=owners[key];
+    if(index){
+     if(index.has(row[key])&&index.get(row[key])!==id)identityConflict=true;
+     index.set(row[key],id);
+    }
+   }
+   const groups=name==='observed'&&Array.isArray(row.dnResults)&&row.dnResults.length<=128
+    ?row.dnResults.map(d=>d?.groupId):row.dnGroups;
+   if(Array.isArray(groups)&&groups.length<=128&&groups.every(g=>text(g,160))){
+    const set=new Set(groups);
+    if(set.size!==groups.length||known.groups&&(known.groups.size!==set.size||groups.some(g=>!known.groups.has(g))))identityConflict=true;
+    known.groups=set;
    }
   }
-  if(duplicates)summary.duplicates[name]=duplicates;
   summary[name]=ids.size;
-  if(common===null)common=ids;
+  if(name==='confirmed')confirmed=ids;
+  else if(confirmed){
+   let count=0,firstConfirmedRow;
+   for(const [id,row] of confirmed)if(!ids.has(id)){count++;firstConfirmedRow??=row;}
+   if(count){summary.missing??={};summary.missing[name]={count,firstConfirmedRow};}
+  }
+  if(common===null)common=new Set(ids.keys());
   else for(const id of common)if(!ids.has(id))common.delete(id);
  }
  if(complete)summary.common=common.size;
  const conflict=declared!==null&&identities.size>declared?'各份记录的不同请求数超过应用确认总数。':
   Object.keys(summary.duplicates).length?'同一份逐笔记录中有重复请求。':
-  identityConflict?'同一请求在不同摘录中的事务身份不一致。':null;
+  identityConflict?'逐笔记录中的事务身份、幂等键或参与 DN 集合冲突。':null;
  return {summary,conflict};
 }
 function transactionMeasurement(input,frozen,target,start){
@@ -190,10 +220,6 @@ function postingMeasurement(input,start,end){
     requests.size!==input.confirmationCount||seen.size!==requests.size)return {pending:'需补齐外部账本查询出处及每笔确认请求的查询结果。'};
  return pending?{pending}:{matched:seen.size};
 }
-function runConflict(input,key,label){
- const id=input[key]?.runId;
- return id!=null&&id!==input.runId?label+'摘录与演练运行编号不一致。':null;
-}
 // Shared identity is checked before incomplete source fields can mask a conflicting run.
 function identityIssue(frozen,target,input,indexRunId){
  const withPostings=input?.schema===POSTING_SCHEMA;
@@ -213,28 +239,26 @@ function evaluate(frozen,target,input,at,indexRunId=input?.runId){
  const problem=identityIssue(frozen,target,input,indexRunId);
  if(problem)return done('阻断',problem);
  const withPostings=input.schema===POSTING_SCHEMA;
- const registerConflict=runConflict(input,'applicationRegister','应用确认')||runConflict(input,'participantRegister','协调器');
- const postingConflict=runConflict(input,'postingRegister','外部流水');
- const incomplete=message=>registerConflict||postingConflict
-  ?done('阻断',[registerConflict,postingConflict,message].filter(Boolean).join(' ')):done('待核验',message);
+ const {scoped,excluded,issues,sources}=scopeRegisters(input,frozen,target);
+ const {summary,conflict}=requestCoverage(input,sources,excluded);
  const provenanceGap=indexRunId==null?'证据索引缺同次运行编号。':
   ![input.clockSource,input.appSource].every(v=>text(v,512))?'缺统一时钟或应用证据出处。':'';
  const start=instant(input.faultAt),end=instant(input.endedAt);
- if(!Number.isFinite(start)||!Number.isFinite(end)||!Number.isFinite(at)||end<=start||end>at)return incomplete('运行起止或回读时钟无效。');
- const {summary,conflict}=requestCoverage(input);
- const transactions=registerConflict?{blocked:registerConflict}:transactionMeasurement(input,frozen,target,start);
- const postings=postingConflict?{blocked:postingConflict}:withPostings?postingMeasurement(input,start,end):{};
- // A missing index or source prevents credit but cannot erase an explicit contradiction.
- const measures=[transactions,postings];
- if(conflict&&!measures.some(m=>m.blocked))measures.push({blocked:conflict});
- if(provenanceGap){
+ const validTime=Number.isFinite(start)&&Number.isFinite(end)&&Number.isFinite(at)&&end>start&&end<=at;
+ const transactions=validTime?transactionMeasurement(scoped,frozen,target,start):{};
+ const postings=validTime&&withPostings?postingMeasurement(scoped,start,end):{};
+ const measures=[...issues,transactions,postings];
+ if(conflict&&!transactions.blocked&&!postings.blocked)measures.push({blocked:conflict});
+ // Structural contradictions survive missing timestamps. Do not issue timed measurements.
+ if(!validTime||provenanceGap){
   const conflicts=measures.map(m=>m.blocked).filter(Boolean);
-  return done(conflicts.length?'阻断':'待核验',[...conflicts,provenanceGap].join(' '));
+  const message=[...conflicts,!validTime&&'运行起止或回读时钟无效。',provenanceGap].filter(Boolean).join(' ');
+  return done(conflicts.length?'阻断':'待核验',message,{reconciliation:summary});
  }
  const probe=probeMeasurement(input,target,start,end);
  measures.unshift(probe);
  // V3 requires independent external evidence. An unmatched posting cannot certify zero loss.
- const reconciled=!conflict&&(!withPostings||postings.matched!=null);
+ const reconciled=!issues.length&&!conflict&&(!withPostings||postings.matched!=null);
  const details={runId:input.runId,rto:probe.seconds??null,rpo:reconciled?transactions.seconds??null:null,reconciliation:summary};
  if(probe.prefix)details.probePrefix=probe.prefix;
  if(probe.progress)details.probeProgress=probe.progress;

@@ -202,6 +202,74 @@ async function testReconciliation(checked){
  assert.equal(lower.lossAgeLowerBoundSeconds,1);assert(!lower.rpo);
  console.log('PASS T16 partial confirmations, duplicates, source gaps, independent registers, cutoff ±1 ms and cross-run evidence');
 }
+async function testRunIsolation(checked,f){
+ const check=async(edit,status='阻断')=>{
+  const r=await checked(e=>{attachPostings(e);edit(e);},status);
+  const row=r.measurements[0];
+  assert(!row.rpo&&!row.matchedPostingRequests);
+  return {row,text:api.measurementText(row),message:r.issues.map(x=>x.message).join(' ')};
+ };
+ for(const [key,name,field] of [['applicationRegister','application','idempotencyKey'],
+  ['participantRegister','participants','gtid'],['postingRegister','postings','idempotencyKey']]){
+  for(const runId of [null,'foreign']){
+   const {row,text,message}=await check(e=>{
+    e[key].runId=runId;e[key].rows[0][field]='not-this-run';
+    e[key].rows.push({...e[key].rows[0]});
+   },runId?'阻断':'待补材料');
+   const counts=row.reconciliation;
+   assert.equal(counts.excluded[name],runId?'different-run':'missing-run');
+   assert.equal(counts[name],undefined);assert.equal(counts.common,undefined);
+   assert.equal(counts.duplicates[name],undefined);
+   assert.match(text,runId?/运行编号不符，未计入/:/缺运行编号，未计入/);
+   assert.doesNotMatch(message,/幂等键|重复请求|事务身份/);
+   assert.deepEqual(row.rto,[60,120]);
+  }
+ }
+ const mixed=await check(e=>{
+  e.applicationRegister.runId='a';e.participantRegister.runId='b';e.postingRegister.runId='c';
+  e.observed[0].effectCount=2;
+ });
+ assert.match(mixed.message,/应用确认.*协调器.*外部流水/);
+ assert.match(mixed.message,/业务效果重复/);
+ assert.equal(Object.keys(mixed.row.reconciliation.excluded).length,3);
+ for(const change of [e=>e.endedAt=null,e=>e.appSource=null,e=>e.clockSource=null]){
+  const {row,text}=await check(e=>{change(e);e.observed.push({...e.observed[1]},{...e.observed[0]});});
+  assert(!row.rto);assert.deepEqual(row.reconciliation.firstDuplicate.observed,[2,3]);
+  assert.match(text,/恢复记录重复 2 行（首例为第 2、3 行）/);
+ }
+ const gaps=await check(e=>{e.observed.pop();e.postingRegister.rows.shift();},'待补材料');
+ assert.equal(gaps.row.reconciliation.common,0);
+ assert.deepEqual(gaps.row.reconciliation.missing.observed,{count:1,firstConfirmedRow:2});
+ assert.deepEqual(gaps.row.reconciliation.missing.postings,{count:1,firstConfirmedRow:1});
+ assert.doesNotMatch(JSON.stringify(gaps.row.reconciliation),/idem-|gtid-|entry-/);
+ for(const edit of [
+  e=>e.participantRegister.rows[1].dnGroups=['different'],
+  e=>e.observed[1].dnResults.push({...e.observed[1].dnResults[0]}),
+  e=>e.participantRegister.rows[1].gtid=e.observed[1].gtid='gtid-x',
+  e=>e.applicationRegister.rows[1].idempotencyKey=e.observed[1].idempotencyKey=e.postingRegister.rows[1].idempotencyKey='idem-x'
+ ])await check(e=>{e.confirmed.pop();edit(e);});
+ await check(e=>{
+  e.confirmed.pop();
+  e.participantRegister.rows[1].dnGroups.push('other');
+  e.observed[1].dnResults.unshift({groupId:'other',result:'committed'});
+ },'待补材料');
+ // The upload size limit is separate from the per-source row budget.
+ const boundary=scenario(f,'host-loss');
+ const assess=()=>recover.evaluate(f,f.payload.criteria.targets[0],boundary,Date.parse(now));
+ boundary.confirmationCount=5000;
+ boundary.confirmed=Array.from({length:5000},(_,i)=>({...boundary.confirmed[0],
+  requestId:'r'+i,idempotencyKey:'k'+i,gtid:'g'+i}));
+ boundary.observed=boundary.confirmed.map(({requestId,idempotencyKey,gtid})=>({...boundary.observed[0],requestId,idempotencyKey,gtid}));
+ assert.equal(assess().reconciliation.common,5000);
+ const last=boundary.observed.pop();
+ assert.deepEqual(assess().reconciliation.missing.observed,{count:1,firstConfirmedRow:5000});
+ boundary.observed.push(boundary.observed[0]);
+ assert.deepEqual(assess().reconciliation.firstDuplicate.observed,[1,5000]);
+ boundary.observed.push(last);
+ const over=assess();
+ assert.equal(over.status,'待核验');assert.equal(over.rpo,null);assert.equal(over.reconciliation.common,undefined);
+ console.log('PASS T16 isolate unmatched runs, trace missing and duplicate rows, preserve known contradictions');
+}
 async function testDrillBinding(f){
  const {canonical}=require('../dn-capacity-matching.js');
  for(const change of [
@@ -470,6 +538,7 @@ async function testFieldLoad(){
  };
  await testWindowBoundaries(checked);
  await testReconciliation(checked);
+ await testRunIsolation(checked,f);
  const good=await checked(()=>{},'资料齐备，待独立签审');
  assert.equal(good.drillCoverage.measured,7);
  assert.deepEqual(good.drillCoverage.fieldChecks,['正常业务','峰值与跑批重叠']);

@@ -65,7 +65,13 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
  const corrected=structuredClone(record);
  corrected.rows.find(r=>r.kind==='组件'&&r.id===moved.id).actual.hostId=moved.expected.hostId;
  corrected.rows.reverse();
- if(saveFixture)saveFixture(bytes,new TextEncoder().encode(JSON.stringify(record)),new TextEncoder().encode(JSON.stringify(corrected)));
+ const mixed=structuredClone(corrected);
+ const replaced=mixed.rows.filter(r=>r.kind==='主机'&&r.evidenceRef==='TEST-REF');
+ replaced[0].evidenceRef='TEST-REF-OTHER';
+ replaced[1].evidenceRef='';
+ const added=mixed.rows.find(r=>r.kind==='主机'&&!r.evidenceRef&&r!==replaced[1]);
+ added.evidenceRef='TEST-REF';
+ if(saveFixture)saveFixture(bytes,...[record,corrected,mixed].map(value=>new TextEncoder().encode(JSON.stringify(value))));
  await upload(recordFile,JSON.stringify(record),'isolated.json');
  requireState(recordStatus.textContent.includes('偏差 1 条')&&!recordReport.disabled&&status.textContent===initialStatus,'偏差未隔离');
  requireState(g('rebuildIssues').firstElementChild.textContent.includes('SYNTHETIC-WRONG'),'实装偏差应优先展示');
@@ -362,6 +368,39 @@ module.exports=async function checkPlacementPanel(readDownload,saveFixture,inspe
   requireState(value.rows.length===0&&value.materialsBlocked&&value.unpaired.previous.length===1&&
    value.unpaired.current.length===13&&value.unpaired.current.every((r,i)=>r.status==='缺清单项'&&r.evidenceRef===allRefs[i]),'无共同编号时报告漏项');
  }
+ // The old number remains inspectable after the final object leaves it.
+ if(readDownload)await readDownload('rebuildChangeReport','split-change');
+ groups.querySelector('button').click();
+ const byRef=(panel,ref)=>Array.from(panel.querySelectorAll('details')).find(el=>el.querySelector('summary').textContent.startsWith(ref+' · '));
+ const withdrawn=byRef(groups,'TEST-REF');
+ requireState(withdrawn?.textContent.includes('本次 0 条，继续引用 0 条，移出 14 条'),'全部移出后无法回查');
+ withdrawn.open=true;
+ const departures=withdrawn.querySelector('[data-reference-set=departedRows]');
+ departures.querySelectorAll('button')[1].click();
+ requireState(departures.textContent.includes('第 11–14 项')&&departures.textContent.includes(moved.id),'全部移出后第二页遗漏');
+ await upload(recordFile,JSON.stringify(mixed),'mixed.json');
+ await upload(prior,JSON.stringify(record),'previous.json');
+ const sharedMix=byRef(changes.querySelector('section'),'TEST-REF');
+ requireState(sharedMix?.textContent.includes('上次 14 条，本次 13 条，继续引用 12 条，移出 2 条，转入 1 条'),'换机同时换号计数不符');
+ sharedMix.open=true;
+ const [beforeScope,afterScope]=sharedMix.querySelectorAll('details');
+ requireState(beforeScope.textContent.includes('上次关联 12 台主机、1 个组件')&&beforeScope.textContent.includes('SYNTHETIC-WRONG')&&
+  afterScope.textContent.includes('本次关联 10 台主机、1 个组件')&&afterScope.textContent.includes(added.id)&&
+  !afterScope.textContent.includes('SYNTHETIC-WRONG')&&!afterScope.textContent.includes(replaced[0].id),'两侧去重范围不符');
+ const setText=name=>sharedMix.querySelector('[data-reference-set='+name+']').textContent;
+ requireState(replaced.slice(0,2).every(r=>setText('departedRows').includes(r.id))&&setText('joinedRows').includes(added.id),'分组遗漏移出或转入主机');
+ const retained=sharedMix.querySelector('[data-reference-set=retained]');
+ const firstRetained=retained.textContent;
+ retained.querySelectorAll('button')[1].click();
+ const pages=firstRetained+retained.textContent;
+ for(const kind of ['组件','构建','监控']){
+  const index=data=>data.rows.findIndex(r=>r.kind===kind&&r.id===moved.id)+1;
+  requireState(pages.includes('异常有变 · '+kind+' · '+moved.id)&&pages.includes('上次第 '+index(record)+' 条')&&
+   pages.includes('本次第 '+index(mixed)+' 条'),'继续引用的'+kind+'缺少前后行号');
+ }
+ requireState(pages.includes('变更字段 hostId')&&pages.split('上次填报主机 SYNTHETIC-WRONG').length===4&&
+  pages.includes('本次填报主机 '+moved.expected.hostId),'换机前后位置有遗漏');
+ if(readDownload)await readDownload('rebuildChangeReport','shared-change');
  await upload(recordFile,JSON.stringify(corrected),'restore.json');
  requireState(!changes.textContent&&!changeStatus.textContent&&changeDownload.disabled,'切换记录未清除引用对照');
  let finishPrior;

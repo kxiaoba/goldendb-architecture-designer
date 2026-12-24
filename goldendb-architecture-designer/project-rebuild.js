@@ -214,7 +214,7 @@ function referenceChanges(oldLocation,newLocation){
  const unchanged=[];
  const counts={'新增引用':0,'更换引用':0,'取消引用':0},rows=[],groups=new Map();
  function group(evidenceRef){
-  if(!groups.has(evidenceRef))groups.set(evidenceRef,{evidenceRef,previousCount:0,currentCount:0,retained:[]});
+  if(!groups.has(evidenceRef))groups.set(evidenceRef,{evidenceRef,previousCount:0,currentCount:0,retained:[],departedRows:[],joinedRows:[]});
   return groups.get(evidenceRef);
  }
  const ref=r=>validReference(r?.evidenceRef)?r.evidenceRef:null;
@@ -226,22 +226,43 @@ function referenceChanges(oldLocation,newLocation){
  }
  function visit(a,b){
   const from=ref(a),to=ref(b);
-  if(from===to){if(to)unchanged.push(b);return;}
+  if(from===to){if(to)unchanged.push([a,b]);return;}
   const change=!from?'新增引用':!to?'取消引用':'更换引用';
-  if(from)group(from).previousCount++;
-  if(to)group(to).currentCount++;
+  // Index this change once, even if it leaves one reference and joins another.
+  const index=rows.length+1;
+  if(from){const g=group(from);g.previousCount++;g.departedRows.push(index);}
+  if(to){const g=group(to);g.currentCount++;g.joinedRows.push(index);}
   counts[change]++;
   const {kind,id}=b||a;
   rows.push({kind,id,change,previous:side(a,from,oldLocation),current:side(b,to,newLocation)});
  }
- function finish(){
-  // Store remaining links once per affected reference, even when many rows switch together.
-  for(const row of unchanged){
-   const g=groups.get(row.evidenceRef);
+ function scope(group,indices,label){
+  const hosts=new Set(),components=new Set();
+  function add({reported}){
+   for(const id of reported.hostIds)hosts.add(id);
+   for(const id of reported.componentIds)components.add(id);
+   // An endpoint address and the component it names may be on different hosts.
+   for(const ep of reported.endpoints||[])if(ep.componentHostId)hosts.add(ep.componentHostId);
+  }
+  for(const link of group.retained)add(link[label]);
+  for(const number of indices)add(rows[number-1][label]);
+  return {hostIds:[...hosts].sort(),componentIds:[...components].sort()};
+ }
+ function finish(deploymentRows){
+  const deployments=new Map(deploymentRows.map(row=>[key(row),row]));
+  for(const [a,b] of unchanged){
+   const g=groups.get(b.evidenceRef);
    if(!g)continue;
    g.previousCount++;g.currentCount++;
-   const {kind,id,status,recordRow}=row;
-   g.retained.push({kind,id,status,recordRow,reported:newLocation(row).reported});
+   const {kind,id,status,recordRow}=b,change=deployments.get(key(b));
+   const previous=side(a,g.evidenceRef,oldLocation),current=side(b,g.evidenceRef,newLocation);
+   // Preserve the original current-side fields for existing v1 readers.
+   g.retained.push({kind,id,status,recordRow,reported:current.reported,previous,current,
+    deploymentChange:change?.change??null,changedFields:change?.changedFields??[]});
+  }
+  for(const g of groups.values()){
+   g.previousScope=scope(g,g.departedRows,'previous');
+   g.currentScope=scope(g,g.joinedRows,'current');
   }
   return {counts,rows,groups:[...groups.values()]};
  }
@@ -300,7 +321,7 @@ function changes(before,after){
  for(const row of prior.values())visit(row,null);
  return {schema:'goldendb-isolated-rebuild-changes-v1',binding:{...after.binding},environmentId:after.environmentId,
   previousStatus:before.status,currentStatus:after.status,previousMissing:before.missing,currentMissing:after.missing,
-  counts,rows,evidenceChanges:references.finish(),approved:false,evidenceVerified:false,canDeploy:false};
+  counts,rows,evidenceChanges:references.finish(rows),approved:false,evidenceVerified:false,canDeploy:false};
 }
 const api={template,compare,changes,assertSameEnvironment,placementIndex,evidenceLinks,validReference};
 root.GoldenDBProjectRebuild=api;

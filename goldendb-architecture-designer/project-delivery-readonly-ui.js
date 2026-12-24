@@ -336,32 +336,48 @@ function showReferenceChanges({counts,rows,groups}){
   const line=text=>{const div=document.createElement('div');div.textContent=text;box.append(div);};
   line(label+(side.recordRow?'第 '+side.recordRow+' 条 · '+side.status:'')+
    (side.evidenceRef||side.reason?' · '+(side.evidenceRef||side.reason):''));
-  if(side.reported)placementSide('填报',side.reported,line);
+  if(side.reported)placementSide(label+'填报',side.reported,line);
  }
  function card(row){
   const box=document.createElement('div');
   box.style.cssText='border-top:1px solid var(--line);padding:8px 0';
-  box.textContent=row.change+' · '+row.kind+' · '+row.id;
+  const change=row.change||row.deploymentChange||'继续引用';
+  box.textContent=change+' · '+row.kind+' · '+row.id+(row.changedFields?.length?' · 变更字段 '+row.changedFields.join('、'):'');
   describe(box,'上次',row.previous);describe(box,'本次',row.current);
   return box;
  }
  function group(g){
-  const box=document.createElement(g.retained.length?'details':'p');
-  const label=g.evidenceRef+' · 上次 '+g.previousCount+' 条，本次 '+g.currentCount+' 条，继续引用 '+g.retained.length+' 条';
-  if(!g.retained.length){box.textContent=label;return box;}
-  const summary=document.createElement('summary');
-  summary.textContent=label;
-  box.append(summary,paged(g.retained,10,row=>{
-   const item=document.createElement('div');
-   item.style.marginBlock='8px';
-   item.textContent=row.kind+' · '+row.id;
-   describe(item,'本次',row);return item;
-  }));
+  const box=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent=g.evidenceRef+' · 上次 '+g.previousCount+' 条，本次 '+g.currentCount+' 条，继续引用 '+g.retained.length+
+   ' 条，移出 '+g.departedRows.length+' 条，转入 '+g.joinedRows.length+' 条';
+  box.append(summary);
+  function scope(label,where){
+   const {hostIds,componentIds}=where,hasIds=hostIds.length||componentIds.length;
+   const line=document.createElement(hasIds?'details':'div');
+   const title=document.createElement(hasIds?'summary':'span');
+   title.textContent=label+'关联 '+hostIds.length+' 台主机、'+componentIds.length+' 个组件（按填报编号去重）';
+   line.append(title);
+   for(const [type,ids] of [['主机',hostIds],['组件',componentIds]]){
+    if(ids.length)line.append(paged(ids,20,id=>{
+     const item=document.createElement('div');item.textContent=type+' · '+id;return item;
+    }));
+   }
+   box.append(line);
+  }
+  scope('上次',g.previousScope);scope('本次',g.currentScope);
+  for(const [field,label] of [['retained','继续引用'],['departedRows','移出此编号'],['joinedRows','转入此编号']]){
+   if(!g[field].length)continue;
+   const title=document.createElement('h5');
+   title.textContent=label+'（'+g[field].length+'）';
+   const list=paged(g[field],10,item=>card(field==='retained'?item:rows[item-1]));
+   list.setAttribute('data-reference-set',field);
+   box.append(title,list);
+  }
   return box;
  }
  filter.onchange=()=>list.replaceChildren(paged(rows.filter(r=>!filter.value||r.change===filter.value),12,card));
  const heading=document.createElement('h4');
- heading.textContent='涉及的全部编号 · 展开查看继续引用的对象';
+ heading.textContent='涉及的全部编号 · 展开查看继续引用、移出和转入的对象';
  panel.append(title,hint,filter,list,heading,paged(groups,12,group));
  changeList.append(panel);filter.onchange();
 }

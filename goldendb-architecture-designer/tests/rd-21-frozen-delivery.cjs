@@ -77,7 +77,7 @@ function materials(f){
  return {index:i,files};
 }
 // Each scenario uses independent v3 originals. Always rebuild the file digest after edits.
-async function reconciliationPackage(f,workbooks){
+async function reconciliationPackage(f,workbooks,isolation=false){
  const source=materials(f);
  for(const {id} of source.index.measurements){
   const tag=source.index.records.find(r=>r.id===id);
@@ -94,7 +94,17 @@ async function reconciliationPackage(f,workbooks){
    rows:e.confirmed.map(({requestId,gtid,gtmGroup,dnGroups})=>({requestId,gtid,gtmGroup,dnGroups,tenantId:'T1'}))};
   e.postingRegister={sourceRef:'synthetic postings',runId,rows:e.observed.map(({requestId,idempotencyKey,checkedAt})=>
    ({requestId,idempotencyKey,checkedAt,postingIds:['entry-'+requestId],reversedPostingIds:[]}))};
-  switch(id){
+  if(isolation){
+   switch(id){
+    case 'host-loss':e.postingRegister.runId=null;e.postingRegister.rows[0].postingIds=[];break;
+    case 'site-a-loss':e.applicationRegister.runId='other';e.participantRegister.runId='different';e.postingRegister.runId='third';break;
+    case 'site-b-loss':e.endedAt=null;e.observed.push({...e.observed[1]});break;
+    case 'network-partition':e.confirmed.pop();e.participantRegister.rows[1].dnGroups=['other'];break;
+    case 'backup-restore':e.confirmed.pop();e.observed[1].gtid=e.participantRegister.rows[1].gtid=e.observed[0].gtid;break;
+    case 'rollback-before-write':e.observed.pop();e.postingRegister.rows.shift();break;
+    case 'rollback-after-write':e.observed.reverse();e.postingRegister.rows.reverse();break;
+   }
+  }else switch(id){
    case 'host-loss':e.observed.reverse();break;
    case 'site-a-loss':e.confirmed.pop();break;
    case 'site-b-loss':e.observed.push({...e.observed[0]});break;
@@ -111,6 +121,15 @@ async function reconciliationPackage(f,workbooks){
  const {report}=await delivery.inspect(bytes,{purpose:'history',now});
  assert.equal(report.status,'阻断');assert(!report.canDeploy);
  const byId=id=>report.measurements.find(r=>r.id===id);
+ if(isolation){
+  assert.deepEqual(report.measurements.map(r=>r.status),['待核验','阻断','阻断','阻断','阻断','待核验','测量符合，待独立签审']);
+  assert.equal(byId('host-loss').reconciliation.excluded.postings,'missing-run');
+  assert.equal(Object.keys(byId('site-a-loss').reconciliation.excluded).length,3);
+  assert.deepEqual(byId('site-b-loss').reconciliation.firstDuplicate.observed,[2,3]);
+  assert(report.measurements.every(r=>r.id==='site-b-loss'?!r.rto:r.rto[0]===30));
+  assert(report.measurements.every(r=>r.id==='rollback-after-write'?r.rpo[0]===0:!r.rpo&&!r.matchedPostingRequests));
+  return {bytes,report,source};
+ }
  assert(report.measurements.every(r=>r.rto[0]===30));
  assert.equal(byId('host-loss').matchedPostingRequests,2);
  assert(report.measurements.every(r=>r.id==='host-loss'?r.rpo[0]===0:r.rpo===undefined));
@@ -134,6 +153,7 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
  assert.equal(p.manifest.stage,'review');assert.equal(draft.manifest.stage,'draft');
  // Exercise all boundary cases in one test run using synthetic files.
  const reconciliation=await reconciliationPackage(f,workbooks);
+ const isolation=await reconciliationPackage(f,workbooks,true);
  const windowCase=materials(f);
  for(const [id,failures,length] of [['host-loss',3,6],['site-a-loss',3,3],['site-b-loss',4,4],
     ['network-partition',0,6],['backup-restore',4,5]]){
@@ -305,9 +325,16 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
   document:{getElementById:id=>el.get(id),createElement:()=>({append(){}})}};
  el.get('deliveryReviewPurpose').value='history';
  vm.runInNewContext(fs.readFileSync('project-delivery-readonly-ui.js','utf8'),reviewUI);
+ const details=el.get('deliveryReviewDetails');
+ el.get('deliveryReviewFile').files=[{size:isolation.bytes.length,arrayBuffer:async()=>isolation.bytes.buffer}];
+ el.get('deliveryReviewFile').onchange();await el.get('checkFrozenDelivery').onclick();
+ const expectedLines=isolation.report.measurements.map(review.measurementText);
+ const visibleLines=box=>box.children.map(p=>p.textContent).filter(t=>expectedLines.includes(t));
+ assert.deepEqual(visibleLines(details),expectedLines);
  el.get('deliveryReviewFile').files=[{size:bytes.length,arrayBuffer:async()=>bytes.buffer}];el.get('deliveryReviewFile').onchange();
  await el.get('checkFrozenDelivery').onclick();
  assert.match(el.get('deliveryReviewStatus').textContent,/历史只读/);
+ assert(!details.children.some(p=>/未计入|首例为第/.test(p.textContent)));
  el.get('deliveryReviewPurpose').value='current';el.get('deliveryReviewPurpose').onchange();
  assert(el.get('checkFrozenDelivery').disabled);
  el.get('deliveryReviewBaseline').value=JSON.stringify(baseline(p));el.get('deliveryReviewBaseline').oninput();
@@ -323,7 +350,7 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
  const binaryFile=bytes=>({size:bytes.length,arrayBuffer:async()=>bytes.buffer});
  const dom={TextEncoder,Uint8Array,Blob,confirm:()=>true,setTimeout(){},
   URL:{createObjectURL(blob){lastExport=blob;return 'blob:sandbox';},revokeObjectURL(){revoked++;}},
-  GoldenDBProjectReleaseReview:review,GoldenDBProjectDelivery:{...delivery,build:input=>delivery.build({...input,at:now})},
+  GoldenDBProjectReleaseReview:{...review,review:(f,i,v)=>review.review(f,i,v,now)},GoldenDBProjectDelivery:{...delivery,build:input=>delivery.build({...input,at:now})},
   document:{getElementById:id=>uiCore.get(id),createElement:()=>({click(){},append(){}})}};
  const X=id=>uiCore.get(id), live=fixture();
  vm.runInNewContext(fs.readFileSync('project-release-review-ui.js','utf8'),dom);
@@ -353,6 +380,22 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
  if(delivery.comparePlacement)assert.equal(comparison.children.length,0);
  await el.get('checkFrozenDelivery').onclick();
  assert.match(el.get('deliveryReviewStatus').textContent,/仅历史只读/);
+ // Exercise the actual assessment download, then compare with the independently reopened ZIP.
+ X('implementationCriteria').value=JSON.stringify(live.criteria);
+ await X('freezeImplementation').onclick();
+ X('implementationEvidenceIndex').files=[binaryFile(enc(isolation.source.index))];
+ X('implementationEvidenceFiles').files=isolation.source.files.map(({name,bytes})=>({...binaryFile(bytes),name}));
+ X('implementationEvidenceIndex').onchange();
+ await X('checkImplementation').onclick();
+ assert.deepEqual(visibleLines(X('implementationReviewDetails')),expectedLines);
+ X('saveImplementationAssessment').onclick();
+ const assessment=JSON.parse(await lastExport.text());
+ assert.deepEqual(assessment.measurements,isolation.report.measurements);
+ assert.deepEqual(assessment.issues,isolation.report.issues);
+ X('implementationEvidenceFiles').onchange();
+ assert(X('saveImplementationAssessment').disabled);
+ assert.equal(X('implementationReviewDetails').children.length,0);
+ console.log('PASS T16 seven run isolation scenarios agree across both panels, JSON download and ZIP replay');
  if(process.env.REMEDIATION_TEST_OUTPUT){
   const d=process.env.REMEDIATION_TEST_OUTPUT;fs.mkdirSync(d,{recursive:true});
   fs.writeFileSync(path.join(d,'synthetic-project.zip'),bytes);
@@ -361,6 +404,8 @@ const baseline=(p,opts={})=>({schema:delivery.BASELINE,purpose:'current',approve
   fs.writeFileSync(path.join(d,'expanded.zip'),complete.data);
   fs.writeFileSync(path.join(d,'missing.zip'),partial.data);
   fs.writeFileSync(path.join(d,'coverage.json'),JSON.stringify({legacy,complete:complete.report.drillCoverage,partial:partial.report.drillCoverage},null,2)+'\n');
+  fs.writeFileSync(path.join(d,'isolation-cases.zip'),isolation.bytes);
+  fs.writeFileSync(path.join(d,'isolation-review.json'),JSON.stringify(assessment,null,2)+'\n');
   fs.writeFileSync(path.join(d,'reconciliation-cases.zip'),reconciliation.bytes);
   fs.writeFileSync(path.join(d,'reconciliation-review.json'),JSON.stringify(reconciliation.report,null,2)+'\n');
   fs.writeFileSync(path.join(d,'window-cases.zip'),timingBytes);

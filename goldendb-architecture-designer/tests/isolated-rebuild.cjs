@@ -183,6 +183,51 @@ function checkCorrections(){
   const component=where=>where.reported.endpoints.find(t=>t.id==='E0').componentHostId;
   assert.equal(component(change.previous),'H9');assert.equal(component(change.current),'H1');
  }
+ // A continuing reference can move with its component or one of its endpoints.
+ const affected=first.evidenceChanges.groups[0];
+ assert.deepEqual(affected.departedRows,[1]);assert.deepEqual(affected.joinedRows,[]);
+ assert.deepEqual(affected.previousScope.hostIds,['H1','H2','H9']);
+ assert.deepEqual(affected.currentScope.hostIds,['H1','H2']);
+ assert.deepEqual(affected.currentScope.componentIds,['C0','C1']);
+ for(const link of affected.retained){
+  const index=(doc,side)=>assert.equal(doc.rows[side.recordRow-1],find(doc,link.kind,link.id));
+  index(moved,link.previous);index(partial,link.current);
+  assert.equal(link.recordRow,link.current.recordRow);
+  assert.deepEqual(link.reported,link.current.reported);
+  assert.equal(link.previous.evidenceRef,affected.evidenceRef);
+  assert.equal(link.current.evidenceRef,affected.evidenceRef);
+ }
+ const build=affected.retained.find(r=>r.kind==='构建'&&r.id==='C0');
+ assert.deepEqual(build.previous.reported.hostIds,['H9']);
+ assert.deepEqual(build.current.reported.hostIds,['H1']);
+ assert.equal(build.deploymentChange,'转为相符');
+ const direction=affected.retained.find(r=>r.kind==='网络方向'&&r.id==='L');
+ assert.equal(direction.previous.reported.endpoints[0].componentHostId,'H9');
+ assert.equal(direction.current.reported.endpoints[0].componentHostId,'H1');
+ assert.deepEqual(affected.retained.find(r=>r.kind==='监控'&&r.id==='C0').changedFields,[]);
+ assert.deepEqual(affected.retained.find(r=>r.kind==='组件'&&r.id==='C0').changedFields,['hostId']);
+ for(const {groups,rows} of [e,removal,swap,first.evidenceChanges]){
+  for(const g of groups){
+   for(const [field,side,total] of [['departedRows','previous',g.previousCount],['joinedRows','current',g.currentCount]]){
+    assert.equal(g.retained.length+g[field].length,total);
+    assert.deepEqual(g[field],rows.flatMap((r,i)=>r[side].evidenceRef===g.evidenceRef?[i+1]:[]));
+   }
+  }
+ }
+ const empty=structuredClone(clean);
+ for(const row of empty.rows)row.evidenceRef='';
+ const cleared=diff(clean,empty).evidenceChanges;
+ assert.equal(cleared.groups[0].departedRows.length,clean.rows.length);
+ assert.deepEqual(cleared.groups[0].currentScope,{hostIds:[],componentIds:[]});
+ assert.equal(cleared.counts['取消引用'],clean.rows.length);
+ assert.equal(diff(empty,clean).evidenceChanges.groups[0].joinedRows.length,clean.rows.length);
+ assert.deepEqual(diff(empty,empty).evidenceChanges.groups,[]);
+ const endpointMove=structuredClone(moved);
+ find(endpointMove,'网络方向','L').evidenceRef='LINK-ONLY';
+ const subset=diff(moved,endpointMove).evidenceChanges.groups.find(g=>g.evidenceRef==='LINK-ONLY');
+ assert.deepEqual(subset.currentScope.hostIds,['H1','H2','H9']);
+ assert.deepEqual(subset.currentScope.componentIds,['C0','C1']);
+ console.log('PASS T15 shared evidence membership, full withdrawal, swapped IDs and previous/current hosts');
  const endpoint=structuredClone(partial);
  find(endpoint,'地址','E0').evidenceRef='REF-NEW';
  const second=diff(partial,endpoint);

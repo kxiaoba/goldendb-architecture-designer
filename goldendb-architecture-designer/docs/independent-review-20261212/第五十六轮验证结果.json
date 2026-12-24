@@ -1,0 +1,1044 @@
+{
+  "date": "2026-12-23",
+  "summary": "第五十六轮完成 T16 恢复演练跨批次对账修正。缺运行编号的摘录待核，编号不符的摘录阻断。同批次缺项与重复行可回查具体位置。",
+  "verified": {
+    "core": "103/103",
+    "unpackedFocused": "24/24",
+    "runtimeFileHashes": "166/166",
+    "auditTests": "57/57",
+    "identicalBuilds": true,
+    "fieldTested": false,
+    "browser": false,
+    "simulatedSwitchesPerBuild": 18,
+    "sameResults": true,
+    "runIsolationScenarios": 7,
+    "workbook": "独占和共享各 96 条失效行，回读通过"
+  },
+  "offline": {
+    "sha256": "3a740b810583d2bd285063b342bf65c3f001a5adc7c4f893d1ec9c294a1aa7de",
+    "runtimeFiles": 166,
+    "identicalBuilds": true,
+    "matchesSuppliedPackage": true,
+    "verifiedUnpackedFiles": 166,
+    "unpackedSuites": [
+      "design-workspace.cjs",
+      "design-workspace-flow.cjs",
+      "planning-review.cjs",
+      "rd-16b-wizard.cjs",
+      "rd-e2b1-mapping.cjs",
+      "rd-e2c1-apply.cjs",
+      "rd-b2-builds.cjs",
+      "rd-b3-physical-calibration.cjs",
+      "tenant-sizing-review.cjs",
+      "cn-host-loss.cjs",
+      "cn-physical-windows.cjs",
+      "cn-network-mapping.cjs",
+      "cn-shared-link-observations.cjs",
+      "cn-shared-queue-observations.cjs",
+      "cn-short-peak-observations.cjs",
+      "cn-bottleneck-review.cjs",
+      "cn-controlled-comparison.cjs",
+      "dn-reserve-review.cjs",
+      "frozen-alignment.cjs",
+      "rd-18-implementation-review.cjs",
+      "rd-20-pilot-recovery.cjs",
+      "rd-21-frozen-delivery.cjs",
+      "rd-27-workbook-compare.cjs",
+      "isolated-rebuild.cjs"
+    ],
+    "recheckMatches": true,
+    "reserveReplay": {
+      "scripts": 51,
+      "counts": [
+        [
+          34,
+          false,
+          null
+        ],
+        [
+          36,
+          true,
+          "阻断"
+        ],
+        [
+          38,
+          true,
+          "待补证，不能放行"
+        ]
+      ],
+      "browser": false,
+      "qualified": {
+        "gaps": 0,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "invalid": {
+        "gaps": 4,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "reset": true
+    },
+    "initialInputs": 4,
+    "handoffs": 80,
+    "siteChecks": 64,
+    "customSiteChecks": 96,
+    "cityChecks": 128,
+    "specialChecks": 64,
+    "summaryChecks": 32,
+    "manualSiteChecks": 30,
+    "reproducedRisks": 0,
+    "browserTestedByThisScript": false,
+    "canDeploy": false
+  },
+  "changes": [
+    {
+      "task": "T16",
+      "file": "business-recovery-evidence.js",
+      "line": 82,
+      "anchor": "function scopeRegisters(",
+      "scope": "逐份检查运行编号，隔离跨批次或未注明批次的摘录。"
+    },
+    {
+      "task": "T16",
+      "file": "business-recovery-evidence.js",
+      "line": 99,
+      "anchor": "function requestCoverage(",
+      "scope": "按请求编号定位缺行及首组重复行，核对 GTID、幂等键与参与 DN 集合。"
+    },
+    {
+      "task": "T16",
+      "file": "business-recovery-evidence.js",
+      "line": 237,
+      "anchor": "function evaluate(",
+      "scope": "保留同批次的矛盾。时间无效时不计算时长，缺必要对账材料时不显示最终 RPO。"
+    },
+    {
+      "task": "T16",
+      "file": "project-release-review.js",
+      "line": 377,
+      "anchor": "function reconciliationText(",
+      "scope": "实施交接和交付包复核共用缺项、重复和批次说明。"
+    },
+    {
+      "task": "T16",
+      "file": "tests/rd-20-pilot-recovery.cjs",
+      "line": 205,
+      "anchor": "async function testRunIsolation(",
+      "scope": "覆盖三种摘录、时间缺失、身份冲突和 5000 行边界。"
+    },
+    {
+      "task": "T16",
+      "file": "tests/rd-21-frozen-delivery.cjs",
+      "line": 80,
+      "anchor": "async function reconciliationPackage(",
+      "scope": "合成 7 个场景，重算摘要并重读交付包。"
+    },
+    {
+      "task": "T16",
+      "file": "tests/rd-21-frozen-delivery.cjs",
+      "line": 392,
+      "anchor": "const assessment=JSON.parse(await lastExport.text());",
+      "scope": "对比两个页面、下载记录和交付包重读结果，验证切换后不残留旧结论。"
+    },
+    {
+      "task": "T16",
+      "file": "docs/independent-review-20261212/cn-audit/run-dom.cjs",
+      "line": 412,
+      "anchor": "}else if(name==='isolation-cases.zip'){",
+      "scope": "复测离线页面中的批次说明及行号。"
+    },
+    {
+      "task": "T16",
+      "file": "docs/implementation-review-guide.md",
+      "line": 109,
+      "anchor": "#### 如何定位跨批次",
+      "scope": "说明字段含义、编号和行号口径。"
+    }
+  ],
+  "resume": [
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 8229,
+      "anchor": "function getCnDeviceRows(",
+      "scope": "同一物理设备服务多个租户时，核对单机失效前后的统计次数、归属与页面及 Excel 明细。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 10859,
+      "anchor": "function cnPhysicalWindowIssue(",
+      "scope": "现场核对路径和归属变更，复核物理盘及设备目录。"
+    },
+    {
+      "task": "T15",
+      "file": "project-delivery.js",
+      "line": 470,
+      "anchor": "async function compareRebuildChanges(",
+      "scope": "核对两次隔离复建的差异与原件对比结果。"
+    },
+    {
+      "task": "T15",
+      "file": "project-delivery.js",
+      "line": 545,
+      "anchor": "async function compareRebuildOriginals(",
+      "scope": "围绕同号换件、缺件、前后批次混用核对阻断及定位。"
+    },
+    {
+      "task": "T16",
+      "file": "business-recovery-evidence.js",
+      "line": 237,
+      "anchor": "function evaluate(",
+      "scope": "真实演练待核。核对实测探针、确认和恢复流水及回退记录。"
+    },
+    {
+      "task": "T16",
+      "file": "project-release-review.js",
+      "line": 377,
+      "anchor": "function reconciliationText(",
+      "scope": "实施交接和交付包复核共用缺项、重复和批次说明。"
+    }
+  ],
+  "coreSuites": [
+    "capacity-profiles.cjs",
+    "cn-bottleneck-review.cjs",
+    "cn-controlled-comparison.cjs",
+    "cn-execution-envelope.cjs",
+    "cn-failover-routing.cjs",
+    "cn-field-collection.cjs",
+    "cn-host-loss.cjs",
+    "cn-joint-services.cjs",
+    "cn-lifecycle-audit.cjs",
+    "cn-measured-candidates.cjs",
+    "cn-measurement-environment.cjs",
+    "cn-network-mapping.cjs",
+    "cn-network-observations.cjs",
+    "cn-physical-windows.cjs",
+    "cn-recovery-audit.cjs",
+    "cn-recovery-observations.cjs",
+    "cn-replica-observations.cjs",
+    "cn-replication-backlog.cjs",
+    "cn-resource-observations.cjs",
+    "cn-shared-link-observations.cjs",
+    "cn-shared-queue-observations.cjs",
+    "cn-short-peak-observations.cjs",
+    "cn-storage-mapping.cjs",
+    "cn-storage-observations.cjs",
+    "component-network.cjs",
+    "current-candidate-review.cjs",
+    "design-workspace-flow.cjs",
+    "design-workspace.cjs",
+    "dn-capacity-matching.cjs",
+    "dn-local-workload.cjs",
+    "dn-reserve-review.cjs",
+    "dual-stack-capacity.cjs",
+    "fixed-constraints.cjs",
+    "frozen-alignment.cjs",
+    "infrastructure-contract.cjs",
+    "isolated-rebuild.cjs",
+    "joint-structural-planner.cjs",
+    "leader-balance.cjs",
+    "network-fabric.cjs",
+    "network-forwarding.cjs",
+    "network-identities.cjs",
+    "network-mtu.cjs",
+    "network-physical.cjs",
+    "network-routing.cjs",
+    "network-selection.cjs",
+    "network-shared-risk.cjs",
+    "planned-host-bom.cjs",
+    "planning-contract.cjs",
+    "planning-guidance.cjs",
+    "planning-result-view.cjs",
+    "planning-review.cjs",
+    "production-contract.cjs",
+    "rd-14c-industry-arithmetic.cjs",
+    "rd-14f-scenario-constraints.cjs",
+    "rd-14g-expansion-evidence.cjs",
+    "rd-14h-incremental-placement.cjs",
+    "rd-14i-incremental-delivery.cjs",
+    "rd-14j-expansion-change-evidence.cjs",
+    "rd-14k-expansion-handoff.cjs",
+    "rd-14l-field-checklist.cjs",
+    "rd-15b1-lite-v7.cjs",
+    "rd-16b-wizard.cjs",
+    "rd-18-implementation-review.cjs",
+    "rd-20-pilot-recovery.cjs",
+    "rd-21-frozen-delivery.cjs",
+    "rd-22-storage-specialty.cjs",
+    "rd-23-htap-capacity.cjs",
+    "rd-24-htap-telemetry.cjs",
+    "rd-27-workbook-compare.cjs",
+    "rd-b2-builds.cjs",
+    "rd-b3-physical-calibration.cjs",
+    "rd-b4-shard-candidate.cjs",
+    "rd-b5-tenant-isolation.cjs",
+    "rd-b6-deployment-matrix.cjs",
+    "rd-c1-gtm-window.cjs",
+    "rd-c2-gtm-capacity.cjs",
+    "rd-c3-gtm-fault-window.cjs",
+    "rd-c4-gtm-fault-capacity.cjs",
+    "rd-c5-joint-recovery.cjs",
+    "rd-c5-transaction-ledger.cjs",
+    "rd-d1-fault-domains.cjs",
+    "rd-d2-component-membership.cjs",
+    "rd-d3-shared-fault-scopes.cjs",
+    "rd-d4a-power-conditions.cjs",
+    "rd-d4b-network-failure.cjs",
+    "rd-d4c-routing-snapshots.cjs",
+    "rd-d5a-control-resource-bom.cjs",
+    "rd-d5b-control-storage-bom.cjs",
+    "rd-d6a-drsp-boundary.cjs",
+    "rd-d6b-replication-scope.cjs",
+    "rd-d6c-evidence-linkage.cjs",
+    "rd-d6d1-evidence-files.cjs",
+    "rd-d6d2a-content.cjs",
+    "rd-e2a-intake.cjs",
+    "rd-e2b1-mapping.cjs",
+    "rd-e2b2-trial.cjs",
+    "rd-e2c1-apply.cjs",
+    "remediation-r18b1-baseline.cjs",
+    "remediation-r18b2a-locks.cjs",
+    "service-listeners.cjs",
+    "tenant-input-view.cjs",
+    "tenant-sizing-review.cjs",
+    "version-capabilities.cjs"
+  ],
+  "workbook": {
+    "isolated": {
+      "summary": {
+        "sites": [
+          {
+            "site": "中心A",
+            "hosts": 34,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          },
+          {
+            "site": "中心B",
+            "hosts": 34,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          }
+        ],
+        "mode": "同城双中心",
+        "stage": "阻断",
+        "hosts": 68,
+        "redlines": 9,
+        "tasks": 105
+      },
+      "audit": {
+        "lossRows": 96,
+        "budgetRows": 68,
+        "observationRows": 0,
+        "windowRows": 0,
+        "deviceRows": 0,
+        "coverageRows": 48,
+        "observedHosts": 0,
+        "sharedHosts": 0,
+        "shortageRows": 44,
+        "browserCompared": false,
+        "canDeploy": false
+      },
+      "trace": [
+        {
+          "phase": "自动",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "调减三",
+          "cn": [
+            6,
+            6,
+            5,
+            6
+          ],
+          "count": 46,
+          "shared": 0,
+          "metrics": 92,
+          "shortage": 56
+        },
+        {
+          "phase": "调增四",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 44
+        },
+        {
+          "phase": "恢复",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "重新调整",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 44
+        }
+      ],
+      "checks": 1612,
+      "rowsCompared": true,
+      "width": null,
+      "fullSha256": "71b63f40620a3341b1a32df3c5e01f97e65d08acf148a843f373659e42de14cc",
+      "briefSha256": "4661619dc2367e547f3b2798eae6d4ee0bd1447c6cb0e07b3a9b115b8da7c1b1"
+    },
+    "shared": {
+      "summary": {
+        "sites": [
+          {
+            "site": "中心A",
+            "hosts": 22,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          },
+          {
+            "site": "中心B",
+            "hosts": 22,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          }
+        ],
+        "mode": "同城双中心",
+        "stage": "阻断",
+        "hosts": 44,
+        "redlines": 9,
+        "tasks": 130
+      },
+      "audit": {
+        "lossRows": 96,
+        "budgetRows": 44,
+        "observationRows": 0,
+        "windowRows": 0,
+        "deviceRows": 0,
+        "coverageRows": 24,
+        "observedHosts": 0,
+        "sharedHosts": 24,
+        "shortageRows": 44,
+        "browserCompared": false,
+        "canDeploy": false
+      },
+      "trace": [
+        {
+          "phase": "自动",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "调减三",
+          "cn": [
+            6,
+            6,
+            5,
+            6
+          ],
+          "count": 24,
+          "shared": 22,
+          "metrics": 92,
+          "shortage": 56
+        },
+        {
+          "phase": "调增四",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 44
+        },
+        {
+          "phase": "恢复",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "重新调整",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 44
+        }
+      ],
+      "checks": 1258,
+      "rowsCompared": true,
+      "width": null,
+      "fullSha256": "66b157338fccf6a0cfb2f7ee0c575aeccd79bddd14d54c11ac191bd1d309910f",
+      "briefSha256": "b0987dbc2aa571f78ef2229b7adcb5f172bf6a8c3419152537f1fc207e7a6690"
+    }
+  },
+  "sample": "第五十六轮跨批次对账复测样例.zip",
+  "sampleSha256": "d3dae75c72a0421f0c0c28e31defaea791177305aee152b1ef44813b88275c07",
+  "before": {
+    "missingRun": {
+      "status": "阻断",
+      "message": "外部入账笔数与恢复记录冲突：x。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 2,
+        "observed": 2,
+        "application": 2,
+        "participants": 2
+      },
+      "missingConfirmed": 0,
+      "matchedRegisterRequests": 2
+    },
+    "mixed": {
+      "status": "阻断",
+      "message": "应用确认摘录与演练运行编号不一致。 外部流水摘录与演练运行编号不一致。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 2,
+        "observed": 2
+      }
+    },
+    "noDate": {
+      "status": "待核验",
+      "message": "运行起止或回读时钟无效。"
+    },
+    "gap": {
+      "status": "待核验",
+      "message": "缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。 需补齐外部账本查询出处及每笔确认请求的查询结果。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 1,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 1
+      }
+    },
+    "duplicateKey": {
+      "status": "待核验",
+      "message": "缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。 需补齐外部账本查询出处及每笔确认请求的查询结果。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 1,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 1
+      }
+    },
+    "missingPair": {
+      "status": "待核验",
+      "message": "已确认集合覆盖不全或仍有未知提交/业务效果。 需补齐外部账本查询出处及每笔确认请求的查询结果。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 2,
+        "observed": 1,
+        "application": 2,
+        "participants": 2,
+        "postings": 1,
+        "common": 0
+      },
+      "missingConfirmed": 0
+    }
+  },
+  "after": {
+    "missingRun": {
+      "status": "待核验",
+      "message": "外部流水摘录缺运行编号。 需补齐外部账本查询出处及每笔确认请求的查询结果。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "excluded": {
+          "postings": "missing-run"
+        },
+        "confirmed": 2,
+        "observed": 2,
+        "application": 2,
+        "participants": 2
+      },
+      "missingConfirmed": 0,
+      "matchedRegisterRequests": 2
+    },
+    "mixed": {
+      "status": "阻断",
+      "message": "应用确认摘录与演练运行编号不一致。 协调器摘录与演练运行编号不一致。 外部流水摘录与演练运行编号不一致。 业务效果重复。 需补齐外部账本查询出处及每笔确认请求的查询结果。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "excluded": {
+          "application": "different-run",
+          "participants": "different-run",
+          "postings": "different-run"
+        },
+        "confirmed": 2,
+        "observed": 2
+      }
+    },
+    "noDate": {
+      "status": "阻断",
+      "message": "同一份逐笔记录中有重复请求。 运行起止或回读时钟无效。",
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {
+          "observed": 1
+        },
+        "confirmed": 2,
+        "firstDuplicate": {
+          "observed": [
+            1,
+            3
+          ]
+        },
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 2
+      }
+    },
+    "gap": {
+      "status": "阻断",
+      "message": "缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。 需补齐外部账本查询出处及每笔确认请求的查询结果。 逐笔记录中的事务身份、幂等键或参与 DN 集合冲突。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 1,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 1
+      }
+    },
+    "duplicateKey": {
+      "status": "阻断",
+      "message": "缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。 需补齐外部账本查询出处及每笔确认请求的查询结果。 逐笔记录中的事务身份、幂等键或参与 DN 集合冲突。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 1,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 1
+      }
+    },
+    "missingPair": {
+      "status": "待核验",
+      "message": "已确认集合覆盖不全或仍有未知提交/业务效果。 需补齐外部账本查询出处及每笔确认请求的查询结果。",
+      "runId": "run-host-loss",
+      "rto": 60,
+      "rpo": null,
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 2,
+        "observed": 1,
+        "missing": {
+          "observed": {
+            "count": 1,
+            "firstConfirmedRow": 2
+          },
+          "postings": {
+            "count": 1,
+            "firstConfirmedRow": 1
+          }
+        },
+        "application": 2,
+        "participants": 2,
+        "postings": 1,
+        "common": 0
+      },
+      "missingConfirmed": 0
+    }
+  },
+  "scenarios": [
+    {
+      "id": "host-loss",
+      "label": "单宿主机失效",
+      "status": "待核验",
+      "rto": [
+        30,
+        120
+      ],
+      "probeProgress": {
+        "intervalSeconds": 30,
+        "required": 1,
+        "checked": 1,
+        "firstQualified": {
+          "from": 1,
+          "to": 1
+        },
+        "lastFailure": null
+      },
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "excluded": {
+          "postings": "missing-run"
+        },
+        "confirmed": 2,
+        "observed": 2,
+        "application": 2,
+        "participants": 2
+      },
+      "matchedRegisterRequests": 2,
+      "runId": "run-host-loss",
+      "build": "6.2.1-fixture",
+      "originalSha256": "50340a4ab21fc9cc37e65d2bcc25f99018a0fcfcfaa3902610f0f605273f25d6"
+    },
+    {
+      "id": "site-a-loss",
+      "label": "本地生产中心失效",
+      "status": "阻断",
+      "rto": [
+        30,
+        120
+      ],
+      "probeProgress": {
+        "intervalSeconds": 30,
+        "required": 1,
+        "checked": 1,
+        "firstQualified": {
+          "from": 1,
+          "to": 1
+        },
+        "lastFailure": null
+      },
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "excluded": {
+          "application": "different-run",
+          "participants": "different-run",
+          "postings": "different-run"
+        },
+        "confirmed": 2,
+        "observed": 2
+      },
+      "runId": "run-site-a-loss",
+      "build": "6.2.1-fixture",
+      "originalSha256": "0722a00fd85882e7a2926a85fd1b6e899cc483627cc243bf8d9a0426b832e56d"
+    },
+    {
+      "id": "site-b-loss",
+      "label": "同城生产中心失效",
+      "status": "阻断",
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {
+          "observed": 1
+        },
+        "confirmed": 2,
+        "firstDuplicate": {
+          "observed": [
+            2,
+            3
+          ]
+        },
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 2
+      }
+    },
+    {
+      "id": "network-partition",
+      "label": "网络分区、隔离与恢复",
+      "status": "阻断",
+      "rto": [
+        30,
+        120
+      ],
+      "probeProgress": {
+        "intervalSeconds": 30,
+        "required": 1,
+        "checked": 1,
+        "firstQualified": {
+          "from": 1,
+          "to": 1
+        },
+        "lastFailure": null
+      },
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 1,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 1
+      },
+      "runId": "run-network-partition",
+      "build": "6.2.1-fixture",
+      "originalSha256": "3679f114bf4d402cc3756a01116f2b491c3ed2aa16e76cdbf9376d6c19bc3dad"
+    },
+    {
+      "id": "backup-restore",
+      "label": "备份恢复",
+      "status": "阻断",
+      "rto": [
+        30,
+        120
+      ],
+      "probeProgress": {
+        "intervalSeconds": 30,
+        "required": 1,
+        "checked": 1,
+        "firstQualified": {
+          "from": 1,
+          "to": 1
+        },
+        "lastFailure": null
+      },
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 1,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 1
+      },
+      "runId": "run-backup-restore",
+      "build": "6.2.1-fixture",
+      "originalSha256": "8fab5f946bcc7f52c181300c62a1572af7bce0eb6a7b477e95a651f980f5970d"
+    },
+    {
+      "id": "rollback-before-write",
+      "label": "首次目标写入前回退",
+      "status": "待核验",
+      "rto": [
+        30,
+        120
+      ],
+      "probeProgress": {
+        "intervalSeconds": 30,
+        "required": 1,
+        "checked": 1,
+        "firstQualified": {
+          "from": 1,
+          "to": 1
+        },
+        "lastFailure": null
+      },
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 2,
+        "observed": 1,
+        "missing": {
+          "observed": {
+            "count": 1,
+            "firstConfirmedRow": 2
+          },
+          "postings": {
+            "count": 1,
+            "firstConfirmedRow": 1
+          }
+        },
+        "application": 2,
+        "participants": 2,
+        "postings": 1,
+        "common": 0
+      },
+      "runId": "run-rollback-before-write",
+      "build": "6.2.1-fixture",
+      "originalSha256": "f507177f52044ad642e56f36e4dfb1e3ba900ce834840ce1c62325bc078ed036"
+    },
+    {
+      "id": "rollback-after-write",
+      "label": "首次目标写入后回退",
+      "status": "测量符合，待独立签审",
+      "rpo": [
+        0,
+        0
+      ],
+      "rto": [
+        30,
+        120
+      ],
+      "probeProgress": {
+        "intervalSeconds": 30,
+        "required": 1,
+        "checked": 1,
+        "firstQualified": {
+          "from": 1,
+          "to": 1
+        },
+        "lastFailure": null
+      },
+      "reconciliation": {
+        "declared": 2,
+        "duplicates": {},
+        "confirmed": 2,
+        "observed": 2,
+        "application": 2,
+        "participants": 2,
+        "postings": 2,
+        "common": 2
+      },
+      "matchedPostingRequests": 2,
+      "matchedRegisterRequests": 2,
+      "runId": "run-rollback-after-write",
+      "build": "6.2.1-fixture",
+      "originalSha256": "4599218454e5419879e319d905b52f696c2723dc239789404b933af7694c5af5"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "missing",
+      "id": "host-loss",
+      "message": "单宿主机失效：外部流水摘录缺运行编号。 需补齐外部账本查询出处及每笔确认请求的查询结果。"
+    },
+    {
+      "severity": "error",
+      "id": "site-a-loss",
+      "message": "本地生产中心失效：应用确认摘录与演练运行编号不一致。 协调器摘录与演练运行编号不一致。 外部流水摘录与演练运行编号不一致。 需补齐同次运行、完整确认窗口、原查询总数、两份摘录及各自原件引用。 需补齐外部账本查询出处及每笔确认请求的查询结果。"
+    },
+    {
+      "severity": "error",
+      "id": "site-b-loss",
+      "message": "同城生产中心失效：同一份逐笔记录中有重复请求。 运行起止或回读时钟无效。"
+    },
+    {
+      "severity": "error",
+      "id": "network-partition",
+      "message": "网络分区、隔离与恢复：缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。 需补齐外部账本查询出处及每笔确认请求的查询结果。 逐笔记录中的事务身份、幂等键或参与 DN 集合冲突。"
+    },
+    {
+      "severity": "error",
+      "id": "backup-restore",
+      "message": "备份恢复：缺经批准窗口的完整应用确认清单、原始计数不符，或超浏览器预算。 需补齐外部账本查询出处及每笔确认请求的查询结果。 逐笔记录中的事务身份、幂等键或参与 DN 集合冲突。"
+    },
+    {
+      "severity": "missing",
+      "id": "rollback-before-write",
+      "message": "首次目标写入前回退：已确认集合覆盖不全或仍有未知提交/业务效果。 需补齐外部账本查询出处及每笔确认请求的查询结果。"
+    }
+  ],
+  "switches": [
+    "synthetic-project.zip",
+    "conflicting-run.zip",
+    "window-cases.zip",
+    "reconciliation-cases.zip",
+    "isolation-cases.zip",
+    "expanded.zip",
+    "missing.zip",
+    "load-complete.zip",
+    "load-gap.zip",
+    "load-blocked.zip",
+    "load-missing.zip",
+    "load-conflict.zip",
+    "load-unbound.zip",
+    "load-split.zip",
+    "load-partial-end.zip",
+    "load-multiple.zip",
+    "load-complete.zip",
+    "synthetic-project.zip"
+  ],
+  "limitations": [
+    "仅用合成材料验证。未做真实业务压测、故障切换、回退或独立签审，不能据此批准生产上线。",
+    "页面采用模拟测试。Chrome 启动中止，内置浏览器不允许打开本地文件，真实浏览器排版与桌面 Excel、WPS 仍待人工验收。"
+  ],
+  "canDeploy": false,
+  "published": false
+}

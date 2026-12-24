@@ -1,0 +1,1190 @@
+{
+  "date": "2026-12-23",
+  "summary": "第五十七轮完成 T11 四租户共享设备核对。按幸存主机逐设备复算，定位重复编号、缺段和汇总偏差。共用路径只计一次，保留各租户关联。",
+  "verified": {
+    "core": "103/103",
+    "unpackedFocused": "24/24",
+    "runtimeFileHashes": "166/166",
+    "auditTests": "57/57",
+    "identicalBuilds": true,
+    "fieldTested": false,
+    "browser": false,
+    "simulatedViewsMatch": true,
+    "deviceRows": 197,
+    "deviceIssues": 17,
+    "hostReviewRows": 369,
+    "sharedResources": {
+      "scenarios": 13,
+      "resources": 112,
+      "associations": 420,
+      "matched": 16,
+      "pending": 96
+    },
+    "workbook": "独占和共享各 96 条失效行，完整和精简工作簿回读通过"
+  },
+  "offline": {
+    "sha256": "05ecfa0ed28d7e06a3c925a788e23317957584ebc58bb27031a0f8059438b9a3",
+    "runtimeFiles": 166,
+    "identicalBuilds": true,
+    "matchesSuppliedPackage": true,
+    "verifiedUnpackedFiles": 166,
+    "unpackedSuites": [
+      "design-workspace.cjs",
+      "design-workspace-flow.cjs",
+      "planning-review.cjs",
+      "rd-16b-wizard.cjs",
+      "rd-e2b1-mapping.cjs",
+      "rd-e2c1-apply.cjs",
+      "rd-b2-builds.cjs",
+      "rd-b3-physical-calibration.cjs",
+      "tenant-sizing-review.cjs",
+      "cn-host-loss.cjs",
+      "cn-physical-windows.cjs",
+      "cn-network-mapping.cjs",
+      "cn-shared-link-observations.cjs",
+      "cn-shared-queue-observations.cjs",
+      "cn-short-peak-observations.cjs",
+      "cn-bottleneck-review.cjs",
+      "cn-controlled-comparison.cjs",
+      "dn-reserve-review.cjs",
+      "frozen-alignment.cjs",
+      "rd-18-implementation-review.cjs",
+      "rd-20-pilot-recovery.cjs",
+      "rd-21-frozen-delivery.cjs",
+      "rd-27-workbook-compare.cjs",
+      "isolated-rebuild.cjs"
+    ],
+    "recheckMatches": true,
+    "reserveReplay": {
+      "scripts": 51,
+      "counts": [
+        [
+          34,
+          false,
+          null
+        ],
+        [
+          36,
+          true,
+          "阻断"
+        ],
+        [
+          38,
+          true,
+          "待补证，不能放行"
+        ]
+      ],
+      "browser": false,
+      "qualified": {
+        "gaps": 0,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "invalid": {
+        "gaps": 4,
+        "pending": 0,
+        "powerGap": 4,
+        "canDeploy": false
+      },
+      "reset": true
+    },
+    "initialInputs": 4,
+    "handoffs": 80,
+    "siteChecks": 64,
+    "customSiteChecks": 96,
+    "cityChecks": 128,
+    "specialChecks": 64,
+    "summaryChecks": 32,
+    "manualSiteChecks": 30,
+    "reproducedRisks": 0,
+    "browserTestedByThisScript": false,
+    "canDeploy": false
+  },
+  "changes": [
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 8189,
+      "anchor": "function cnDeviceDetails(",
+      "scope": "按幸存主机核对设备身份、本机别名及逐设备采样区间。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 8249,
+      "anchor": "function cnDeviceGridIssues(",
+      "scope": "逐区间比较设备数、精确均值之和、主机汇总与峰值。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 8293,
+      "anchor": "function getCnDeviceRows(",
+      "scope": "页面与 Excel 共用设备编号、失效机影响租户和异常位置。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 10876,
+      "anchor": "const paths=new Map(), owners=new Map();",
+      "scope": "核实同一引用是否对应多条物理路径，同一副本是否对应不同租户。"
+    },
+    {
+      "task": "T11",
+      "file": "cn-recovery-audit.js",
+      "line": 9,
+      "anchor": "function checkedIntervalSum(",
+      "scope": "用原始分数求和后与主机峰值比较，同时核对显示均值。"
+    },
+    {
+      "task": "T11",
+      "file": "cn-network-observations.js",
+      "line": 15,
+      "anchor": "const supplied=new Map();",
+      "scope": "网卡原件重复和缺失可同时定位到主机与接口。"
+    },
+    {
+      "task": "T11",
+      "file": "cn-storage-observations.js",
+      "line": 282,
+      "anchor": "const used = new Map();",
+      "scope": "按整盘资产编号记录首次出现和重复的序号。"
+    },
+    {
+      "task": "T11",
+      "file": "tests/cn-host-loss.cjs",
+      "line": 368,
+      "anchor": "function deviceMismatch(",
+      "scope": "四租户重复计数、别名、明细缺段、读数冲突与真实零值。"
+    },
+    {
+      "task": "T11",
+      "file": "tests/cn-host-loss.cjs",
+      "line": 715,
+      "anchor": "const shared=sampled('四租户共用一路径'",
+      "scope": "验证同路径复用、重复引用和跨路径归属冲突。"
+    },
+    {
+      "task": "T11",
+      "file": "docs/independent-review-20261212/cn-audit/run-dom.cjs",
+      "line": 145,
+      "anchor": "if(process.argv[4]==='--locator')",
+      "scope": "设备表三页往返、共享资源明细和租户筛选。"
+    },
+    {
+      "task": "T11",
+      "file": "docs/independent-review-20261212/cn-audit/verify-locator.py",
+      "line": 20,
+      "anchor": "extended = any(",
+      "scope": "从合成计数速率独立复核工作簿与设备异常。"
+    },
+    {
+      "task": "T11",
+      "file": "docs/independent-review-20261212/cn-audit/verify-host-grid.py",
+      "line": 53,
+      "anchor": "if len(data['cases']) == 13:",
+      "scope": "从原始关联重建唯一资源键和租户关系，兼容旧样例。"
+    },
+    {
+      "task": "T11",
+      "file": "docs/implementation-review-guide.md",
+      "line": 15,
+      "anchor": "### 四租户共用设备时怎样核对",
+      "scope": "说明数量、读数、失效机影响和路径关联口径。"
+    }
+  ],
+  "resume": [
+    {
+      "task": "T15",
+      "file": "project-delivery.js",
+      "line": 470,
+      "anchor": "async function compareRebuildChanges(",
+      "scope": "核对两次隔离复建的差异与原件对比结果。"
+    },
+    {
+      "task": "T15",
+      "file": "project-rebuild.js",
+      "line": 213,
+      "anchor": "function referenceChanges(",
+      "scope": "同一共享组件更换或移除一项证据引用时，核实受影响的对象和前后引用。"
+    },
+    {
+      "task": "T15",
+      "file": "project-delivery.js",
+      "line": 545,
+      "anchor": "async function compareRebuildOriginals(",
+      "scope": "围绕同号换件、缺件、前后批次混用核对阻断及定位。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 8189,
+      "anchor": "function cnDeviceDetails(",
+      "scope": "按幸存主机核对设备身份、本机别名及逐设备采样区间。"
+    },
+    {
+      "task": "T11",
+      "file": "app.js",
+      "line": 10940,
+      "anchor": "function cnPhysicalWindowIssue(",
+      "scope": "现场观测待核。检查同一物理设备跨时段的路径和归属。"
+    },
+    {
+      "task": "T16",
+      "file": "business-recovery-evidence.js",
+      "line": 237,
+      "anchor": "function evaluate(",
+      "scope": "真实演练待核。核对实测探针、确认和恢复流水及回退记录。"
+    },
+    {
+      "task": "T16",
+      "file": "project-release-review.js",
+      "line": 377,
+      "anchor": "function reconciliationText(",
+      "scope": "实施交接和交付包复核共用缺项、重复和批次说明。"
+    }
+  ],
+  "coreSuites": [
+    "capacity-profiles.cjs",
+    "cn-bottleneck-review.cjs",
+    "cn-controlled-comparison.cjs",
+    "cn-execution-envelope.cjs",
+    "cn-failover-routing.cjs",
+    "cn-field-collection.cjs",
+    "cn-host-loss.cjs",
+    "cn-joint-services.cjs",
+    "cn-lifecycle-audit.cjs",
+    "cn-measured-candidates.cjs",
+    "cn-measurement-environment.cjs",
+    "cn-network-mapping.cjs",
+    "cn-network-observations.cjs",
+    "cn-physical-windows.cjs",
+    "cn-recovery-audit.cjs",
+    "cn-recovery-observations.cjs",
+    "cn-replica-observations.cjs",
+    "cn-replication-backlog.cjs",
+    "cn-resource-observations.cjs",
+    "cn-shared-link-observations.cjs",
+    "cn-shared-queue-observations.cjs",
+    "cn-short-peak-observations.cjs",
+    "cn-storage-mapping.cjs",
+    "cn-storage-observations.cjs",
+    "component-network.cjs",
+    "current-candidate-review.cjs",
+    "design-workspace-flow.cjs",
+    "design-workspace.cjs",
+    "dn-capacity-matching.cjs",
+    "dn-local-workload.cjs",
+    "dn-reserve-review.cjs",
+    "dual-stack-capacity.cjs",
+    "fixed-constraints.cjs",
+    "frozen-alignment.cjs",
+    "infrastructure-contract.cjs",
+    "isolated-rebuild.cjs",
+    "joint-structural-planner.cjs",
+    "leader-balance.cjs",
+    "network-fabric.cjs",
+    "network-forwarding.cjs",
+    "network-identities.cjs",
+    "network-mtu.cjs",
+    "network-physical.cjs",
+    "network-routing.cjs",
+    "network-selection.cjs",
+    "network-shared-risk.cjs",
+    "planned-host-bom.cjs",
+    "planning-contract.cjs",
+    "planning-guidance.cjs",
+    "planning-result-view.cjs",
+    "planning-review.cjs",
+    "production-contract.cjs",
+    "rd-14c-industry-arithmetic.cjs",
+    "rd-14f-scenario-constraints.cjs",
+    "rd-14g-expansion-evidence.cjs",
+    "rd-14h-incremental-placement.cjs",
+    "rd-14i-incremental-delivery.cjs",
+    "rd-14j-expansion-change-evidence.cjs",
+    "rd-14k-expansion-handoff.cjs",
+    "rd-14l-field-checklist.cjs",
+    "rd-15b1-lite-v7.cjs",
+    "rd-16b-wizard.cjs",
+    "rd-18-implementation-review.cjs",
+    "rd-20-pilot-recovery.cjs",
+    "rd-21-frozen-delivery.cjs",
+    "rd-22-storage-specialty.cjs",
+    "rd-23-htap-capacity.cjs",
+    "rd-24-htap-telemetry.cjs",
+    "rd-27-workbook-compare.cjs",
+    "rd-b2-builds.cjs",
+    "rd-b3-physical-calibration.cjs",
+    "rd-b4-shard-candidate.cjs",
+    "rd-b5-tenant-isolation.cjs",
+    "rd-b6-deployment-matrix.cjs",
+    "rd-c1-gtm-window.cjs",
+    "rd-c2-gtm-capacity.cjs",
+    "rd-c3-gtm-fault-window.cjs",
+    "rd-c4-gtm-fault-capacity.cjs",
+    "rd-c5-joint-recovery.cjs",
+    "rd-c5-transaction-ledger.cjs",
+    "rd-d1-fault-domains.cjs",
+    "rd-d2-component-membership.cjs",
+    "rd-d3-shared-fault-scopes.cjs",
+    "rd-d4a-power-conditions.cjs",
+    "rd-d4b-network-failure.cjs",
+    "rd-d4c-routing-snapshots.cjs",
+    "rd-d5a-control-resource-bom.cjs",
+    "rd-d5b-control-storage-bom.cjs",
+    "rd-d6a-drsp-boundary.cjs",
+    "rd-d6b-replication-scope.cjs",
+    "rd-d6c-evidence-linkage.cjs",
+    "rd-d6d1-evidence-files.cjs",
+    "rd-d6d2a-content.cjs",
+    "rd-e2a-intake.cjs",
+    "rd-e2b1-mapping.cjs",
+    "rd-e2b2-trial.cjs",
+    "rd-e2c1-apply.cjs",
+    "remediation-r18b1-baseline.cjs",
+    "remediation-r18b2a-locks.cjs",
+    "service-listeners.cjs",
+    "tenant-input-view.cjs",
+    "tenant-sizing-review.cjs",
+    "version-capabilities.cjs"
+  ],
+  "workbook": {
+    "isolated": {
+      "summary": {
+        "sites": [
+          {
+            "site": "中心A",
+            "hosts": 34,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          },
+          {
+            "site": "中心B",
+            "hosts": 34,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          }
+        ],
+        "mode": "同城双中心",
+        "stage": "阻断",
+        "hosts": 68,
+        "redlines": 9,
+        "tasks": 105
+      },
+      "audit": {
+        "lossRows": 96,
+        "budgetRows": 68,
+        "observationRows": 0,
+        "windowRows": 0,
+        "deviceRows": 0,
+        "coverageRows": 48,
+        "observedHosts": 0,
+        "sharedHosts": 0,
+        "shortageRows": 44,
+        "browserCompared": false,
+        "canDeploy": false
+      },
+      "trace": [
+        {
+          "phase": "自动",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "调减三",
+          "cn": [
+            6,
+            6,
+            5,
+            6
+          ],
+          "count": 46,
+          "shared": 0,
+          "metrics": 92,
+          "shortage": 56
+        },
+        {
+          "phase": "调增四",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 44
+        },
+        {
+          "phase": "恢复",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "重新调整",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 48,
+          "shared": 0,
+          "metrics": 96,
+          "shortage": 44
+        }
+      ],
+      "checks": 1612,
+      "rowsCompared": true,
+      "width": null,
+      "fullSha256": "9e64acfa0ac9e425446765ad0bd30edc294c96d187c8fc26ddcf71944543d8e3",
+      "briefSha256": "f7fe8b2d0a4ef9f4283df6ea29dd52e868b6fe8540b533cac1b42103cf450858"
+    },
+    "shared": {
+      "summary": {
+        "sites": [
+          {
+            "site": "中心A",
+            "hosts": 22,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          },
+          {
+            "site": "中心B",
+            "hosts": 22,
+            "cnGap": 0,
+            "dnGap": 0,
+            "groupGap": 0,
+            "unplannedGroups": 0
+          }
+        ],
+        "mode": "同城双中心",
+        "stage": "阻断",
+        "hosts": 44,
+        "redlines": 9,
+        "tasks": 130
+      },
+      "audit": {
+        "lossRows": 96,
+        "budgetRows": 44,
+        "observationRows": 0,
+        "windowRows": 0,
+        "deviceRows": 0,
+        "coverageRows": 24,
+        "observedHosts": 0,
+        "sharedHosts": 24,
+        "shortageRows": 44,
+        "browserCompared": false,
+        "canDeploy": false
+      },
+      "trace": [
+        {
+          "phase": "自动",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "调减三",
+          "cn": [
+            6,
+            6,
+            5,
+            6
+          ],
+          "count": 24,
+          "shared": 22,
+          "metrics": 92,
+          "shortage": 56
+        },
+        {
+          "phase": "调增四",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 44
+        },
+        {
+          "phase": "恢复",
+          "cn": [
+            6,
+            6,
+            6,
+            6
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 48
+        },
+        {
+          "phase": "重新调整",
+          "cn": [
+            6,
+            6,
+            5,
+            7
+          ],
+          "count": 24,
+          "shared": 24,
+          "metrics": 96,
+          "shortage": 44
+        }
+      ],
+      "checks": 1258,
+      "rowsCompared": true,
+      "width": null,
+      "fullSha256": "154b0f18c6187fd10d2b1f94408eb7e045c62e8ffa319a37ec24f687d09b9995",
+      "briefSha256": "1caa23645bfc614457eb764b738b1183a669b98ee2383c39b509d49fb66fed0c"
+    }
+  },
+  "samples": {
+    "第五十七轮四租户共享设备核对样例.xlsx": "64e599dd123131c87b47869103a89a05aa2a032b531a1e19c8687161eeef0f23",
+    "第五十七轮共享路径与租户归属样例.xlsx": "e495c2f9ced5c45b27d83aff7fc9f29fbcb73a94e41b1f63246f064ed6c0c8bd"
+  },
+  "before": [
+    {
+      "kind": "networkReport",
+      "test": "baseline",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        1,
+        0,
+        300,
+        "TX Gbps",
+        0.5,
+        2,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "multiplyCount",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        4,
+        0,
+        300,
+        "TX Gbps",
+        0.5,
+        2,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "doubleReadings",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        1,
+        0,
+        300,
+        "TX Gbps",
+        1,
+        2,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "repeatDetail",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        1,
+        0,
+        300,
+        "TX Gbps",
+        0.5,
+        2,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "absentWindow",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        1,
+        0,
+        300,
+        "TX Gbps",
+        0.5,
+        2,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "baseline",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        2,
+        0,
+        300,
+        "IOPS",
+        80,
+        500,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "multiplyCount",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        8,
+        0,
+        300,
+        "IOPS",
+        80,
+        500,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "doubleReadings",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        2,
+        0,
+        300,
+        "IOPS",
+        160,
+        500,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "repeatDetail",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        2,
+        0,
+        300,
+        "IOPS",
+        80,
+        500,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "absentWindow",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        2,
+        0,
+        300,
+        "IOPS",
+        80,
+        500,
+        "下界满足",
+        "仅核对同区间均值之和与主机峰值，瞬时峰值待验证。"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "kind": "networkReport",
+      "test": "baseline",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        1,
+        0,
+        300,
+        "TX Gbps",
+        0.5,
+        2,
+        "下界满足",
+        "网卡 PORT-1 · 失效机影响租户 T1、T2、T3、T4 · 瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "multiplyCount",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        "—",
+        0,
+        300,
+        "TX Gbps",
+        "—",
+        "—",
+        "设备不符",
+        "汇总设备数与逐设备明细不符，应为 1。请核对 PORT-1。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "doubleReadings",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        "—",
+        0,
+        300,
+        "TX Gbps",
+        "—",
+        "—",
+        "汇总不符",
+        "设备明细与汇总均值或主机峰值不符，请核对 PORT-1。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "repeatDetail",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "设备不符",
+        "网卡 PORT-1 的物理标识或同机别名重复。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "networkReport",
+      "test": "absentWindow",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "网卡",
+        "—",
+        300,
+        600,
+        "—",
+        "—",
+        "—",
+        "缺少记录",
+        "网卡 PORT-1 缺少该时段明细。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "baseline",
+      "positive": 20,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        2,
+        0,
+        300,
+        "IOPS",
+        80,
+        500,
+        "下界满足",
+        "整盘 synthetic-disk-H2-0、synthetic-disk-H2-1 · 失效机影响租户 T1、T2、T3、T4 · 瞬时峰值待验证。"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "multiplyCount",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        "—",
+        0,
+        300,
+        "IOPS",
+        "—",
+        "—",
+        "设备不符",
+        "汇总设备数与逐设备明细不符，应为 2。请核对 synthetic-disk-H2-0、synthetic-disk-H2-1。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "doubleReadings",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        "—",
+        0,
+        300,
+        "IOPS",
+        "—",
+        "—",
+        "汇总不符",
+        "设备明细与汇总均值或主机峰值不符，请核对 synthetic-disk-H2-0、synthetic-disk-H2-1。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "repeatDetail",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "—",
+        "设备不符",
+        "整盘 synthetic-disk-H2-0 的物理标识或同机别名重复。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    },
+    {
+      "kind": "storageReport",
+      "test": "absentWindow",
+      "positive": 0,
+      "first": [
+        "F-HOST",
+        "H1",
+        "H2",
+        "整盘",
+        "—",
+        300,
+        600,
+        "—",
+        "—",
+        "—",
+        "缺少记录",
+        "整盘 synthetic-disk-H2-0 缺少该时段明细。 · 幸存机规划净盘（用量 / 可用量，TB）0 / 10 · 失效机影响租户 T1、T2、T3、T4"
+      ]
+    }
+  ],
+  "locator": {
+    "matchingRows": {
+      "CN逐机失效": 32,
+      "主机资源复核": 6,
+      "CN失效观测": 40,
+      "CN观测核对": 14,
+      "CN设备核对": 197,
+      "CN同窗明细": 80
+    },
+    "issues": 17,
+    "locations": [
+      [
+        "漏采接收",
+        "网卡",
+        300,
+        600,
+        "RX Gbps",
+        "缺少记录"
+      ],
+      [
+        "整盘峰值不符",
+        "整盘",
+        0,
+        300,
+        "IOPS",
+        "汇总不符"
+      ],
+      [
+        "网卡超阈值",
+        "网卡",
+        0,
+        300,
+        "RX Gbps",
+        "超过阈值"
+      ],
+      [
+        "网卡超阈值",
+        "网卡",
+        300,
+        600,
+        "RX Gbps",
+        "超过阈值"
+      ],
+      [
+        "整盘边界错位",
+        "整盘",
+        0,
+        300,
+        "—",
+        "区间不符"
+      ],
+      [
+        "网卡按租户重复计数",
+        "网卡",
+        0,
+        300,
+        "TX Gbps",
+        "设备不符"
+      ],
+      [
+        "网卡按租户重复计数",
+        "网卡",
+        0,
+        300,
+        "RX Gbps",
+        "设备不符"
+      ],
+      [
+        "网卡按租户重复计数",
+        "网卡",
+        300,
+        600,
+        "TX Gbps",
+        "设备不符"
+      ],
+      [
+        "网卡按租户重复计数",
+        "网卡",
+        300,
+        600,
+        "RX Gbps",
+        "设备不符"
+      ],
+      [
+        "整盘读数翻倍",
+        "整盘",
+        0,
+        300,
+        "IOPS",
+        "汇总不符"
+      ],
+      [
+        "整盘重复引用",
+        "整盘",
+        "—",
+        "—",
+        "—",
+        "设备不符"
+      ],
+      [
+        "网卡缺段",
+        "网卡",
+        300,
+        600,
+        "—",
+        "缺少记录"
+      ],
+      [
+        "网卡原件重复",
+        "网卡",
+        "—",
+        "—",
+        "—",
+        "设备不符"
+      ],
+      [
+        "整盘原件重复",
+        "整盘",
+        "—",
+        "—",
+        "—",
+        "设备不符"
+      ]
+    ],
+    "canDeploy": false
+  },
+  "hostGrid": [
+    {
+      "id": "同窗",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "第四租户错位",
+      "rows": 16,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "整体错位",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "漏掉一个副本区间",
+      "rows": 8,
+      "associations": 28,
+      "filtered": 4
+    },
+    {
+      "id": "运行不同",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "幸存主机缺失",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "主机分段不一致",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "第四租户归属变化",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 4
+    },
+    {
+      "id": "第四租户路径变化",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "第四租户路径缺失",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "四租户共用一路径",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "同一引用指向两条路径",
+      "rows": 8,
+      "associations": 32,
+      "filtered": 8
+    },
+    {
+      "id": "同一副本跨路径归属冲突",
+      "rows": 8,
+      "associations": 40,
+      "filtered": 8
+    }
+  ],
+  "paging": {
+    "associationPages": 3,
+    "unfilteredLinks": 18,
+    "selectedLinks": 17,
+    "distinctGroups": 2,
+    "intervalReset": true,
+    "tenantReset": true,
+    "lastResourcePage": true,
+    "isolated": true,
+    "exportUnchanged": true
+  },
+  "limitations": [
+    "合成数据只验证程序逻辑。未使用现场计数器，未做真实故障接管或生产签审。",
+    "页面使用 jsdom 模拟，工作簿使用 openpyxl 回读，未人工验收真实浏览器、Excel 或 WPS 排版。"
+  ],
+  "canDeploy": false,
+  "published": false
+}
